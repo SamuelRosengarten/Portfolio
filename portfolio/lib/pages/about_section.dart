@@ -5,9 +5,8 @@ import '../theme/palette.dart';
 import '../widgets/section_layout.dart';
 import '../widgets/site_header.dart';
 
-/// Hero: the "from the torch to the keyboard" headline over a temper bead,
-/// the short bio and calls to action, beside the four-step path. A strip of
-/// languages and tools closes it off.
+/// Chapter 01, the hero: an oversized serif greeting, a short bio beside an
+/// index of languages and tools, and the four-step path along the bottom.
 class AboutSection extends StatelessWidget {
   const AboutSection({super.key, required this.onSelected});
 
@@ -16,24 +15,24 @@ class AboutSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final width = MediaQuery.sizeOf(context).width;
     final phone = isPhone(context);
-    return Column(
-      children: [
-        PageSection(
-          topPadding: phone ? 40 : (width * 0.075).clamp(56.0, 104.0),
-          bottomPadding: phone ? 48 : (width * 0.065).clamp(56.0, 96.0),
-          child: LayoutBuilder(
+    return PageSection(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const _Masthead(),
+          SizedBox(height: phone ? 28 : 40),
+          LayoutBuilder(
             builder: (context, constraints) {
               final intro = _Intro(onSelected: onSelected);
-              // Side by side once the intro still gets ~520px next to the card.
-              if (constraints.maxWidth >= 520 + 64 + 400) {
+              const tools = _ToolIndex();
+              if (constraints.maxWidth >= 880) {
                 return Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(child: intro),
-                    const SizedBox(width: 64),
-                    const SizedBox(width: 400, child: _PathCard()),
+                    Expanded(flex: 5, child: intro),
+                    const SizedBox(width: 72),
+                    const Expanded(flex: 4, child: tools),
                   ],
                 );
               }
@@ -41,14 +40,90 @@ class AboutSection extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   intro,
-                  SizedBox(height: phone ? 40 : 56),
-                  const _PathCard(),
+                  SizedBox(height: phone ? 32 : 48),
+                  tools,
                 ],
               );
             },
           ),
+          SizedBox(height: phone ? 36 : 64),
+          const _Path(),
+        ],
+      ),
+    );
+  }
+}
+
+/// Chapter mark, availability, greeting and tagline.
+class _Masthead extends StatelessWidget {
+  const _Masthead();
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = paletteOf(context);
+    final s = stringsOf(context);
+    final phone = isPhone(context);
+    final width = MediaQuery.sizeOf(context).width;
+    final greeting = phone ? 60.0 : (width * 0.1).clamp(72.0, 148.0);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            MonoLabel('01', size: phone ? 11 : 12),
+            const SizedBox(width: 14),
+            SizedBox(
+              width: phone ? 28 : 56,
+              child: Divider(height: 1, thickness: 1, color: palette.accent),
+            ),
+            const SizedBox(width: 14),
+            Container(
+              width: 7,
+              height: 7,
+              decoration: BoxDecoration(
+                color: const Color(0xFF7FA779),
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF7FA779).withValues(alpha: 0.5),
+                    blurRadius: 8,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 10),
+            Flexible(
+              child: Text(
+                s.openToInternships.toUpperCase(),
+                style: monoStyle(
+                  size: phone ? 11 : 12,
+                  color: palette.tertiary,
+                  letterSpacing: 1.2,
+                ),
+              ),
+            ),
+          ],
         ),
-        const _ToolsStrip(),
+        SizedBox(height: phone ? 20 : 28),
+        Text(
+          '${s.heroGreeting}.',
+          style: displayStyle(
+            size: greeting,
+            color: palette.ink,
+            height: 0.95,
+            letterSpacing: phone ? -1.2 : -3,
+          ),
+        ),
+        SizedBox(height: phone ? 6 : 10),
+        Text(
+          s.heroTagline,
+          style: displayStyle(
+            size: (greeting * 0.42).roundToDouble(),
+            color: palette.accentText,
+            height: 1.15,
+            italic: true,
+          ),
+        ),
       ],
     );
   }
@@ -65,270 +140,279 @@ class _Intro extends StatelessWidget {
     final s = stringsOf(context);
     final phone = isPhone(context);
     final width = MediaQuery.sizeOf(context).width;
-
-    final buttons = [
-      PillButton(
-        label: s.seeSynapse,
-        filled: true,
-        expand: phone,
-        icon: phone ? null : Icons.arrow_downward_rounded,
-        onPressed: () => onSelected(SiteSection.synapse),
-      ),
-      PillButton(
-        label: s.getInTouch,
-        expand: phone,
-        onPressed: () => onSelected(SiteSection.contact),
-      ),
-    ];
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        // The headline is sized from the column it sits in, so its longest
-        // line ("FROM THE TORCH") always fits on one line.
-        final headline = phone ? 64.0 : 132.0;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              children: [
-                Pill(
-                  s.openToInternships,
-                  background: palette.card,
-                  color: palette.ink2,
-                  borderColor: palette.line,
-                  dot: true,
-                  dotColor: palette.ok,
-                  size: phone ? 13 : 14,
-                  horizontal: 14,
-                  vertical: 7,
-                ),
-                Pill(
-                  s.founderPill,
-                  background: palette.accent.withValues(alpha: 0.10),
-                  color: palette.accent,
-                  borderColor: palette.accent.withValues(alpha: 0.5),
-                  dot: true,
-                  size: phone ? 13 : 14,
-                  horizontal: 14,
-                  vertical: 7,
-                ),
-              ],
-            ),
-            SizedBox(height: phone ? 22 : 28),
-            FitHeadline(s.heroTagline, size: headline, color: palette.ink),
-            SizedBox(height: phone ? 22 : 30),
-            TemperBead(
-              width: phone
-                  ? 200
-                  : (constraints.maxWidth * 0.62).clamp(240.0, 560.0),
-            ),
-            SizedBox(height: phone ? 26 : 34),
-            Text(
-              s.heroGreeting,
-              style: bodyStyle(
-                size: phone ? 21 : 26,
-                color: palette.ink,
-                weight: FontWeight.w600,
-                height: 1.3,
+    final buttons = phone
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              PillButton(
+                label: s.seeMyWork,
+                filled: true,
+                expand: true,
+                onPressed: () => onSelected(SiteSection.synapseOs),
               ),
-            ),
-            const SizedBox(height: 12),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 600),
-              child: Text(
-                s.aboutBio,
-                style: bodyStyle(
-                  size: phone ? 16 : (width * 0.0125).clamp(16.0, 18.0),
-                  color: palette.secondary,
-                  height: 1.6,
-                ),
+              const SizedBox(height: 10),
+              PillButton(
+                label: s.getInTouch,
+                expand: true,
+                onPressed: () => onSelected(SiteSection.contact),
               ),
+            ],
+          )
+        : Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            children: [
+              PillButton(
+                label: s.seeMyWork,
+                filled: true,
+                icon: Icons.arrow_downward_rounded,
+                onPressed: () => onSelected(SiteSection.synapseOs),
+              ),
+              PillButton(
+                label: s.getInTouch,
+                onPressed: () => onSelected(SiteSection.contact),
+              ),
+            ],
+          );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: Text(
+            s.aboutBio,
+            style: interStyle(
+              size: phone ? 16 : (width * 0.014).clamp(16.0, 19.0),
+              color: palette.secondary,
+              height: 1.65,
             ),
-            SizedBox(height: phone ? 26 : 32),
-            if (phone)
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [buttons[0], const SizedBox(height: 10), buttons[1]],
-              )
-            else
-              Wrap(spacing: 12, runSpacing: 12, children: buttons),
-          ],
-        );
-      },
+          ),
+        ),
+        SizedBox(height: phone ? 24 : 32),
+        buttons,
+      ],
     );
   }
 }
 
-/// Before / now / next / after, numbered because it is a real sequence.
-class _PathCard extends StatelessWidget {
-  const _PathCard();
+const _tools = [
+  'TypeScript',
+  'Next.js',
+  'SQLite',
+  'Ollama',
+  'Flutter',
+  'Dart',
+  'C#',
+  'Node.js',
+];
+
+/// The languages and tools as a numbered two-column index, ruled like the
+/// contents page of a book.
+class _ToolIndex extends StatelessWidget {
+  const _ToolIndex();
 
   @override
   Widget build(BuildContext context) {
     final palette = paletteOf(context);
     final s = stringsOf(context);
     final phone = isPhone(context);
-    final steps = [
-      (s.pathBefore, s.pathBeforeTitle, s.pathBeforeBody),
-      (s.pathNow, s.pathNowTitle, s.pathNowBody),
-      (s.pathNext, s.pathNextTitle, s.pathNextBody),
-      (s.pathAfter, s.pathAfterTitle, s.pathAfterBody),
-    ];
-    const current = 1;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        MonoLabel(
+          s.languagesAndTools.toUpperCase(),
+          size: phone ? 11 : 12,
+          color: palette.tertiary,
+        ),
+        const SizedBox(height: 14),
+        const Hairline(alpha: 0.2),
+        AutoFitGrid(
+          minItemWidth: 150,
+          spacing: 28,
+          runSpacing: 0,
+          children: [
+            for (var i = 0; i < _tools.length; i++)
+              _ToolEntry(number: i + 1, name: _tools[i]),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _ToolEntry extends StatelessWidget {
+  const _ToolEntry({required this.number, required this.name});
+
+  final int number;
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = paletteOf(context);
     return Container(
-      padding: EdgeInsets.fromLTRB(
-        phone ? 20 : 28,
-        phone ? 22 : 28,
-        phone ? 20 : 28,
-        10,
-      ),
+      padding: const EdgeInsets.symmetric(vertical: 11),
       decoration: BoxDecoration(
-        color: palette.card,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: palette.line),
+        border: Border(bottom: BorderSide(color: palette.surface(0.1))),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
+      child: Row(
         children: [
           Text(
-            s.pathTitle,
-            style: bodyStyle(
-              size: 15,
-              color: palette.tertiary,
-              weight: FontWeight.w600,
+            number.toString().padLeft(2, '0'),
+            style: monoStyle(size: 11, color: palette.accent),
+          ),
+          const SizedBox(width: 14),
+          Flexible(
+            child: Text(
+              name,
+              overflow: TextOverflow.ellipsis,
+              style: displayStyle(size: 22, color: palette.ink, height: 1.2),
             ),
           ),
-          for (var i = 0; i < steps.length; i++)
-            Container(
-              padding: const EdgeInsets.symmetric(vertical: 18),
-              decoration: BoxDecoration(
-                border: i == steps.length - 1
-                    ? null
-                    : Border(bottom: BorderSide(color: palette.line)),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(
-                    width: 24,
-                    child: Text(
-                      '${i + 1}',
-                      style: displayStyle(
-                        size: 32,
-                        weight: FontWeight.w700,
-                        height: 1,
-                        color: i == current
-                            ? palette.accent
-                            : (i < current ? palette.tertiary : palette.muted),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          steps[i].$1,
-                          style: bodyStyle(
-                            size: 13,
-                            weight: FontWeight.w500,
-                            color: i == current
-                                ? palette.accent
-                                : palette.tertiary,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          steps[i].$2,
-                          style: bodyStyle(
-                            size: 17,
-                            color: palette.ink,
-                            weight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          steps[i].$3,
-                          style: bodyStyle(
-                            size: 14,
-                            color: palette.secondary,
-                            height: 1.45,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
         ],
       ),
     );
   }
 }
 
-const _tools = [
-  'C#',
-  'Dart & Flutter',
-  'Swift & SwiftUI',
-  'TypeScript',
-  'Kotlin',
-  'JavaScript',
-  'SQL',
-];
-
-/// A full-width band naming the languages and tools, set in the display face
-/// like stamped plates.
-class _ToolsStrip extends StatelessWidget {
-  const _ToolsStrip();
+/// Before / now / next / after: a horizontal timeline on desktop, a vertical
+/// rail on a phone.
+class _Path extends StatelessWidget {
+  const _Path();
 
   @override
   Widget build(BuildContext context) {
     final palette = paletteOf(context);
     final s = stringsOf(context);
     final phone = isPhone(context);
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: palette.altBg,
-        border: Border(
-          top: BorderSide(color: palette.line),
-          bottom: BorderSide(color: palette.line),
-        ),
+
+    final steps = [
+      (s.pathBefore, s.pathBeforeTitle, s.pathBeforeBody, false),
+      (
+        s.pathNow,
+        phone ? s.pathNowShort : s.pathNowTitle,
+        phone ? null : s.pathNowBody,
+        true,
       ),
-      child: PageSection(
-        topPadding: phone ? 20 : 24,
-        bottomPadding: phone ? 20 : 24,
-        child: Wrap(
-          spacing: phone ? 18 : 30,
-          runSpacing: 8,
-          crossAxisAlignment: WrapCrossAlignment.center,
+      (s.pathNext, s.pathNextTitle, s.pathNextBody, false),
+      (s.pathAfter, s.pathAfterTitle, s.pathAfterBody, false),
+    ];
+
+    if (phone) {
+      return Container(
+        padding: const EdgeInsets.only(left: 20),
+        decoration: BoxDecoration(
+          border: Border(left: BorderSide(color: palette.surface(0.16))),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              s.languagesAndTools,
-              style: bodyStyle(
-                size: 14,
-                color: palette.tertiary,
-                weight: FontWeight.w500,
+            for (var i = 0; i < steps.length; i++) ...[
+              if (i > 0) const SizedBox(height: 22),
+              _PathStep(
+                label: '0${i + 1} · ${steps[i].$1}',
+                title: steps[i].$2,
+                body: steps[i].$3,
+                current: steps[i].$4,
+                rail: false,
               ),
-            ),
-            for (final tool in _tools)
-              Text(
-                tool.toUpperCase(),
-                style: displayStyle(
-                  size: phone ? 21 : 25,
-                  color: palette.ink2,
-                  weight: FontWeight.w700,
-                  height: 1.2,
-                  letterSpacing: 0.6,
-                ),
-              ),
+            ],
           ],
         ),
+      );
+    }
+    return AutoFitGrid(
+      minItemWidth: 200,
+      spacing: 0,
+      runSpacing: 28,
+      children: [
+        for (var i = 0; i < steps.length; i++)
+          _PathStep(
+            label: '0${i + 1} · ${steps[i].$1}',
+            title: steps[i].$2,
+            body: steps[i].$3,
+            current: steps[i].$4,
+            rail: true,
+          ),
+      ],
+    );
+  }
+}
+
+class _PathStep extends StatelessWidget {
+  const _PathStep({
+    required this.label,
+    required this.title,
+    required this.body,
+    required this.current,
+    required this.rail,
+  });
+
+  final String label;
+  final String title;
+  final String? body;
+  final bool current;
+
+  /// Draw the dot-and-line timeline above the step (desktop only).
+  final bool rail;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = paletteOf(context);
+    final phone = isPhone(context);
+    return Padding(
+      padding: EdgeInsets.only(right: rail ? 28 : 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (rail) ...[
+            Row(
+              children: [
+                Container(
+                  width: 11,
+                  height: 11,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: current ? palette.accent : palette.bg,
+                    border: Border.all(
+                      color: current ? palette.accent : palette.surface(0.35),
+                      width: 1.5,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: Container(height: 1, color: palette.surface(0.14)),
+                ),
+              ],
+            ),
+            const SizedBox(height: 18),
+          ],
+          Text(
+            label.toUpperCase(),
+            style: monoStyle(
+              size: phone ? 11 : 11.5,
+              color: current ? palette.accent : palette.tertiary,
+              letterSpacing: 1,
+            ),
+          ),
+          SizedBox(height: phone ? 4 : 8),
+          Text(
+            title,
+            style: displayStyle(
+              size: phone ? 22 : 26,
+              color: palette.ink,
+              height: 1.1,
+            ),
+          ),
+          if (body != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              body!,
+              style: interStyle(size: 14, color: palette.tertiary, height: 1.55),
+            ),
+          ],
+        ],
       ),
     );
   }

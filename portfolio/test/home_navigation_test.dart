@@ -3,24 +3,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:portfolio/main.dart';
 import 'package:portfolio/pages/about_section.dart';
 import 'package:portfolio/pages/contact_section.dart';
-import 'package:portfolio/pages/hobbies_section.dart';
-import 'package:portfolio/pages/project_section.dart';
-import 'package:portfolio/pages/synapse_section.dart';
+import 'package:portfolio/pages/synapse_os_section.dart';
 
 double _pageOffset(WidgetTester tester) => tester
     .state<ScrollableState>(find.byType(Scrollable).first)
     .position
     .pixels;
-
-String? _assetOf(Widget widget) {
-  final image = widget is Image ? widget.image : null;
-  return image is AssetImage ? image.assetName : null;
-}
-
-Iterable<String> _assets(WidgetTester tester) => tester
-    .widgetList<Image>(find.byType(Image))
-    .map(_assetOf)
-    .whereType<String>();
 
 void main() {
   testWidgets('every section is on one continuously scrolling page', (
@@ -34,13 +22,9 @@ void main() {
     await tester.pump();
 
     expect(find.byType(AboutSection), findsOneWidget);
-    expect(find.byType(SynapseSection), findsOneWidget);
-    expect(find.byType(ProjectSection), findsOneWidget);
-    expect(find.byType(HobbiesSection), findsOneWidget);
+    expect(find.byType(SynapseOsSection), findsOneWidget);
     expect(find.byType(ContactSection), findsOneWidget);
     expect(find.text("Hi, I'm Samuel."), findsOneWidget);
-    expect(find.text('Founder, Synapse OS'), findsOneWidget);
-    expect(find.text('BUILT AS A BUSINESS'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -54,7 +38,7 @@ void main() {
     expect(_pageOffset(tester), 0);
 
     var previous = 0.0;
-    for (final label in ['Synapse OS', 'Work', 'Beyond code', 'Contact']) {
+    for (final label in ['Synapse OS', 'Contact']) {
       await tester.tap(find.text(label).first);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull, reason: label);
@@ -86,45 +70,43 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Synapse OS showcase frames the iPhone and Mac screens and '
-      'follows the site theme', (tester) async {
-    tester.view.physicalSize = const Size(1440, 900);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
+  for (final size in [
+    const Size(390, 844),
+    const Size(768, 1024),
+    const Size(1440, 900),
+    const Size(1440, 600),
+  ]) {
+    testWidgets(
+      'sections fit properly at ${size.width.toInt()}x${size.height.toInt()}',
+      (tester) async {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(const MyApp());
-    await tester.pump();
+        await tester.pumpWidget(const MyApp());
+        await tester.pump();
 
-    expect(
-      _assets(tester),
-      containsAll(<String>[
-        'assets/synapse/mac_today_dark.webp',
-        'assets/synapse/ios_today_dark.webp',
-        'assets/synapse/ios_ask_dark.webp',
-        'assets/synapse/ios_review_dark.webp',
-        'assets/synapse/ios_chat_dark.webp',
-        'assets/synapse/mac_chat_dark.webp',
-      ]),
-    );
-    expect(
-      find.bySemanticsLabel('Synapse on iPhone: Ask Nova'),
-      findsOneWidget,
-    );
-    expect(find.bySemanticsLabel('Synapse on Mac: team chat'), findsOneWidget);
+        for (final section in [
+          AboutSection,
+          ContactSection,
+        ]) {
+          final height = tester.getSize(find.byType(section)).height;
+          expect(height, lessThan(size.height), reason: '$section');
+          // Fills the space below the header rather than leaving a gap.
+          expect(height, greaterThan(size.height * 0.5), reason: '$section');
+        }
 
-    await tester.tap(find.byTooltip('Switch to light mode'));
-    await tester.pump();
-    expect(
-      _assets(tester),
-      containsAll(<String>[
-        'assets/synapse/mac_today_light.webp',
-        'assets/synapse/ios_today_light.webp',
-      ]),
+        // Synapse OS is an expanded multi-screen deep dive:
+        final synapseHeight =
+            tester.getSize(find.byType(SynapseOsSection)).height;
+        expect(
+          synapseHeight,
+          greaterThan(size.height * 0.8),
+          reason: 'SynapseOsSection',
+        );
+
+        expect(tester.takeException(), isNull);
+      },
     );
-    expect(
-      _assets(tester),
-      isNot(contains('assets/synapse/mac_today_dark.webp')),
-    );
-    expect(tester.takeException(), isNull);
-  });
+  }
 }

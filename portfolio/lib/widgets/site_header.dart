@@ -9,7 +9,7 @@ import 'section_layout.dart';
 
 /// The sections of the page, in the order they are stacked — the header renders
 /// one item per value and [Home] anchors one section to each.
-enum SiteSection { about, synapse, work, beyond, contact }
+enum SiteSection { about, synapseOs, sharedCenturies, contact }
 
 /// [SiteSection]'s label is small, closed data tied one-to-one to the enum
 /// itself, so it lives next to it as a plain switch rather than in the
@@ -19,9 +19,8 @@ String navLabel(AppLanguage lang, SiteSection section) {
   final fr = lang == AppLanguage.fr;
   return switch (section) {
     SiteSection.about => fr ? 'À propos' : 'About',
-    SiteSection.synapse => 'Synapse OS',
-    SiteSection.work => fr ? 'Projets' : 'Work',
-    SiteSection.beyond => fr ? 'Hors du code' : 'Beyond code',
+    SiteSection.synapseOs => 'Synapse OS',
+    SiteSection.sharedCenturies => 'Shared Centuries',
     SiteSection.contact => 'Contact',
   };
 }
@@ -41,13 +40,13 @@ class SiteHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = paletteOf(context);
-    final phone = useCompactHeader(context);
+    final phone = isPhone(context);
     final width = MediaQuery.sizeOf(context).width;
 
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: palette.bg.withValues(alpha: 0.96),
-        border: Border(bottom: BorderSide(color: palette.line)),
+        color: palette.bg.withValues(alpha: 0.94),
+        border: Border(bottom: BorderSide(color: palette.surface(0.08))),
       ),
       child: SafeArea(
         bottom: false,
@@ -63,26 +62,31 @@ class SiteHeader extends StatelessWidget {
                     right: phone ? 8 : pageGutter(width),
                   ),
                   child: SizedBox(
-                    height: phone ? 64 : 72,
+                    height: phone ? 60 : 64,
                     child: Row(
+                      // The logo's flexible slot can leave slack; spreading it
+                      // keeps the toggles on the right edge.
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         if (phone)
-                          // Takes whatever the three buttons leave, and the
-                          // name shortens with an ellipsis at large text sizes
-                          // instead of pushing the buttons off screen.
+                          // Takes whatever the toggles leave, so a large
+                          // system font shortens the name instead of
+                          // pushing the toggles off the edge.
                           Expanded(
                             child: Align(
                               alignment: Alignment.centerLeft,
                               child: _Logo(
-                                phone: phone,
+                                phone: true,
                                 onTap: () => onSelected(SiteSection.about),
                               ),
                             ),
                           )
                         else ...[
-                          _Logo(
-                            phone: phone,
-                            onTap: () => onSelected(SiteSection.about),
+                          Flexible(
+                            child: _Logo(
+                              phone: false,
+                              onTap: () => onSelected(SiteSection.about),
+                            ),
                           ),
                           Expanded(
                             child: _DesktopNav(
@@ -91,13 +95,14 @@ class SiteHeader extends StatelessWidget {
                             ),
                           ),
                         ],
-                        const _LanguageToggleButton(),
-                        const SizedBox(width: 6),
-                        const _ThemeToggleButton(),
-                        if (phone) ...[
-                          const SizedBox(width: 6),
-                          const _MenuButton(),
-                        ],
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const _LanguageToggleButton(),
+                            const _ThemeToggleButton(),
+                            if (phone) const _MenuButton(),
+                          ],
+                        ),
                       ],
                     ),
                   ),
@@ -128,19 +133,27 @@ class _Logo extends StatelessWidget {
         onTap: onTap,
         child: Row(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            InitialsMark(size: phone ? 32 : 36),
-            const SizedBox(width: 12),
             Flexible(
               child: Text(
-                phone ? 'Samuel' : 'Samuel Rosengarten',
+                'Samuel Rosengarten',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: bodyStyle(
-                  size: 16,
+                style: displayStyle(
+                  size: phone ? 22 : 24,
                   color: palette.ink,
-                  weight: FontWeight.w600,
+                  height: 1.0,
                 ),
+              ),
+            ),
+            const SizedBox(width: 3),
+            Container(
+              width: 6,
+              height: 6,
+              decoration: BoxDecoration(
+                color: palette.accent,
+                shape: BoxShape.circle,
               ),
             ),
           ],
@@ -157,10 +170,13 @@ class _MenuButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _RoundButton(
+    return IconButton(
+      icon: Icon(
+        Icons.menu,
+        color: paletteOf(context).ink.withValues(alpha: 0.87),
+      ),
       tooltip: stringsOf(context).openNavigation,
       onPressed: () => Scaffold.of(context).openDrawer(),
-      child: Icon(Icons.menu, color: paletteOf(context).ink2, size: 20),
     );
   }
 }
@@ -176,16 +192,16 @@ class _ThemeToggleButton extends StatelessWidget {
     final controller = AppTheme.of(context);
     final palette = paletteOf(context);
     final s = stringsOf(context);
-    return _RoundButton(
-      tooltip: controller.isDark ? s.switchToLightMode : s.switchToDarkMode,
-      onPressed: controller.toggle,
-      child: Icon(
+    return IconButton(
+      icon: Icon(
         controller.isDark
             ? Icons.light_mode_outlined
             : Icons.dark_mode_outlined,
-        color: palette.ink2,
-        size: 18,
+        color: palette.ink.withValues(alpha: 0.87),
+        size: 20,
       ),
+      tooltip: controller.isDark ? s.switchToLightMode : s.switchToDarkMode,
+      onPressed: controller.toggle,
     );
   }
 }
@@ -202,46 +218,18 @@ class _LanguageToggleButton extends StatelessWidget {
     final palette = paletteOf(context);
     final s = stringsOf(context);
     final togglesToFrench = controller.language == AppLanguage.en;
-    return _RoundButton(
-      tooltip: togglesToFrench ? s.switchToFrench : s.switchToEnglish,
-      onPressed: controller.toggle,
-      child: Text(
+    return IconButton(
+      icon: Text(
         togglesToFrench ? 'FR' : 'EN',
-        style: bodyStyle(
-          size: 13,
-          color: palette.ink2,
-          weight: FontWeight.w600,
+        style: interStyle(
+          size: 12,
+          color: palette.ink.withValues(alpha: 0.87),
+          weight: FontWeight.w700,
+          letterSpacing: 0.4,
         ),
       ),
-    );
-  }
-}
-
-/// The header's round, outlined icon button.
-class _RoundButton extends StatelessWidget {
-  const _RoundButton({
-    required this.tooltip,
-    required this.onPressed,
-    required this.child,
-  });
-
-  final String tooltip;
-  final VoidCallback onPressed;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = paletteOf(context);
-    return IconButton(
-      tooltip: tooltip,
-      onPressed: onPressed,
-      icon: child,
-      style: IconButton.styleFrom(
-        fixedSize: const Size(42, 42),
-        minimumSize: const Size(42, 42),
-        shape: CircleBorder(side: BorderSide(color: palette.line)),
-        hoverColor: palette.hover,
-      ),
+      tooltip: togglesToFrench ? s.switchToFrench : s.switchToEnglish,
+      onPressed: controller.toggle,
     );
   }
 }
@@ -268,6 +256,7 @@ class _DesktopNav extends StatelessWidget {
             for (final section in SiteSection.values)
               _HeaderItem(
                 navLabel(lang, section),
+                number: (section.index + 1).toString().padLeft(2, '0'),
                 selected: section == current,
                 onTap: () => onSelected(section),
               ),
@@ -279,9 +268,15 @@ class _DesktopNav extends StatelessWidget {
 }
 
 class _HeaderItem extends StatefulWidget {
-  const _HeaderItem(this.label, {required this.selected, required this.onTap});
+  const _HeaderItem(
+    this.label, {
+    required this.number,
+    required this.selected,
+    required this.onTap,
+  });
 
   final String label;
+  final String number;
   final bool selected;
   final VoidCallback onTap;
 
@@ -295,11 +290,7 @@ class _HeaderItemState extends State<_HeaderItem> {
   @override
   Widget build(BuildContext context) {
     final palette = paletteOf(context);
-    // Muted text that lifts on hover; the current section gets full-strength
-    // text and a short straw rule underneath.
-    final fg = widget.selected
-        ? palette.ink
-        : (_hovering ? palette.ink2 : palette.secondary);
+    final emphasis = widget.selected ? 1.0 : (_hovering ? 0.9 : 0.6);
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hovering = true),
@@ -308,28 +299,30 @@ class _HeaderItemState extends State<_HeaderItem> {
         behavior: HitTestBehavior.opaque,
         onTap: widget.onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          child: Column(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
             children: [
-              const SizedBox(height: 4),
               Text(
-                widget.label,
-                style: bodyStyle(
-                  size: 15,
-                  color: fg,
-                  weight: widget.selected ? FontWeight.w600 : FontWeight.w500,
+                widget.number,
+                style: monoStyle(
+                  size: 10,
+                  color: widget.selected
+                      ? palette.accent
+                      : palette.ink.withValues(alpha: 0.4),
                 ),
               ),
-              const SizedBox(height: 4),
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 160),
-                height: 2,
-                width: widget.selected ? 18 : 0,
-                decoration: BoxDecoration(
-                  color: palette.accent,
-                  borderRadius: BorderRadius.circular(1),
+              const SizedBox(width: 6),
+              AnimatedDefaultTextStyle(
+                duration: const Duration(milliseconds: 120),
+                style: interStyle(
+                  size: 13.5,
+                  color: palette.ink.withValues(alpha: emphasis),
+                  weight: widget.selected ? FontWeight.w500 : FontWeight.w400,
                 ),
+                child: Text(widget.label),
               ),
             ],
           ),
@@ -353,7 +346,7 @@ class _JumpBar extends StatelessWidget {
     final lang = languageOf(context);
     return Container(
       decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: palette.line)),
+        border: Border(top: BorderSide(color: palette.surface(0.06))),
       ),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
@@ -392,22 +385,22 @@ class _JumpPill extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: Container(
-        height: 36,
-        padding: const EdgeInsets.symmetric(horizontal: 14),
+        height: 34,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: selected ? palette.raised : Colors.transparent,
-          borderRadius: BorderRadius.circular(999),
+          color: selected ? palette.ink : Colors.transparent,
+          borderRadius: BorderRadius.circular(2),
           border: Border.all(
-            color: selected ? palette.lineStrong : palette.line,
+            color: selected ? palette.ink : palette.surface(0.18),
           ),
         ),
         child: Text(
-          label,
-          style: bodyStyle(
-            size: 13.5,
-            color: selected ? palette.ink : palette.secondary,
-            weight: selected ? FontWeight.w600 : FontWeight.w500,
+          label.toUpperCase(),
+          style: monoStyle(
+            size: 11,
+            color: selected ? palette.bg : palette.ink,
+            letterSpacing: 0.8,
           ),
         ),
       ),
@@ -430,40 +423,40 @@ class NavDrawer extends StatelessWidget {
     final palette = paletteOf(context);
     final lang = languageOf(context);
     return Drawer(
-      backgroundColor: palette.altBg,
+      backgroundColor: palette.bg,
+      shape: const RoundedRectangleBorder(),
+      // The entries are already display-size, so cap how far the system text
+      // scale enlarges them; the list still scrolls if that isn't enough.
       child: SafeArea(
-        // A list, not a column: at large text sizes the five links are taller
-        // than a short screen, so the drawer has to scroll.
-        child: ListView(
-          children: [
-            const SizedBox(height: 28),
-            // Aligned, because a ListView gives its children the full width
-            // and the mark would stretch to fill it.
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 24),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: InitialsMark(size: 36),
+        child: MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 1.4,
+          child: ListView(
+            padding: EdgeInsets.zero,
+            children: [
+              const SizedBox(height: 28),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 24),
+                child: MonoLabel('MENU', size: 11),
               ),
-            ),
-            const SizedBox(height: 16),
-            for (final section in SiteSection.values)
-              ListTile(
-                title: Text(
-                  navLabel(lang, section),
-                  style: displayStyle(
-                    size: 30,
-                    color: palette.ink,
-                    weight: FontWeight.w700,
-                    height: 1.1,
-                  ).copyWith(letterSpacing: 0.5),
+              const SizedBox(height: 12),
+              for (final section in SiteSection.values)
+                ListTile(
+                  leading: Text(
+                    (section.index + 1).toString().padLeft(2, '0'),
+                    style: monoStyle(size: 11, color: palette.tertiary),
+                  ),
+                  minLeadingWidth: 20,
+                  title: Text(
+                    navLabel(lang, section),
+                    style: displayStyle(size: 30, color: palette.ink),
+                  ),
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    onSelected(section);
+                  },
                 ),
-                onTap: () {
-                  Navigator.of(context).pop();
-                  onSelected(section);
-                },
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );

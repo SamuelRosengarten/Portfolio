@@ -63,7 +63,7 @@ void main() {
   ) async {
     await _openSection(tester, 'Contact');
 
-    // The whole page is one scroll, so the Synapse OS link comes first in tab
+    // The whole page is one scroll, so the project buttons come first in tab
     // order; the contact cards are the mailto link and the two profiles.
     final contactLinks = {
       Uri(scheme: 'mailto', path: 'samrosengarten1@gmail.com'),
@@ -124,9 +124,15 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets('the Synapse OS address is a keyboard link too', (tester) async {
+  testWidgets('the project buttons are keyboard links too', (tester) async {
     await _openSection(tester, 'Synapse OS');
     final links = await _tabThroughLinks(tester);
-    expect(links, contains(Uri.parse('https://synapse-os.ca')));
+    expect(
+      links,
+      containsAll([
+        Uri.parse('https://synapse-os.ca'),
+        Uri.parse('https://github.com/SamuelRosengarten/Synapse-OS'),
+      ]),
+    );
   });
 }

@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../theme/palette.dart';
+import '../widgets/section_layout.dart';
 import '../widgets/site_header.dart';
 import 'about_section.dart';
 import 'contact_section.dart';
-import 'hobbies_section.dart';
-import 'project_section.dart';
-import 'synapse_section.dart';
+import 'shared_centuries_section.dart';
+import 'synapse_os_section.dart';
 
 /// The whole page: a pinned header above one continuously scrolling column of
 /// sections. Picking a section in the header (or the drawer on a phone)
@@ -86,32 +86,33 @@ class _HomeState extends State<Home> {
         children: [
           SiteHeader(active: _active, onSelected: _onSelected),
           Expanded(
-            child: SingleChildScrollView(
-              key: _viewportKey,
-              controller: _scroll,
-              child: Column(
-                children: [
-                  KeyedSubtree(
-                    key: _sectionKeys[SiteSection.about],
-                    child: AboutSection(onSelected: _onSelected),
+            child: LayoutBuilder(
+              builder: (context, constraints) => ViewportHeight(
+                height: constraints.maxHeight,
+                child: SingleChildScrollView(
+                  key: _viewportKey,
+                  controller: _scroll,
+                  child: Column(
+                    children: [
+                      KeyedSubtree(
+                        key: _sectionKeys[SiteSection.about],
+                        child: AboutSection(onSelected: _onSelected),
+                      ),
+                      KeyedSubtree(
+                        key: _sectionKeys[SiteSection.synapseOs],
+                        child: const SynapseOsSection(),
+                      ),
+                      KeyedSubtree(
+                        key: _sectionKeys[SiteSection.sharedCenturies],
+                        child: const SharedCenturiesSection(),
+                      ),
+                      KeyedSubtree(
+                        key: _sectionKeys[SiteSection.contact],
+                        child: const ContactSection(),
+                      ),
+                    ],
                   ),
-                  KeyedSubtree(
-                    key: _sectionKeys[SiteSection.synapse],
-                    child: const SynapseSection(),
-                  ),
-                  KeyedSubtree(
-                    key: _sectionKeys[SiteSection.work],
-                    child: const ProjectSection(),
-                  ),
-                  KeyedSubtree(
-                    key: _sectionKeys[SiteSection.beyond],
-                    child: const HobbiesSection(),
-                  ),
-                  KeyedSubtree(
-                    key: _sectionKeys[SiteSection.contact],
-                    child: const ContactSection(),
-                  ),
-                ],
+                ),
               ),
             ),
           ),

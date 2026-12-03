@@ -5,8 +5,6 @@ import '../theme/palette.dart';
 import '../widgets/link_target.dart';
 import '../widgets/section_layout.dart';
 
-/// "Let's talk." over the second temper bead, beside a ruled list of the ways
-/// to reach me, then the footer line.
 class ContactSection extends StatelessWidget {
   const ContactSection({super.key});
 
@@ -15,128 +13,74 @@ class ContactSection extends StatelessWidget {
     final palette = paletteOf(context);
     final s = stringsOf(context);
     final phone = isPhone(context);
-    final width = MediaQuery.sizeOf(context).width;
-
-    final entries = [
-      (
-        'Email',
-        'samrosengarten1@gmail.com',
-        Icons.mail_outline_rounded,
-        Uri(scheme: 'mailto', path: 'samrosengarten1@gmail.com'),
-      ),
-      (
-        'GitHub',
-        'github.com/SamuelRosengarten',
-        Icons.code_rounded,
-        Uri.parse('https://github.com/SamuelRosengarten'),
-      ),
-      (
-        'LinkedIn',
-        'linkedin.com/in/samuel-rosengarten',
-        Icons.work_outline_rounded,
-        Uri.parse('https://linkedin.com/in/samuel-rosengarten'),
-      ),
-      (s.locationLabel, 'Longueuil, QC', Icons.place_outlined, null),
-    ];
-
-    final intro = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        FitHeadline(
-          s.contactHeadline,
-          size: (width * 0.09).clamp(64.0, 132.0),
-          color: palette.ink,
-        ),
-        SizedBox(height: phone ? 20 : 26),
-        TemperBead(width: phone ? 180 : 320),
-        SizedBox(height: phone ? 22 : 28),
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 520),
-          child: Text(
-            s.contactSubhead,
-            style: bodyStyle(
-              size: phone ? 16 : 18,
-              color: palette.secondary,
-              height: 1.6,
-            ),
-          ),
-        ),
-      ],
-    );
-
-    final list = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final (label, value, icon, url) in entries)
-          _ContactRow(label: label, value: value, icon: icon, url: url),
-      ],
-    );
-
-    return Container(
-      width: double.infinity,
-      color: palette.altBg,
+    return PageSection(
+      background: palette.altBg,
+      bordered: true,
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          PageSection(
-            bordered: true,
-            topPadding: phone ? 64 : null,
-            bottomPadding: phone ? 40 : 64,
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                if (constraints.maxWidth >= 980) {
-                  return Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Expanded(child: intro),
-                      const SizedBox(width: 64),
-                      SizedBox(width: 540, child: list),
-                    ],
-                  );
-                }
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    intro,
-                    SizedBox(height: phone ? 32 : 48),
-                    list,
-                  ],
-                );
-              },
-            ),
+          SectionHeading(
+            chapter: '04',
+            eyebrow: 'Contact',
+            headline: s.contactHeadline,
+            subhead: s.contactSubhead,
           ),
-          Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: kMaxContentWidth),
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(
-                  pageGutter(width),
-                  0,
-                  pageGutter(width),
-                  phone ? 28 : 40,
-                ),
-                child: Container(
-                  width: double.infinity,
-                  padding: EdgeInsets.only(top: phone ? 18 : 22),
-                  decoration: BoxDecoration(
-                    border: Border(top: BorderSide(color: palette.line)),
-                  ),
-                  child: Wrap(
-                    alignment: WrapAlignment.spaceBetween,
-                    spacing: 12,
-                    runSpacing: 8,
-                    children: [
-                      Text(
-                        '© 2026 Samuel Rosengarten',
-                        style: bodyStyle(size: 13.5, color: palette.tertiary),
-                      ),
-                      Text(
-                        s.builtWithFlutter,
-                        style: bodyStyle(size: 13.5, color: palette.tertiary),
-                      ),
-                    ],
-                  ),
-                ),
+          SizedBox(height: phone ? 24 : 40),
+          _ContactCards(
+            entries: [
+              _Entry(
+                icon: Icons.mail_outline_rounded,
+                label: 'Email',
+                value: 'samrosengarten1@gmail.com',
+                url: Uri(scheme: 'mailto', path: 'samrosengarten1@gmail.com'),
               ),
+              _Entry(
+                icon: Icons.code_rounded,
+                label: 'GitHub',
+                value: 'github.com/SamuelRosengarten',
+                url: Uri.parse('https://github.com/SamuelRosengarten'),
+                phoneValue: 'SamuelRosengarten',
+              ),
+              _Entry(
+                icon: Icons.work_outline_rounded,
+                label: 'LinkedIn',
+                value: 'linkedin.com/in/samuel-rosengarten',
+                url: Uri.parse('https://linkedin.com/in/samuel-rosengarten'),
+                phoneValue: 'samuel-rosengarten',
+              ),
+              _Entry(
+                icon: Icons.place_outlined,
+                label: s.locationLabel,
+                value: 'Longueuil, QC',
+              ),
+            ],
+          ),
+          SizedBox(height: phone ? 20 : 32),
+          Container(
+            padding: EdgeInsets.only(top: phone ? 16 : 24),
+            decoration: BoxDecoration(
+              border: Border(top: BorderSide(color: palette.surface(0.08))),
+            ),
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                Text(
+                  '© 2026 Samuel Rosengarten',
+                  style: interStyle(
+                    size: phone ? 12 : 13,
+                    color: palette.tertiary,
+                  ),
+                ),
+                Text(
+                  s.builtWithFlutter,
+                  style: monoStyle(
+                    size: phone ? 12 : 13,
+                    color: palette.tertiary,
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -145,77 +89,213 @@ class ContactSection extends StatelessWidget {
   }
 }
 
-/// One contact method. Rows with a [url] are links: the value turns straw and
-/// underlines on hover or keyboard focus, with an arrow at the end.
-class _ContactRow extends StatelessWidget {
-  const _ContactRow({
+class _Entry {
+  const _Entry({
+    required this.icon,
     required this.label,
     required this.value,
-    required this.icon,
     this.url,
+    this.phoneValue,
   });
 
+  final IconData icon;
   final String label;
   final String value;
-  final IconData icon;
+
+  /// Where tapping the card goes (`mailto:` or a profile link); null for
+  /// informational cards (Location), which stay unclickable.
   final Uri? url;
+
+  /// A shorter form of [value] for the narrow phone list.
+  final String? phoneValue;
+}
+
+class _ContactCards extends StatelessWidget {
+  const _ContactCards({required this.entries});
+
+  final List<_Entry> entries;
 
   @override
   Widget build(BuildContext context) {
-    final url = this.url;
-    if (url == null) return _row(context, active: false);
+    if (isPhone(context)) {
+      return _PhoneList(entries: entries);
+    }
+    return AutoFitGrid(
+      minItemWidth: 250,
+      spacing: 14,
+      children: [for (final e in entries) _ContactCard(entry: e)],
+    );
+  }
+}
+
+class _ContactCard extends StatelessWidget {
+  const _ContactCard({required this.entry});
+
+  final _Entry entry;
+
+  @override
+  Widget build(BuildContext context) {
+    final url = entry.url;
+    if (url == null) return _card(context, false);
+    // Hovering and keyboard focus share one highlight, supplied by LinkTarget.
     return LinkTarget(
       uri: url,
-      semanticLabel: '$label: $value',
-      builder: (context, active) => _row(context, active: active),
+      semanticLabel: '${entry.label}: ${entry.value}',
+      builder: _card,
     );
   }
 
-  Widget _row(BuildContext context, {required bool active}) {
+  Widget _card(BuildContext context, bool highlighted) {
     final palette = paletteOf(context);
-    final phone = isPhone(context);
-    return Container(
-      padding: EdgeInsets.symmetric(vertical: phone ? 16 : 20),
+    final info = entry.url == null;
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 150),
+      constraints: const BoxConstraints(minHeight: 120),
+      padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: palette.line)),
+        color: info
+            ? Colors.transparent
+            : (highlighted
+                  ? Color.alphaBlend(palette.surface(0.04), palette.card)
+                  : palette.card),
+        borderRadius: BorderRadius.circular(2),
+        border: Border.all(
+          color: palette.surface(info ? 0.16 : (highlighted ? 0.28 : 0.08)),
+        ),
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Icon(
+                entry.icon,
+                size: 22,
+                color: info ? palette.tertiary : palette.accent,
+              ),
+              if (!info)
+                Icon(
+                  Icons.arrow_outward_rounded,
+                  size: 16,
+                  color: palette.muted,
+                ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          Text(
+            entry.label,
+            style: monoStyle(size: 12, color: palette.tertiary, letterSpacing: 0.8),
+          ),
+          const SizedBox(height: 4),
+          _value(palette),
+        ],
+      ),
+    );
+  }
+
+  /// A value with no natural break point (the email) shrinks to one line
+  /// rather than splitting mid-word; paths wrap at their slashes.
+  Widget _value(AppPalette palette) {
+    final text = Text(
+      entry.value,
+      style: displayStyle(size: 22, color: palette.ink, height: 1.2),
+    );
+    if (entry.value.contains('/') || entry.value.contains(' ')) return text;
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: text,
+    );
+  }
+}
+
+/// Phone: one rounded container holding a row per contact method.
+class _PhoneList extends StatelessWidget {
+  const _PhoneList({required this.entries});
+
+  final List<_Entry> entries;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = paletteOf(context);
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: palette.card,
+        borderRadius: BorderRadius.circular(2),
+        border: Border.all(color: palette.surface(0.08)),
+      ),
+      child: Column(
+        children: [
+          for (var i = 0; i < entries.length; i++)
+            _PhoneRow(entry: entries[i], last: i == entries.length - 1),
+        ],
+      ),
+    );
+  }
+}
+
+class _PhoneRow extends StatelessWidget {
+  const _PhoneRow({required this.entry, required this.last});
+
+  final _Entry entry;
+  final bool last;
+
+  @override
+  Widget build(BuildContext context) {
+    final url = entry.url;
+    if (url == null) return _row(context, false);
+    return LinkTarget(
+      uri: url,
+      semanticLabel: '${entry.label}: ${entry.value}',
+      builder: _row,
+    );
+  }
+
+  Widget _row(BuildContext context, bool highlighted) {
+    final palette = paletteOf(context);
+    final info = entry.url == null;
+    return Container(
+      constraints: const BoxConstraints(minHeight: 64),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: highlighted ? palette.surface(0.05) : null,
+        border: last
+            ? null
+            : Border(bottom: BorderSide(color: palette.surface(0.08))),
       ),
       child: Row(
         children: [
-          Icon(icon, size: 20, color: palette.accent),
+          Icon(
+            entry.icon,
+            size: 22,
+            color: info ? palette.tertiary : palette.accent,
+          ),
           const SizedBox(width: 14),
-          SizedBox(
-            width: phone ? 76 : 92,
-            child: Text(
-              label,
-              style: bodyStyle(
-                size: 14,
-                color: palette.tertiary,
-                weight: FontWeight.w500,
-              ),
-            ),
-          ),
           Expanded(
-            child: Text(
-              value,
-              style:
-                  bodyStyle(
-                    size: phone ? 15 : 18,
-                    color: active ? palette.accent : palette.ink,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  entry.label,
+                  style: interStyle(size: 12, color: palette.tertiary),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  entry.phoneValue ?? entry.value,
+                  style: interStyle(
+                    size: 15,
+                    color: palette.ink,
                     weight: FontWeight.w600,
-                  ).copyWith(
-                    decoration: active ? TextDecoration.underline : null,
-                    decorationColor: palette.accent,
                   ),
+                ),
+              ],
             ),
           ),
-          if (url != null) ...[
-            const SizedBox(width: 12),
-            Icon(
-              Icons.north_east_rounded,
-              size: 18,
-              color: active ? palette.accent : palette.tertiary,
-            ),
-          ],
+          if (!info)
+            Icon(Icons.chevron_right_rounded, size: 18, color: palette.muted),
         ],
       ),
     );
