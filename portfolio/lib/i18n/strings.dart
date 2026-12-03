@@ -292,53 +292,6 @@ class Strings {
 
   String get locationLabel => _fr ? 'Localisation' : 'Location';
 
-  // Hobbies ------------------------------------------------------------------
-
-  String get beyondTheCode => _fr ? 'AU-DELÀ DU CODE' : 'BEYOND THE CODE';
-
-  String get goalLabel => _fr ? 'OBJECTIF' : 'GOAL';
-  String get buildHeadline => _fr ? 'Construire.' : 'Build.';
-
-  String get buildParagraph => _fr
-      ? "Après des années sur le plancher d'usine comme soudeur et "
-          "mécanicien, l'objectif est de bâtir des logiciels souverains et "
-          "durables — troquer le chalumeau pour le clavier, avec un stage "
-          "en mars 2027 comme tremplin."
-      : 'After years on the shop floor as a welder and mechanic, '
-          'the focus is on building sovereign, enduring software — '
-          'trading the torch for the keyboard, with an internship in '
-          'March 2027 as the next milestone.';
-
-  String get tutoringTitle =>
-      _fr ? "Mentorat & Partage technique" : 'Mentoring & Technical Sharing';
-
-  String get tutoringParagraph => _fr
-      ? "Accompagnement d'autres étudiants en programmation au "
-          "Cégep Édouard-Montpetit, en vulgarisant les structures de "
-          "données complexes et les bonnes pratiques de conception."
-      : 'Mentoring fellow programming students at '
-          "Cégep Édouard-Montpetit, demystifying complex data "
-          "structures and clean architectural patterns.";
-
-  String get tagPatience => _fr ? 'Patience' : 'Patience';
-  String get tagEmpathy => _fr ? 'Rigueur' : 'Rigor';
-  String get tagTeamPlayer =>
-      _fr ? 'Architecture logicielle' : 'Software architecture';
-
-  String get hobbyLabel => _fr ? 'PASSE-TEMPS' : 'HOBBY';
-  String get craftHeadline => _fr ? 'Créer.' : 'Craft.';
-
-  String get craftParagraph => _fr
-      ? "Couper, coudre, polir — des pièces qui prennent des heures et "
-          "s'améliorent à chaque fois. La maroquinerie et la couture "
-          "sellier m'ont appris l'exigence de la précision et le refus "
-          "des raccourcis."
-      : 'Cutting, stitching, burnishing — pieces that take hours and '
-          'get better with every one. Leatherworking and the saddle stitch '
-          'taught me uncompromised precision and the refusal of shortcuts.';
-
-  String get pastPiecesLabel => _fr ? 'CRÉATIONS PASSÉES' : 'PAST PIECES';
-
   // Redesign copy -------------------------------------------------------------
 
   String get heroTagline => _fr
@@ -415,36 +368,116 @@ class Strings {
   String get builtWithFlutter =>
       _fr ? 'Conçu avec Flutter' : 'Built with Flutter';
 
-  String get goalConnectionsTitle =>
-      _fr ? 'Architectures souveraines' : 'Sovereign architectures';
+  String get pathLabel => _fr ? 'PARCOURS' : 'THE PATH';
 
-  String get goalConnectionsBody => _fr
-      ? "Bâtir des outils qui redonnent le contrôle complet de leurs données aux utilisateurs."
-      : 'Build tools that give users complete ownership of their data and thoughts.';
+  // Shared Centuries ----------------------------------------------------------
 
-  String get goalJuniorTitle =>
-      _fr ? 'Ingénierie haute performance' : 'High-performance engineering';
+  String get scEyebrow =>
+      _fr ? 'PROJET · SITE WEB PUBLIC' : 'PROJECT · PUBLIC WEBSITE';
 
-  String get goalJuniorBody => _fr
-      ? "Approfondir les moteurs SQL locaux, le mode WAL et l'inférence d'IA locale à faible latence."
-      : 'Deepen expertise in embedded SQL engines, WAL mode, and low-latency on-device AI inference.';
+  String get scHeadline => _fr
+      ? 'Quatre mille ans, racontés honnêtement.'
+      : 'Four thousand years, told honestly.';
 
-  String get goalHomeTitle =>
-      _fr ? 'Artisanat logiciel' : 'Software craftsmanship';
+  String get scSubhead => _fr
+      ? "Shared Centuries retrace l'histoire commune des Juifs et des "
+          "Musulmans, des patriarches à aujourd'hui. Chaque affirmation "
+          "porte une étiquette qui dit ce que les preuves permettent "
+          "vraiment d'affirmer."
+      : 'Shared Centuries traces the shared history of Jews and Muslims, '
+          'from the patriarchs to today. Every claim carries a label that '
+          'says what the evidence can actually support.';
 
-  String get goalHomeBody => _fr
-      ? "Créer des systèmes durables avec la même minutie qu'un artisan à l'établi."
-      : 'Craft resilient, long-lasting systems with the same care as an artisan at the bench.';
+  String get scErasLabel =>
+      _fr ? '8 ÉPOQUES · GLISSER' : '8 ERAS · SCROLL';
 
-  String get pastPiecesSwipeLabel =>
-      _fr ? 'CRÉATIONS PASSÉES · GLISSER' : 'PAST PIECES · SWIPE';
+  String get scAiNote =>
+      _fr ? 'Illustrations générées par IA' : 'AI illustrations';
 
-  String get addPhotoLabel => _fr ? 'Ajouter une photo' : 'Add photo';
+  String get scEraPatriarchs =>
+      _fr ? "L'âge des patriarches" : 'Age of the patriarchs';
+  String get scDatePatriarchs =>
+      _fr ? 'v. 2000–1700 av. è. c.' : 'c. 2000–1700 BCE';
 
-  String get photoAtTheBench =>
-      _fr ? '[PHOTO À\nL\'ÉTABLI]' : '[PHOTO AT\nTHE BENCH]';
+  String get scEraKingdoms => _fr
+      ? "Royaumes d'Israël et de Juda"
+      : 'Kingdoms of Israel and Judah';
+  String get scDateKingdoms =>
+      _fr ? 'v. 1200–586 av. è. c.' : 'c. 1200–586 BCE';
 
-  String get photoPlaceholder => '[PHOTO]';
+  String get scEraRome => _fr
+      ? 'Rome, les révoltes et la diaspora'
+      : 'Rome, the revolts and the diaspora';
+  String get scDateRome =>
+      _fr ? '63 av. – 324 è. c.' : '63 BCE – 324 CE';
+
+  String get scEraCaliphates => _fr
+      ? 'Les conquêtes et les premiers califats'
+      : 'The conquests and the early caliphates';
+  String get scDateCaliphates => _fr ? '632 – 1031' : '632 – 1031 CE';
+
+  String get scEraCrusades => _fr
+      ? 'Les taïfas, les croisades et les Mamelouks'
+      : 'The taifas, the Crusades and the Mamluks';
+  String get scDateCrusades => _fr ? '1031 – 1492' : '1031 – 1492 CE';
+
+  String get scEraOttomans => _fr
+      ? "L'expulsion d'Espagne et l'âge ottoman"
+      : 'The expulsion from Spain and the Ottoman age';
+  String get scDateOttomans => _fr ? '1492 – 1798' : '1492 – 1798 CE';
+
+  String get scEraMandate => _fr
+      ? 'Le mandat britannique et la Seconde Guerre mondiale'
+      : 'The British Mandate and the Second World War';
+  String get scDateMandate => _fr ? '1917 – 1947' : '1917 – 1947 CE';
+
+  String get scEraSince2000 =>
+      _fr ? "De l'an 2000 à aujourd'hui" : 'From 2000 to today';
+  String get scDateSince2000 =>
+      _fr ? "2000 – aujourd'hui" : '2000 – today';
+
+  String get scFeatureClaimsTitle =>
+      _fr ? 'Affirmations vérifiées' : 'Claim checks';
+
+  String get scFeatureClaimsBody => _fr
+      ? "Les idées reçues sont confrontées aux sources : ce qui tient, ce "
+          "qui est débattu, et ce que l'histoire ne peut pas trancher."
+      : 'Common claims are checked against the sources: what holds, what '
+          "is debated, and what history can't settle either way.";
+
+  String get scFeatureCompareTitle =>
+      _fr ? 'Torah et Coran, côte à côte' : 'Torah and Quran, side by side';
+
+  String get scFeatureCompareBody => _fr
+      ? 'Les récits partagés — Abraham, Moïse, Joseph — lus en parallèle, '
+          'avec les différences laissées visibles.'
+      : 'The shared stories — Abraham, Moses, Joseph — read in parallel, '
+          'with the differences left visible.';
+
+  String get scFeatureMapTitle =>
+      _fr ? 'Une carte à travers le temps' : 'A map through time';
+
+  String get scFeatureMapBody => _fr
+      ? 'Une carte interactive qui suit les communautés, les empires et '
+          'les frontières, époque par époque.'
+      : 'An interactive map that follows communities, empires and borders, '
+          'era by era.';
+
+  String get scLegendLabel =>
+      _fr ? 'CHAQUE AFFIRMATION EST ÉTIQUETÉE' : 'EVERY CLAIM IS LABELLED';
+
+  String get scLabelEstablished => _fr ? 'Établi' : 'Established';
+  String get scLabelDebated => _fr ? 'Débattu' : 'Debated';
+  String get scLabelTradition => 'Tradition';
+  String get scLabelNotSupported => _fr ? 'Non étayé' : 'Not supported';
+
+  String get scLanguagesLabel => _fr ? 'LANGUES' : 'LANGUAGES';
+  String get scStackLabel => 'STACK';
+
+  String get scVisit => _fr ? 'Visiter le site' : 'Visit the site';
+  String get scSource => _fr ? 'Code source' : 'Source code';
+  String get scPrevious => _fr ? 'Époque précédente' : 'Previous era';
+  String get scNext => _fr ? 'Époque suivante' : 'Next era';
 }
 
 Strings stringsOf(BuildContext context) => Strings(languageOf(context));

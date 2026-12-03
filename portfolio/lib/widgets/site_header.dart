@@ -9,7 +9,7 @@ import 'section_layout.dart';
 
 /// The sections of the page, in the order they are stacked — the header renders
 /// one item per value and [Home] anchors one section to each.
-enum SiteSection { about, synapseOs, contact }
+enum SiteSection { about, synapseOs, sharedCenturies, contact }
 
 /// [SiteSection]'s label is small, closed data tied one-to-one to the enum
 /// itself, so it lives next to it as a plain switch rather than in the
@@ -20,6 +20,7 @@ String navLabel(AppLanguage lang, SiteSection section) {
   return switch (section) {
     SiteSection.about => fr ? 'À propos' : 'About',
     SiteSection.synapseOs => 'Synapse OS',
+    SiteSection.sharedCenturies => 'Shared Centuries',
     SiteSection.contact => 'Contact',
   };
 }
@@ -132,36 +133,27 @@ class _Logo extends StatelessWidget {
         onTap: onTap,
         child: Row(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            Container(
-              width: phone ? 30 : 32,
-              height: phone ? 30 : 32,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: palette.accent,
-                borderRadius: BorderRadius.circular(8),
-              ),
+            Flexible(
               child: Text(
-                'SR',
-                style: monoStyle(
-                  size: phone ? 12 : 13,
-                  color: palette.onAccent,
-                  weight: FontWeight.w500,
+                'Samuel Rosengarten',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: displayStyle(
+                  size: phone ? 22 : 24,
+                  color: palette.ink,
+                  height: 1.0,
                 ),
               ),
             ),
-            const SizedBox(width: 10),
-            Flexible(
-              child: Text(
-                phone ? 'Samuel' : 'Samuel Rosengarten',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: interStyle(
-                  size: 15,
-                  color: palette.ink,
-                  weight: FontWeight.w700,
-                  letterSpacing: -0.2,
-                ),
+            const SizedBox(width: 3),
+            Container(
+              width: 6,
+              height: 6,
+              decoration: BoxDecoration(
+                color: palette.accent,
+                shape: BoxShape.circle,
               ),
             ),
           ],
@@ -264,6 +256,7 @@ class _DesktopNav extends StatelessWidget {
             for (final section in SiteSection.values)
               _HeaderItem(
                 navLabel(lang, section),
+                number: (section.index + 1).toString().padLeft(2, '0'),
                 selected: section == current,
                 onTap: () => onSelected(section),
               ),
@@ -275,9 +268,15 @@ class _DesktopNav extends StatelessWidget {
 }
 
 class _HeaderItem extends StatefulWidget {
-  const _HeaderItem(this.label, {required this.selected, required this.onTap});
+  const _HeaderItem(
+    this.label, {
+    required this.number,
+    required this.selected,
+    required this.onTap,
+  });
 
   final String label;
+  final String number;
   final bool selected;
   final VoidCallback onTap;
 
@@ -290,8 +289,8 @@ class _HeaderItemState extends State<_HeaderItem> {
 
   @override
   Widget build(BuildContext context) {
-    final ink = paletteOf(context).ink;
-    final emphasis = widget.selected ? 1.0 : (_hovering ? 0.9 : 0.65);
+    final palette = paletteOf(context);
+    final emphasis = widget.selected ? 1.0 : (_hovering ? 0.9 : 0.6);
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hovering = true),
@@ -301,14 +300,31 @@ class _HeaderItemState extends State<_HeaderItem> {
         onTap: widget.onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          child: AnimatedDefaultTextStyle(
-            duration: const Duration(milliseconds: 120),
-            style: interStyle(
-              size: 14,
-              color: ink.withValues(alpha: emphasis),
-              weight: widget.selected ? FontWeight.w600 : FontWeight.w400,
-            ),
-            child: Text(widget.label),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text(
+                widget.number,
+                style: monoStyle(
+                  size: 10,
+                  color: widget.selected
+                      ? palette.accent
+                      : palette.ink.withValues(alpha: 0.4),
+                ),
+              ),
+              const SizedBox(width: 6),
+              AnimatedDefaultTextStyle(
+                duration: const Duration(milliseconds: 120),
+                style: interStyle(
+                  size: 13.5,
+                  color: palette.ink.withValues(alpha: emphasis),
+                  weight: widget.selected ? FontWeight.w500 : FontWeight.w400,
+                ),
+                child: Text(widget.label),
+              ),
+            ],
           ),
         ),
       ),
@@ -369,20 +385,22 @@ class _JumpPill extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: Container(
-        height: 36,
-        padding: const EdgeInsets.symmetric(horizontal: 14),
+        height: 34,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: selected ? palette.ink : palette.card,
-          borderRadius: BorderRadius.circular(999),
-          border: selected ? null : Border.all(color: palette.surface(0.06)),
+          color: selected ? palette.ink : Colors.transparent,
+          borderRadius: BorderRadius.circular(2),
+          border: Border.all(
+            color: selected ? palette.ink : palette.surface(0.18),
+          ),
         ),
         child: Text(
-          label,
-          style: interStyle(
-            size: 13,
+          label.toUpperCase(),
+          style: monoStyle(
+            size: 11,
             color: selected ? palette.bg : palette.ink,
-            weight: selected ? FontWeight.w600 : FontWeight.w500,
+            letterSpacing: 0.8,
           ),
         ),
       ),
@@ -405,42 +423,40 @@ class NavDrawer extends StatelessWidget {
     final palette = paletteOf(context);
     final lang = languageOf(context);
     return Drawer(
-      backgroundColor: palette.dark ? kDarkPanelBg : Colors.white,
+      backgroundColor: palette.bg,
+      shape: const RoundedRectangleBorder(),
+      // The entries are already display-size, so cap how far the system text
+      // scale enlarges them; the list still scrolls if that isn't enough.
       child: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SizedBox(height: 28),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: Text(
-                'MENU',
-                style: interStyle(
-                  size: 12,
-                  color: palette.ink.withValues(alpha: 0.4),
-                  weight: FontWeight.w600,
-                  letterSpacing: 1.4,
-                ),
+        child: MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 1.4,
+          child: ListView(
+            padding: EdgeInsets.zero,
+            children: [
+              const SizedBox(height: 28),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 24),
+                child: MonoLabel('MENU', size: 11),
               ),
-            ),
-            const SizedBox(height: 8),
-            for (final section in SiteSection.values)
-              ListTile(
-                title: Text(
-                  navLabel(lang, section),
-                  style: interStyle(
-                    size: 19,
-                    color: palette.ink,
-                    weight: FontWeight.w500,
-                    letterSpacing: -0.2,
+              const SizedBox(height: 12),
+              for (final section in SiteSection.values)
+                ListTile(
+                  leading: Text(
+                    (section.index + 1).toString().padLeft(2, '0'),
+                    style: monoStyle(size: 11, color: palette.tertiary),
                   ),
+                  minLeadingWidth: 20,
+                  title: Text(
+                    navLabel(lang, section),
+                    style: displayStyle(size: 30, color: palette.ink),
+                  ),
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    onSelected(section);
+                  },
                 ),
-                onTap: () {
-                  Navigator.of(context).pop();
-                  onSelected(section);
-                },
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );

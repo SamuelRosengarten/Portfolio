@@ -64,7 +64,7 @@ flutter:
   uses-material-design: true
 
   assets:
-    - assets/leather/
+    - assets/shared_centuries/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

@@ -5,6 +5,7 @@ import '../widgets/section_layout.dart';
 import '../widgets/site_header.dart';
 import 'about_section.dart';
 import 'contact_section.dart';
+import 'shared_centuries_section.dart';
 import 'synapse_os_section.dart';
 
 /// The whole page: a pinned header above one continuously scrolling column of
@@ -100,6 +101,10 @@ class _HomeState extends State<Home> {
                       KeyedSubtree(
                         key: _sectionKeys[SiteSection.synapseOs],
                         child: const SynapseOsSection(),
+                      ),
+                      KeyedSubtree(
+                        key: _sectionKeys[SiteSection.sharedCenturies],
+                        child: const SharedCenturiesSection(),
                       ),
                       KeyedSubtree(
                         key: _sectionKeys[SiteSection.contact],

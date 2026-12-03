@@ -4,11 +4,10 @@ import 'package:flutter/material.dart';
 
 import '../i18n/strings.dart';
 import '../theme/palette.dart';
-import '../widgets/link_target.dart';
 import '../widgets/section_layout.dart';
 import '../widgets/synapse_os_demo.dart';
 
-/// The expanded, comprehensive Synapse OS section spanning 2–3 screen sizes:
+/// Chapter 02, Synapse OS, spanning two to three screens:
 /// - Screen 1: Full-window interactive workstation demo with 4 live switchable views.
 /// - Screen 2: System Architecture deep dive & comparative benchmark matrix.
 /// - Screen 3: Core feature pillars, software craftsmanship philosophy & action links.
@@ -29,11 +28,11 @@ class SynapseOsSection extends StatelessWidget {
         children: [
           // SCREEN 1: Full-window interactive workstation demo stage
           const _WorkstationHeroScreen(),
-          SizedBox(height: phone ? 48 : 80),
+          SizedBox(height: phone ? 48 : 96),
 
           // SCREEN 2: Technical Architecture & Comparative Benchmark Matrix
           const _ArchitectureAndBenchmarkScreen(),
-          SizedBox(height: phone ? 48 : 80),
+          SizedBox(height: phone ? 48 : 96),
 
           // SCREEN 3: Core Feature Pillars, Craftsmanship Philosophy & Action CTA
           const _PhilosophyAndFeaturesScreen(),
@@ -42,6 +41,9 @@ class SynapseOsSection extends StatelessWidget {
     );
   }
 }
+
+/// Muted sage used for "passing" signals, in step with the brass accent.
+const _sage = Color(0xFF7FA779);
 
 // =============================================================================
 // SCREEN 1: FULL-WINDOW WORKSTATION DEMO STAGE
@@ -66,38 +68,43 @@ class _WorkstationHeroScreen extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SectionHeading(
+          chapter: '02',
           eyebrow: s.projectEyebrow,
           headline: s.projectHeadline,
           subhead: s.projectSubhead,
         ),
-        SizedBox(height: phone ? 16 : 24),
+        SizedBox(height: phone ? 18 : 26),
         Wrap(
           spacing: 8,
           runSpacing: 8,
           children: [
             Pill(
               s.tagLocalFirstOs,
-              background: palette.surface(0.08),
+              background: Colors.transparent,
+              borderColor: palette.surface(0.2),
               color: palette.ink,
             ),
             Pill(
               s.tagZeroCloudAi,
-              background: palette.blue.withValues(alpha: 0.16),
+              background: palette.accent.withValues(alpha: 0.14),
+              borderColor: palette.accent.withValues(alpha: 0.4),
               color: palette.accentText,
             ),
             Pill(
               s.tagNextJsSqlite,
-              background: palette.surface(0.08),
+              background: Colors.transparent,
+              borderColor: palette.surface(0.2),
               color: palette.tertiary,
             ),
             Pill(
               s.demoStatusTests,
-              background: const Color(0xFF34D399).withValues(alpha: 0.14),
-              color: const Color(0xFF34D399),
+              background: _sage.withValues(alpha: 0.12),
+              borderColor: _sage.withValues(alpha: 0.4),
+              color: _sage,
             ),
           ],
         ),
-        SizedBox(height: phone ? 20 : 28),
+        SizedBox(height: phone ? 22 : 32),
         SizedBox(
           height: targetDemoHeight,
           child: const SynapseOsDemo(),
@@ -126,36 +133,36 @@ class _ArchitectureAndBenchmarkScreen extends StatelessWidget {
           headline: s.archSectionHeadline,
           subhead: s.archSectionSubhead,
         ),
-        SizedBox(height: phone ? 24 : 36),
+        SizedBox(height: phone ? 28 : 44),
         // 3 Architecture Pillars Grid
         AutoFitGrid(
-          minItemWidth: 340,
-          spacing: 18,
+          minItemWidth: 320,
+          spacing: phone ? 16 : 20,
           children: [
             _ArchCard(
+              index: 'A',
               icon: Icons.storage_rounded,
-              accentColor: const Color(0xFF38BDF8),
               title: s.archCardSqliteTitle,
               body: s.archCardSqliteBody,
               codeSnippet: 'better-sqlite3 · PRAGMA journal_mode = WAL;',
             ),
             _ArchCard(
+              index: 'B',
               icon: Icons.bolt_rounded,
-              accentColor: const Color(0xFF34D399),
               title: s.archCardFts5Title,
               body: s.archCardFts5Body,
               codeSnippet: 'CREATE VIRTUAL TABLE notes_fts USING fts5(content, tokenize="porter");',
             ),
             _ArchCard(
+              index: 'C',
               icon: Icons.sync_rounded,
-              accentColor: const Color(0xFFA78BFA),
               title: s.archCardWatcherTitle,
               body: s.archCardWatcherBody,
               codeSnippet: 'fs.watch(vaultDir, { recursive: true }, onAtomicChange);',
             ),
           ],
         ),
-        SizedBox(height: phone ? 32 : 48),
+        SizedBox(height: phone ? 32 : 56),
         // Comparative Benchmark Matrix
         const _BenchmarkMatrixCard(),
       ],
@@ -165,15 +172,15 @@ class _ArchitectureAndBenchmarkScreen extends StatelessWidget {
 
 class _ArchCard extends StatelessWidget {
   const _ArchCard({
+    required this.index,
     required this.icon,
-    required this.accentColor,
     required this.title,
     required this.body,
     required this.codeSnippet,
   });
 
+  final String index;
   final IconData icon;
-  final Color accentColor;
   final String title;
   final String body;
   final String codeSnippet;
@@ -184,55 +191,57 @@ class _ArchCard extends StatelessWidget {
     final phone = isPhone(context);
 
     return Container(
-      padding: EdgeInsets.all(phone ? 18 : 22),
+      padding: EdgeInsets.all(phone ? 20 : 26),
       decoration: BoxDecoration(
         color: palette.card,
-        borderRadius: BorderRadius.circular(phone ? 18 : 22),
+        borderRadius: BorderRadius.circular(2),
         border: Border.all(color: palette.surface(0.1)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: accentColor.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(icon, size: 20, color: accentColor),
+          Row(
+            children: [
+              MonoLabel(index, size: 12),
+              const Spacer(),
+              Icon(icon, size: 18, color: palette.accent),
+            ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 18),
           Text(
             title,
-            style: interStyle(
-              size: phone ? 16 : 17,
+            style: displayStyle(
+              size: phone ? 24 : 28,
               color: palette.ink,
-              weight: FontWeight.w700,
+              height: 1.1,
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           Text(
             body,
             style: interStyle(
               size: 14,
               color: palette.secondary,
-              height: 1.55,
+              height: 1.6,
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 18),
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
             decoration: BoxDecoration(
-              color: palette.surface(0.06),
-              borderRadius: BorderRadius.circular(6),
-              border: Border.all(color: palette.surface(0.1)),
+              color: palette.surface(0.04),
+              borderRadius: BorderRadius.circular(2),
+              border: Border(
+                left: BorderSide(color: palette.accent, width: 2),
+              ),
             ),
             child: Text(
               codeSnippet,
               style: monoStyle(
                 size: 11,
                 color: palette.tertiary,
+                height: 1.5,
               ),
             ),
           ),
@@ -281,7 +290,7 @@ class _BenchmarkMatrixCard extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: palette.card,
-        borderRadius: BorderRadius.circular(phone ? 20 : 24),
+        borderRadius: BorderRadius.circular(2),
         border: Border.all(color: palette.surface(0.1)),
       ),
       clipBehavior: Clip.antiAlias,
@@ -290,28 +299,27 @@ class _BenchmarkMatrixCard extends StatelessWidget {
         children: [
           Container(
             padding: EdgeInsets.symmetric(
-              horizontal: phone ? 16 : 24,
-              vertical: phone ? 14 : 18,
+              horizontal: phone ? 16 : 26,
+              vertical: phone ? 16 : 20,
             ),
             decoration: BoxDecoration(
-              color: palette.surface(0.04),
-              border: Border(bottom: BorderSide(color: palette.surface(0.08))),
+              border: Border(bottom: BorderSide(color: palette.surface(0.1))),
             ),
             child: Row(
               children: [
-                const Icon(
+                Icon(
                   Icons.compare_arrows_rounded,
                   size: 18,
-                  color: Color(0xFF38BDF8),
+                  color: palette.accent,
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Text(
                     s.benchTitle,
-                    style: interStyle(
-                      size: phone ? 15 : 16,
+                    style: displayStyle(
+                      size: phone ? 22 : 26,
                       color: palette.ink,
-                      weight: FontWeight.w700,
+                      height: 1.1,
                     ),
                   ),
                 ),
@@ -334,8 +342,7 @@ class _BenchmarkMatrixCard extends StatelessWidget {
                 children: [
                   TableRow(
                     decoration: BoxDecoration(
-                      color: palette.surface(0.02),
-                      border: Border(bottom: BorderSide(color: palette.surface(0.08))),
+                      border: Border(bottom: BorderSide(color: palette.surface(0.1))),
                     ),
                     children: [
                       _TableCellHeader(s.benchColMetric),
@@ -375,13 +382,13 @@ class _TableCellHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = paletteOf(context);
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
       child: Text(
-        text,
+        text.toUpperCase(),
         style: monoStyle(
-          size: 12,
-          weight: FontWeight.w700,
-          color: isHighlight ? const Color(0xFF38BDF8) : palette.ink,
+          size: 11,
+          letterSpacing: 1,
+          color: isHighlight ? palette.accent : palette.tertiary,
         ),
       ),
     );
@@ -402,16 +409,17 @@ class _TableCellText extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = paletteOf(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+    return Container(
+      color: isHighlight ? palette.accent.withValues(alpha: 0.06) : null,
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
       child: Text(
         text,
         style: isLabel
-            ? interStyle(size: 13.5, color: palette.ink, weight: FontWeight.w600)
+            ? interStyle(size: 13.5, color: palette.ink, weight: FontWeight.w500)
             : monoStyle(
                 size: 12,
                 weight: isHighlight ? FontWeight.w600 : FontWeight.w400,
-                color: isHighlight ? const Color(0xFF34D399) : palette.tertiary,
+                color: isHighlight ? palette.accentText : palette.tertiary,
               ),
       ),
     );
@@ -433,19 +441,16 @@ class _PhilosophyAndFeaturesScreen extends StatelessWidget {
     final features = [
       (
         icon: Icons.psychology_outlined,
-        color: const Color(0xFF38BDF8),
         title: s.featureHintsTitle,
         body: s.featureHintsBody,
       ),
       (
         icon: Icons.hub_outlined,
-        color: const Color(0xFFA78BFA),
         title: s.featureDashboardTitle,
         body: s.featureDashboardBody,
       ),
       (
         icon: Icons.search_rounded,
-        color: const Color(0xFF34D399),
         title: s.featureReportsTitle,
         body: s.featureReportsBody,
       ),
@@ -454,97 +459,94 @@ class _PhilosophyAndFeaturesScreen extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // 3 Core Feature Cards
+        // 3 Core Features, set like magazine columns under an accent rule
         AutoFitGrid(
-          minItemWidth: 320,
-          spacing: 18,
+          minItemWidth: 300,
+          spacing: phone ? 24 : 40,
+          runSpacing: 32,
           children: [
             for (final f in features)
-              Container(
-                padding: EdgeInsets.all(phone ? 20 : 24),
-                decoration: BoxDecoration(
-                  color: palette.card,
-                  borderRadius: BorderRadius.circular(phone ? 18 : 22),
-                  border: Border.all(color: palette.surface(0.1)),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: f.color.withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Icon(f.icon, size: 20, color: f.color),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    height: 1,
+                    color: palette.accent.withValues(alpha: 0.5),
+                  ),
+                  const SizedBox(height: 18),
+                  Icon(f.icon, size: 20, color: palette.accent),
+                  const SizedBox(height: 14),
+                  Text(
+                    f.title,
+                    style: displayStyle(
+                      size: phone ? 24 : 28,
+                      color: palette.ink,
+                      height: 1.1,
                     ),
-                    const SizedBox(height: 14),
-                    Text(
-                      f.title,
-                      style: interStyle(
-                        size: phone ? 16 : 17,
-                        color: palette.ink,
-                        weight: FontWeight.w700,
-                      ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    f.body,
+                    style: interStyle(
+                      size: 14.5,
+                      color: palette.secondary,
+                      height: 1.6,
                     ),
-                    const SizedBox(height: 8),
-                    Text(
-                      f.body,
-                      style: interStyle(
-                        size: 14,
-                        color: palette.secondary,
-                        height: 1.55,
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
           ],
         ),
-        SizedBox(height: phone ? 32 : 48),
+        SizedBox(height: phone ? 40 : 72),
 
         // Craftsmanship & Sovereignty Banner
         Container(
-          padding: EdgeInsets.all(phone ? 22 : 36),
+          padding: EdgeInsets.all(phone ? 24 : 48),
           decoration: BoxDecoration(
             color: palette.card,
-            borderRadius: BorderRadius.circular(phone ? 22 : 28),
+            borderRadius: BorderRadius.circular(2),
             border: Border.all(color: palette.surface(0.12)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              MonoLabel(s.craftSectionEyebrow, size: phone ? 11 : 12),
-              SizedBox(height: phone ? 12 : 16),
-              Text(
-                s.craftSectionHeadline,
-                style: interStyle(
-                  size: phone ? 24 : 32,
-                  color: palette.ink,
-                  weight: FontWeight.w800,
-                  letterSpacing: -0.6,
+              MonoLabel(s.craftSectionEyebrow.toUpperCase(), size: phone ? 11 : 12),
+              SizedBox(height: phone ? 14 : 20),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 760),
+                child: Text(
+                  s.craftSectionHeadline,
+                  style: displayStyle(
+                    size: phone ? 32 : 48,
+                    color: palette.ink,
+                    height: 1.05,
+                    letterSpacing: -0.6,
+                  ),
                 ),
               ),
-              SizedBox(height: phone ? 12 : 16),
-              Text(
-                s.craftSectionBody,
-                style: interStyle(
-                  size: phone ? 14.5 : 16,
-                  color: palette.secondary,
-                  height: 1.6,
+              SizedBox(height: phone ? 14 : 20),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 680),
+                child: Text(
+                  s.craftSectionBody,
+                  style: interStyle(
+                    size: phone ? 14.5 : 16,
+                    color: palette.secondary,
+                    height: 1.65,
+                  ),
                 ),
               ),
-              SizedBox(height: phone ? 22 : 32),
+              SizedBox(height: phone ? 24 : 36),
               Wrap(
                 spacing: 12,
                 runSpacing: 12,
                 children: [
-                  _LinkButton(
+                  LinkButton(
                     label: s.viewWebsite,
                     uri: Uri.parse('https://synapse-os.ca'),
                     primary: true,
                   ),
-                  _LinkButton(
+                  LinkButton(
                     label: s.sourceOnGitHub,
                     uri: Uri.parse('https://github.com/SamuelRosengarten/Synapse-OS'),
                   ),
@@ -554,68 +556,6 @@ class _PhilosophyAndFeaturesScreen extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-/// A pill-shaped link that opens [uri]: solid accent when [primary], outlined
-/// otherwise. Reachable by keyboard and announced as a link.
-class _LinkButton extends StatelessWidget {
-  const _LinkButton({
-    required this.label,
-    required this.uri,
-    this.primary = false,
-  });
-
-  final String label;
-  final Uri uri;
-  final bool primary;
-
-  @override
-  Widget build(BuildContext context) {
-    return LinkTarget(
-      uri: uri,
-      semanticLabel: label,
-      builder: (context, highlighted) {
-        final palette = paletteOf(context);
-        final fg = primary ? palette.onAccent : palette.ink;
-        final phone = isPhone(context);
-        return AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          constraints: BoxConstraints(minHeight: phone ? 44 : 48),
-          padding: EdgeInsets.symmetric(horizontal: phone ? 18 : 22),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: primary
-                ? (highlighted
-                      ? Color.lerp(palette.accent, Colors.white, 0.18)
-                      : palette.accent)
-                : (highlighted ? palette.surface(0.08) : Colors.transparent),
-            borderRadius: BorderRadius.circular(999),
-            border: primary ? null : Border.all(color: palette.surface(0.22)),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Flexible(
-                child: Text(
-                  label,
-                  overflow: TextOverflow.ellipsis,
-                  style: interStyle(
-                    size: phone ? 14 : 15,
-                    color: fg,
-                    weight: FontWeight.w600,
-                  ),
-                ),
-              ),
-              if (primary) ...[
-                const SizedBox(width: 6),
-                Icon(Icons.arrow_outward_rounded, size: 16, color: fg),
-              ],
-            ],
-          ),
-        );
-      },
     );
   }
 }

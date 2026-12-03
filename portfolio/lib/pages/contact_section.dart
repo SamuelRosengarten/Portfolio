@@ -20,6 +20,7 @@ class ContactSection extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SectionHeading(
+            chapter: '04',
             eyebrow: 'Contact',
             headline: s.contactHeadline,
             subhead: s.contactSubhead,
@@ -157,7 +158,7 @@ class _ContactCard extends StatelessWidget {
             : (highlighted
                   ? Color.alphaBlend(palette.surface(0.04), palette.card)
                   : palette.card),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(2),
         border: Border.all(
           color: palette.surface(info ? 0.16 : (highlighted ? 0.28 : 0.08)),
         ),
@@ -185,7 +186,7 @@ class _ContactCard extends StatelessWidget {
           const SizedBox(height: 18),
           Text(
             entry.label,
-            style: interStyle(size: 13, color: palette.tertiary),
+            style: monoStyle(size: 12, color: palette.tertiary, letterSpacing: 0.8),
           ),
           const SizedBox(height: 4),
           _value(palette),
@@ -199,7 +200,7 @@ class _ContactCard extends StatelessWidget {
   Widget _value(AppPalette palette) {
     final text = Text(
       entry.value,
-      style: interStyle(size: 15, color: palette.ink, weight: FontWeight.w600),
+      style: displayStyle(size: 22, color: palette.ink, height: 1.2),
     );
     if (entry.value.contains('/') || entry.value.contains(' ')) return text;
     return FittedBox(
@@ -223,7 +224,7 @@ class _PhoneList extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: palette.card,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(2),
         border: Border.all(color: palette.surface(0.08)),
       ),
       child: Column(

@@ -4,19 +4,20 @@ import 'theme_controller.dart';
 
 /// The shared palette every section paints from.
 ///
-/// Keeping these in one place (instead of each section hardcoding its own
-/// hex values) is what makes the site look consistent: a light section uses
-/// [kLightBg]/[kInk]/[kGray], a dark one uses [kDarkBg]/[kBlue], and both
-/// share [kPanelBg] for card backgrounds. The hobbies section is the one
-/// exception — it defines its own ink/leather colours locally because
-/// nothing else on the site uses that palette.
-const Color kLightBg = Color(0xFFFBFBFD);
-const Color kDarkBg = Color(0xFF000000);
-const Color kDarkPanelBg = Color(0xFF1C1C1E);
-const Color kPanelBg = Color(0xFFF5F5F7);
-const Color kInk = Color(0xFF1D1D1F);
-const Color kGray = Color(0xFF86868B);
-const Color kBlue = Color(0xFF2997FF);
+/// An editorial, gallery-like scheme: warm near-black in dark mode, parchment
+/// in light mode, and a single brass accent. Keeping these in one place
+/// (instead of each section hardcoding its own hex values) is what keeps the
+/// site consistent.
+const Color kLightBg = Color(0xFFF4EFE6);
+const Color kDarkBg = Color(0xFF0E0D0B);
+const Color kDarkPanelBg = Color(0xFF1A1815);
+const Color kPanelBg = Color(0xFFEBE4D6);
+const Color kInk = Color(0xFF1C1915);
+const Color kGray = Color(0xFF8C8374);
+
+/// Brass — the one accent colour on the site. (Kept under its old name so
+/// existing references keep compiling.)
+const Color kBlue = Color(0xFFD4A24C);
 
 /// Bundles the handful of colours that flip between the site's light and
 /// dark modes, so a section only has to ask "what's my background/ink/
@@ -27,55 +28,51 @@ class AppPalette {
 
   final bool dark;
 
-  /// The section-background colour for the flat (non-textured) sections —
-  /// Projects and Contact. About, Hobbies and the header paint their own
-  /// backgrounds but still read [ink]/[surface] from here.
+  /// The page background.
   Color get bg => dark ? kDarkBg : kLightBg;
 
   Color get panelBg => dark ? kDarkPanelBg : kPanelBg;
 
-  /// Primary text colour: white on a dark surface, near-black on a light one.
-  Color get ink => dark ? Colors.white : kInk;
+  /// Primary text colour: bone on a dark surface, warm near-black on a light one.
+  Color get ink => dark ? const Color(0xFFF1EBDF) : kInk;
 
   Color get gray => kGray;
 
-  Color get blue => kBlue;
+  Color get blue => accent;
 
-  /// The slightly offset band behind Projects and Contact, so the flat
-  /// sections read as separate bands on one continuous page.
-  Color get altBg => dark ? const Color(0xFF0B0B0C) : kPanelBg;
+  /// The slightly offset band behind alternating chapters.
+  Color get altBg => dark ? const Color(0xFF141210) : const Color(0xFFEFE9DD);
 
-  /// Raised card fill (project card, contact cards, stack chips).
-  Color get card => dark ? kDarkPanelBg : Colors.white;
+  /// Raised card fill.
+  Color get card => dark ? kDarkPanelBg : const Color(0xFFFBF8F2);
 
-  /// The stack panel's fill — a step below [card] so chips sit on it.
-  Color get panel => dark ? const Color(0xFF111113) : Colors.white;
+  /// A step below [card] so cards can sit on it.
+  Color get panel => dark ? const Color(0xFF171512) : const Color(0xFFFBF8F2);
 
   /// Body copy under a headline.
   Color get secondary =>
-      dark ? const Color(0xFFA1A1A6) : const Color(0xFF515154);
+      dark ? const Color(0xFFB8AF9F) : const Color(0xFF4D463C);
 
   /// Small labels and captions.
   Color get tertiary =>
-      dark ? const Color(0xFF98989D) : const Color(0xFF6E6E73);
+      dark ? const Color(0xFF978E7F) : const Color(0xFF6C6356);
 
-  /// Decorative, lowest-emphasis text (the hero's second line, chevrons).
-  Color get muted => dark ? const Color(0xFF6E6E73) : kGray;
+  /// Decorative, lowest-emphasis text.
+  Color get muted => dark ? const Color(0xFF6B6458) : kGray;
 
-  /// Brand accent. Light mode uses a deeper blue so white text on it passes.
-  Color get accent => dark ? kBlue : const Color(0xFF0071E3);
+  /// Brand accent. Light mode uses a deeper brass so light text on it passes.
+  Color get accent => dark ? kBlue : const Color(0xFF94661C);
 
   /// Text/icon colour that sits on top of [accent].
-  Color get onAccent => dark ? Colors.black : Colors.white;
+  Color get onAccent => dark ? const Color(0xFF14110C) : const Color(0xFFFBF8F2);
 
-  /// Tinted accent text, e.g. the "Published" pill.
+  /// Tinted accent text.
   Color get accentText =>
-      dark ? const Color(0xFF7CC0FF) : const Color(0xFF0060C0);
+      dark ? const Color(0xFFE7C27C) : const Color(0xFF7E5615);
 
-  /// A translucent card/chip fill, white-on-dark or black-on-light at the
-  /// same alpha the design already leans on for "frosted surface" panels.
+  /// A translucent card/chip fill, bone-on-dark or ink-on-light.
   Color surface(double alpha) =>
-      (dark ? Colors.white : Colors.black).withValues(alpha: alpha);
+      (dark ? const Color(0xFFF1EBDF) : kInk).withValues(alpha: alpha);
 }
 
 AppPalette paletteOf(BuildContext context) =>
