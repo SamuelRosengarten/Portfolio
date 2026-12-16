@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
@@ -684,30 +685,57 @@ class DungeonSectionState extends State<DungeonSection>
     };
     final x = (prop.at.x + 0.5 - engine.camera.dx) * _tile;
     final y = (prop.at.y - above - engine.camera.dy) * _tile;
-    const w = 250.0;
-    final left = (x - w / 2)
-        .clamp(8.0, math.max(8.0, _view.width - w - 8))
-        .toDouble();
-    final bottom = (_view.height - y)
-        .clamp(80.0, math.max(80.0, _view.height - 40))
-        .toDouble();
+    final w = math.min(250.0, _view.width - 16);
     final blurb = prop.world != null ? s.worldBlurb(prop.world!) : null;
+    // Room the card needs: more with a blurb, more again in a narrow card.
+    final need = (blurb != null ? 190.0 : 110.0) * (w < 250 ? 1.15 : 1);
+    final card = _PromptCard(
+      key: const ValueKey('dungeon-prompt'),
+      name: name,
+      kind: kind,
+      blurb: blurb,
+      verb: verb,
+      color: color,
+      onTap: () {
+        widget.focusNode.requestFocus();
+        engine.interact();
+        _wake();
+      },
+    );
+    double clampX(double v) =>
+        v.clamp(8.0, math.max(8.0, _view.width - w - 8)).toDouble();
+    double clampY(double v) =>
+        v.clamp(8.0, math.max(8.0, _view.height - need - 8)).toDouble();
+
+    // Above the prop when there is room for the whole card.
+    if (y >= need + 8) {
+      return Positioned(
+        left: clampX(x - w / 2),
+        bottom: (_view.height - y)
+            .clamp(8.0, math.max(8.0, _view.height - need - 8))
+            .toDouble(),
+        width: w,
+        child: card,
+      );
+    }
+    // Near the top of the map: beside the prop, or below the player.
+    final middle = (prop.at.y + 0.3 - engine.camera.dy) * _tile;
+    final right = x + _tile * 0.95;
+    final leftSide = x - _tile * 0.95 - w;
+    if (right + w <= _view.width - 8 || leftSide >= 8) {
+      return Positioned(
+        left: clampX(right + w <= _view.width - 8 ? right : leftSide),
+        top: clampY(middle - need / 2),
+        width: w,
+        child: card,
+      );
+    }
+    final below = (engine.player.pos.dy + 1.15 - engine.camera.dy) * _tile;
     return Positioned(
-      left: left,
-      bottom: bottom,
+      left: clampX(x - w / 2),
+      top: clampY(below),
       width: w,
-      child: _PromptCard(
-        name: name,
-        kind: kind,
-        blurb: blurb,
-        verb: verb,
-        color: color,
-        onTap: () {
-          widget.focusNode.requestFocus();
-          engine.interact();
-          _wake();
-        },
-      ),
+      child: card,
     );
   }
 
@@ -1065,6 +1093,7 @@ class _Minimap extends StatelessWidget {
 
 class _PromptCard extends StatelessWidget {
   const _PromptCard({
+    super.key,
     required this.name,
     required this.kind,
     required this.verb,
@@ -1166,30 +1195,42 @@ class _DPad extends StatelessWidget {
       onUp: () => onUp(d),
     );
     const gap = SizedBox(width: 50, height: 50);
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [gap, key(Dir.up, Icons.keyboard_arrow_up, s.padUp), gap],
-        ),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            key(Dir.left, Icons.keyboard_arrow_left, s.padLeft),
-            gap,
-            key(Dir.right, Icons.keyboard_arrow_right, s.padRight),
-          ],
-        ),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            gap,
-            key(Dir.down, Icons.keyboard_arrow_down, s.padDown),
-            gap,
-          ],
-        ),
-      ],
+    // Claim every pointer on the pad straight away, so holding and sliding
+    // a thumb across it steers the hero instead of scrolling the page.
+    return RawGestureDetector(
+      behavior: HitTestBehavior.opaque,
+      gestures: {
+        EagerGestureRecognizer:
+            GestureRecognizerFactoryWithHandlers<EagerGestureRecognizer>(
+              EagerGestureRecognizer.new,
+              (_) {},
+            ),
+      },
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [gap, key(Dir.up, Icons.keyboard_arrow_up, s.padUp), gap],
+          ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              key(Dir.left, Icons.keyboard_arrow_left, s.padLeft),
+              gap,
+              key(Dir.right, Icons.keyboard_arrow_right, s.padRight),
+            ],
+          ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              gap,
+              key(Dir.down, Icons.keyboard_arrow_down, s.padDown),
+              gap,
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

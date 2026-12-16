@@ -102,19 +102,22 @@ void main() {
       expect((last as UsedProp).prop.world, World.alef);
     });
 
-    test('every portal, the sage, the chest and the crystal can be reached', () {
-      final map = DungeonMap.instance;
-      for (final p in map.props.where((p) => p.usable)) {
-        final reachable = Dir.values.any((d) {
-          final n = d.from(p.at);
-          return map.isOpen(n) && map.path(map.spawn, n) != null;
-        });
-        expect(reachable, isTrue, reason: '${p.kind} at ${p.at}');
-      }
-      for (final c in map.coins) {
-        expect(map.path(map.spawn, c), isNotNull, reason: 'coin at $c');
-      }
-    });
+    test(
+      'every portal, the sage, the chest and the crystal can be reached',
+      () {
+        final map = DungeonMap.instance;
+        for (final p in map.props.where((p) => p.usable)) {
+          final reachable = Dir.values.any((d) {
+            final n = d.from(p.at);
+            return map.isOpen(n) && map.path(map.spawn, n) != null;
+          });
+          expect(reachable, isTrue, reason: '${p.kind} at ${p.at}');
+        }
+        for (final c in map.coins) {
+          expect(map.path(map.spawn, c), isNotNull, reason: 'coin at $c');
+        }
+      },
+    );
   });
 
   group('in the page', () {
@@ -133,7 +136,9 @@ void main() {
       return tester.state<DungeonSectionState>(find.byType(DungeonSection));
     }
 
-    testWidgets('PRESS START hands the keyboard to the dungeon', (tester) async {
+    testWidgets('PRESS START hands the keyboard to the dungeon', (
+      tester,
+    ) async {
       desktop(tester);
       final dungeon = await start(tester);
       expect(FocusManager.instance.primaryFocus?.debugLabel, 'dungeon');
@@ -179,7 +184,9 @@ void main() {
     testWidgets('the sage talks, page by page', (tester) async {
       desktop(tester);
       final dungeon = await start(tester);
-      final sage = dungeon.engine.map.props.firstWhere((p) => p.kind == PropKind.sage);
+      final sage = dungeon.engine.map.props.firstWhere(
+        (p) => p.kind == PropKind.sage,
+      );
       _place(dungeon.engine, Cell(sage.at.x, sage.at.y + 1));
       await tester.sendKeyEvent(LogicalKeyboardKey.keyE);
       await tester.pump(const Duration(milliseconds: 100));
@@ -207,6 +214,41 @@ void main() {
       }
       expect(tester.getTopLeft(find.byType(ContactSection)).dy, lessThan(400));
     });
+
+    for (final size in const [Size(1440, 900), Size(390, 844)]) {
+      testWidgets('prompts near the top wall stay on screen at $size', (
+        tester,
+      ) async {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+        final dungeon = await start(tester);
+        final map = dungeon.engine.map;
+        final box = tester.getRect(find.byType(DungeonSection));
+        for (final (prop, label) in [
+          (map.crystal, 'Save crystal'),
+          (map.portalOf(World.synapse), 'Synapse OS'),
+        ]) {
+          _place(dungeon.engine, Cell(prop.at.x, prop.at.y + 1));
+          await _frames(tester, 60); // let the camera settle
+          expect(
+            find.descendant(
+              of: find.byKey(const ValueKey('dungeon-prompt')),
+              matching: find.text(label),
+            ),
+            findsOneWidget,
+            reason: label,
+          );
+          final text = find.byKey(const ValueKey('dungeon-prompt'));
+          final r = tester.getRect(text);
+          expect(r.top, greaterThanOrEqualTo(box.top), reason: label);
+          expect(r.bottom, lessThanOrEqualTo(box.bottom), reason: label);
+          expect(r.left, greaterThanOrEqualTo(box.left), reason: label);
+          expect(r.right, lessThanOrEqualTo(box.right), reason: label);
+        }
+        expect(tester.takeException(), isNull);
+      });
+    }
 
     testWidgets('on a phone the D-pad walks', (tester) async {
       tester.view.physicalSize = const Size(390, 844);
