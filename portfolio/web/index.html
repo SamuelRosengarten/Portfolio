@@ -18,13 +18,13 @@
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="Samuel Rosengarten's portfolio — Software engineer and former welder. A playable portfolio of four shipped projects: Synapse OS, Shared Centuries, Across Canada and Alef Delve.">
+  <meta name="description" content="Samuel Rosengarten's portfolio — Software engineer and former welder. A playable dungeon-crawler portfolio: walk a knight through four shipped projects, Synapse OS, Shared Centuries, Across Canada and Alef Delve.">
 
   <!-- Open Graph / social link previews -->
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Samuel Rosengarten">
   <meta property="og:title" content="Samuel Rosengarten — Portfolio">
-  <meta property="og:description" content="Software engineer and former welder. A playable portfolio of four shipped projects: Synapse OS, Shared Centuries, Across Canada and Alef Delve.">
+  <meta property="og:description" content="Software engineer and former welder. A playable dungeon-crawler portfolio: walk a knight through four shipped projects, Synapse OS, Shared Centuries, Across Canada and Alef Delve.">
   <meta property="og:url" content="https://samuelrosengarten.github.io/Portfolio/">
   <meta property="og:image" content="https://samuelrosengarten.github.io/Portfolio/social-banner.png">
   <meta property="og:image:width" content="1200">
@@ -32,7 +32,7 @@
 
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Samuel Rosengarten — Portfolio">
-  <meta name="twitter:description" content="Software engineer and former welder. A playable portfolio of four shipped projects: Synapse OS, Shared Centuries, Across Canada and Alef Delve.">
+  <meta name="twitter:description" content="Software engineer and former welder. A playable dungeon-crawler portfolio: walk a knight through four shipped projects, Synapse OS, Shared Centuries, Across Canada and Alef Delve.">
   <meta name="twitter:image" content="https://samuelrosengarten.github.io/Portfolio/social-banner.png">
 
   <!-- Structured data: lets search engines show a richer result (name,
@@ -45,7 +45,7 @@
     "url": "https://samuelrosengarten.github.io/Portfolio/",
     "image": "https://samuelrosengarten.github.io/Portfolio/social-banner.png",
     "jobTitle": "Software Engineer",
-    "description": "Software engineer and former welder. A playable portfolio of four shipped projects: Synapse OS, Shared Centuries, Across Canada and Alef Delve.",
+    "description": "Software engineer and former welder. A playable dungeon-crawler portfolio: walk a knight through four shipped projects, Synapse OS, Shared Centuries, Across Canada and Alef Delve.",
     "email": "mailto:samrosengarten1@gmail.com",
     "address": {
       "@type": "PostalAddress",
@@ -99,7 +99,7 @@
       position: fixed;
       inset: 0;
       z-index: 9999;
-      background: #0D0A1F;
+      background: #0C0A10;
       color: #fff;
       flex-direction: column;
       align-items: center;
@@ -143,17 +143,62 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      background: #0D0A1F;
+      background: #0C0A10;
     }
-    #app-loading .spinner {
-      width: 40px;
-      height: 40px;
-      border: 4px solid rgba(255, 255, 255, 0.15);
-      border-top-color: #FF4F8B;
-      animation: app-loading-spin 0.8s linear infinite;
+    #app-loading {
+      flex-direction: column;
+      gap: 22px;
+      background: radial-gradient(ellipse at 50% 85%, #3a1a10 0%, #140d14 45%, #0C0A10 100%);
+      color: #F2C14E;
+      font-family: "Cinzel", Georgia, "Times New Roman", serif;
+    }
+    #app-loading .gem {
+      width: 26px;
+      height: 26px;
+      border: 2px solid #F2C14E;
+      transform: rotate(45deg);
+      box-shadow: 0 0 22px rgba(242, 193, 78, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      animation: app-loading-spin 2.4s ease-in-out infinite;
+    }
+    #app-loading .gem::after {
+      content: "";
+      width: 10px;
+      height: 10px;
+      background: #F2C14E;
+    }
+    #app-loading .label {
+      font-size: 13px;
+      letter-spacing: 0.35em;
+      text-transform: uppercase;
+    }
+    #app-loading .bar {
+      width: 220px;
+      height: 3px;
+      background: rgba(242, 193, 78, 0.15);
+      overflow: hidden;
+    }
+    #app-loading .bar::after {
+      content: "";
+      display: block;
+      width: 40%;
+      height: 100%;
+      background: linear-gradient(90deg, transparent, #F2C14E, transparent);
+      animation: app-loading-sweep 1.2s ease-in-out infinite;
     }
     @keyframes app-loading-spin {
-      to { transform: rotate(360deg); }
+      0% { transform: rotate(45deg); }
+      50% { transform: rotate(225deg); }
+      100% { transform: rotate(405deg); }
+    }
+    @keyframes app-loading-sweep {
+      from { transform: translateX(-100%); }
+      to { transform: translateX(250%); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #app-loading .gem, #app-loading .bar::after { animation: none; }
     }
   </style>
 </head>
@@ -166,7 +211,11 @@
     <p>This site is designed for portrait mode. Please rotate your device back.</p>
   </div>
 
-  <div id="app-loading"><div class="spinner"></div></div>
+  <div id="app-loading" role="status" aria-label="Loading">
+    <div class="gem"></div>
+    <div class="label">Entering the dungeon</div>
+    <div class="bar"></div>
+  </div>
   <script>
     window.addEventListener('flutter-first-frame', function () {
       var el = document.getElementById('app-loading');

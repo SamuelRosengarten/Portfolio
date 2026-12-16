@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
@@ -164,14 +166,7 @@ class _RoadTripState extends State<RoadTrip> with SingleTickerProviderStateMixin
                       child: Transform.translate(
                         offset: Offset(0, _gas && motion && (km ~/ 40).isEven ? -2 : 0),
                         child: CustomPaint(
-                          painter: SpritePainter(_car, {
-                            'k': const Color(0xFF0D0A1F),
-                            'r': c,
-                            'c': const Color(0xFF9BE7FF),
-                            'y': const Color(0xFFFFE27A),
-                            'w': const Color(0xFF3A3A44),
-                            'g': const Color(0xFFBFBFC8),
-                          }),
+                          painter: _CarPainter(color: c, turn: _progress * 160),
                         ),
                       ),
                     ),
@@ -254,16 +249,6 @@ class _RoadTripState extends State<RoadTrip> with SingleTickerProviderStateMixin
     );
   }
 
-  static const _car = [
-    '....kkkkkkk.....',
-    '...krrcccrrk....',
-    '..krrrcccrrrkk..',
-    '.krrrrrrrrrrrrk.',
-    'krrrrrrrrrrrryrk',
-    'krrkkkrrrrkkkrrk',
-    '.kkwgwkkkkwgwkk.',
-    '...kkk....kkk...',
-  ];
 }
 
 class _Chip extends StatelessWidget {
@@ -344,4 +329,141 @@ class _RoadPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_RoadPainter old) => old.offset != offset;
+}
+
+/// The road-trip car, side on: a painted body, glass with a sky reflection,
+/// turning wheels and a headlight beam.
+class _CarPainter extends CustomPainter {
+  _CarPainter({required this.color, required this.turn});
+
+  final Color color;
+
+  /// How far the wheels have turned, in radians.
+  final double turn;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    // Shadow on the road.
+    final shadow = Rect.fromLTWH(w * 0.04, h * 0.86, w * 0.92, h * 0.14);
+    canvas.drawOval(
+      shadow,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [Colors.black.withValues(alpha: 0.55), Colors.transparent],
+        ).createShader(shadow),
+    );
+    // Headlight beam.
+    final beam = Path()
+      ..moveTo(w * 0.97, h * 0.52)
+      ..lineTo(w * 1.6, h * 0.36)
+      ..lineTo(w * 1.6, h * 0.86)
+      ..close();
+    canvas.drawPath(
+      beam,
+      Paint()
+        ..shader = LinearGradient(
+          colors: [const Color(0xFFFFF1B8).withValues(alpha: 0.5), Colors.transparent],
+        ).createShader(Rect.fromLTWH(w * 0.97, h * 0.36, w * 0.63, h * 0.5)),
+    );
+
+    final body = Path()
+      ..moveTo(w * 0.03, h * 0.72)
+      ..lineTo(w * 0.03, h * 0.5)
+      ..quadraticBezierTo(w * 0.04, h * 0.42, w * 0.12, h * 0.4)
+      ..lineTo(w * 0.26, h * 0.38)
+      ..quadraticBezierTo(w * 0.33, h * 0.12, w * 0.45, h * 0.1)
+      ..lineTo(w * 0.66, h * 0.1)
+      ..quadraticBezierTo(w * 0.74, h * 0.12, w * 0.8, h * 0.36)
+      ..lineTo(w * 0.92, h * 0.42)
+      ..quadraticBezierTo(w * 0.99, h * 0.46, w * 0.98, h * 0.6)
+      ..lineTo(w * 0.97, h * 0.72)
+      ..close();
+    final bodyRect = Rect.fromLTWH(0, h * 0.1, w, h * 0.62);
+    canvas.drawPath(
+      body,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Color.lerp(color, Colors.white, 0.35)!,
+            color,
+            Color.lerp(color, Colors.black, 0.45)!,
+          ],
+          stops: const [0, 0.45, 1],
+        ).createShader(bodyRect),
+    );
+    // Glass.
+    final glass = Path()
+      ..moveTo(w * 0.3, h * 0.38)
+      ..quadraticBezierTo(w * 0.36, h * 0.17, w * 0.46, h * 0.16)
+      ..lineTo(w * 0.65, h * 0.16)
+      ..quadraticBezierTo(w * 0.71, h * 0.18, w * 0.76, h * 0.38)
+      ..close();
+    canvas.drawPath(
+      glass,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFBFE9FF), Color(0xFF3A6E9A), Color(0xFF1A2B44)],
+        ).createShader(Rect.fromLTWH(w * 0.3, h * 0.16, w * 0.46, h * 0.22)),
+    );
+    canvas.drawRect(
+      Rect.fromLTWH(w * 0.53, h * 0.16, w * 0.025, h * 0.22),
+      Paint()..color = Color.lerp(color, Colors.black, 0.5)!,
+    );
+    // Shine along the roof and a door line.
+    canvas.drawLine(
+      Offset(w * 0.12, h * 0.45),
+      Offset(w * 0.9, h * 0.47),
+      Paint()
+        ..color = Colors.white.withValues(alpha: 0.35)
+        ..strokeWidth = h * 0.025,
+    );
+    canvas.drawLine(
+      Offset(w * 0.54, h * 0.4),
+      Offset(w * 0.54, h * 0.68),
+      Paint()
+        ..color = Colors.black.withValues(alpha: 0.3)
+        ..strokeWidth = 1,
+    );
+    // Lights.
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.9, h * 0.48, w * 0.07, h * 0.08), Radius.circular(h * 0.03)),
+      Paint()..color = const Color(0xFFFFF1B8),
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.025, h * 0.48, w * 0.04, h * 0.09), Radius.circular(h * 0.02)),
+      Paint()..color = const Color(0xFFFF3B3B),
+    );
+    // Wheels.
+    for (final cx in [w * 0.24, w * 0.77]) {
+      final c = Offset(cx, h * 0.74);
+      final r = h * 0.17;
+      canvas.drawCircle(c, r * 1.12, Paint()..color = const Color(0xFF0E0C12));
+      canvas.drawCircle(c, r, Paint()..color = const Color(0xFF26222C));
+      canvas.drawCircle(
+        c,
+        r * 0.62,
+        Paint()
+          ..shader = const RadialGradient(
+            colors: [Color(0xFFE8E6EE), Color(0xFF8C8896)],
+          ).createShader(Rect.fromCircle(center: c, radius: r * 0.62)),
+      );
+      final spoke = Paint()
+        ..color = const Color(0xFF55515E)
+        ..strokeWidth = math.max(1, r * 0.12);
+      for (var k = 0; k < 5; k++) {
+        final a = turn + k * math.pi * 2 / 5;
+        canvas.drawLine(c, c + Offset(math.cos(a), math.sin(a)) * r * 0.55, spoke);
+      }
+      canvas.drawCircle(c, r * 0.14, Paint()..color = const Color(0xFF3A3640));
+    }
+  }
+
+  @override
+  bool shouldRepaint(_CarPainter old) => old.turn != turn || old.color != color;
 }

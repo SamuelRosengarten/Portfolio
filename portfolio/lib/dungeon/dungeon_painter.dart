@@ -291,12 +291,15 @@ class DungeonPainter extends CustomPainter {
     final rim = Paint()
       ..color = const Color(0xFF3A3343)
       ..strokeWidth = math.max(1, T * 0.03);
-    if (map.isFloor(Cell(c.x - 1, c.y)))
+    if (map.isFloor(Cell(c.x - 1, c.y))) {
       canvas.drawLine(Offset(x, y), Offset(x, y + T), rim);
-    if (map.isFloor(Cell(c.x + 1, c.y)))
+    }
+    if (map.isFloor(Cell(c.x + 1, c.y))) {
       canvas.drawLine(Offset(x + T, y), Offset(x + T, y + T), rim);
-    if (map.isFloor(Cell(c.x, c.y - 1)))
+    }
+    if (map.isFloor(Cell(c.x, c.y - 1))) {
       canvas.drawLine(Offset(x, y), Offset(x + T, y), rim);
+    }
 
     if (!map.isFloor(Cell(c.x, c.y + 1))) return;
 
@@ -399,8 +402,9 @@ class DungeonPainter extends CustomPainter {
       ..color = Colors.white.withValues(alpha: 0.07)
       ..strokeWidth = T * 0.03;
     for (final prop in map.props) {
-      if (prop.kind != PropKind.portal && prop.kind != PropKind.crystal)
+      if (prop.kind != PropKind.portal && prop.kind != PropKind.crystal) {
         continue;
+      }
       final c = Offset((prop.at.x + 0.5) * T, (prop.at.y + 0.75) * T);
       canvas.drawOval(
         Rect.fromCenter(center: c, width: T * 2.3, height: T * 1.15),
@@ -423,8 +427,9 @@ class DungeonPainter extends CustomPainter {
   void _floorGlow(Canvas canvas) {
     final T = tile;
     for (final prop in map.props) {
-      if (prop.kind != PropKind.portal && prop.kind != PropKind.crystal)
+      if (prop.kind != PropKind.portal && prop.kind != PropKind.crystal) {
         continue;
+      }
       final color = prop.world != null
           ? palette.world(prop.world!)
           : palette.pink;
@@ -466,8 +471,9 @@ class DungeonPainter extends CustomPainter {
     final items = <(double, void Function())>[];
 
     for (final prop in map.props) {
-      if (!view.contains(Offset(prop.at.x.toDouble(), prop.at.y.toDouble())))
+      if (!view.contains(Offset(prop.at.x.toDouble(), prop.at.y.toDouble()))) {
         continue;
+      }
       items.add((prop.at.y + 0.9, () => _prop(canvas, prop)));
     }
     for (final c in engine.coins) {
@@ -479,8 +485,9 @@ class DungeonPainter extends CustomPainter {
       items.add((b.pos.dy + 0.85, () => _bug(canvas, b)));
     }
     for (final torch in map.torches) {
-      if (!view.contains(Offset(torch.x.toDouble(), torch.y.toDouble())))
+      if (!view.contains(Offset(torch.x.toDouble(), torch.y.toDouble()))) {
         continue;
+      }
       items.add((torch.y + 0.95, () => _torch(canvas, torch)));
     }
     items.add((engine.player.pos.dy + 0.88, () => _player(canvas)));
@@ -1332,7 +1339,7 @@ class DungeonPainter extends CustomPainter {
         : 1.0;
 
     final pp = engine.player.pos;
-    lights.add((screen(pp.dx + 0.5, pp.dy + 0.4), 3.4, null));
+    lights.add((screen(pp.dx + 0.5, pp.dy + 0.4), 4.2, null));
     final w = engine.wisp;
     lights.add((
       screen(w.dx + 0.5, w.dy + 0.5),

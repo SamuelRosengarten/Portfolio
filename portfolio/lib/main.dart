@@ -49,7 +49,7 @@ class _MyAppState extends State<MyApp> {
               theme: ThemeData(
                 brightness: _theme.isDark ? Brightness.dark : Brightness.light,
                 colorScheme: ColorScheme.fromSeed(
-                  seedColor: const Color(0xFFFF4F8B),
+                  seedColor: const Color(0xFFF2C14E),
                   brightness: _theme.isDark ? Brightness.dark : Brightness.light,
                 ),
               ),

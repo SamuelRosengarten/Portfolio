@@ -767,36 +767,3 @@ class EmberPainter extends CustomPainter {
   @override
   bool shouldRepaint(EmberPainter old) => old.t != t || old.color != color;
 }
-
-/// Paints a sprite from rows of characters, one character per pixel.
-class SpritePainter extends CustomPainter {
-  SpritePainter(this.rows, this.colors);
-
-  final List<String> rows;
-  final Map<String, Color> colors;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = rows.first.length;
-    final h = rows.length;
-    final px = math.min(size.width / w, size.height / h);
-    final ox = (size.width - px * w) / 2;
-    final oy = (size.height - px * h) / 2;
-    final paint = Paint();
-    for (var y = 0; y < h; y++) {
-      for (var x = 0; x < w; x++) {
-        final c = colors[rows[y][x]];
-        if (c == null) continue;
-        paint.color = c;
-        canvas.drawRect(
-          Rect.fromLTWH(ox + x * px, oy + y * px, px + 0.5, px + 0.5),
-          paint,
-        );
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(SpritePainter old) =>
-      old.rows != rows || old.colors != colors;
-}

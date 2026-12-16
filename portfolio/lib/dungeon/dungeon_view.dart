@@ -352,14 +352,18 @@ class DungeonSectionState extends State<DungeonSection>
   // Input -------------------------------------------------------------------------
 
   static Dir? _dirOf(LogicalKeyboardKey k) {
-    if (k == LogicalKeyboardKey.arrowUp || k == LogicalKeyboardKey.keyW)
+    if (k == LogicalKeyboardKey.arrowUp || k == LogicalKeyboardKey.keyW) {
       return Dir.up;
-    if (k == LogicalKeyboardKey.arrowDown || k == LogicalKeyboardKey.keyS)
+    }
+    if (k == LogicalKeyboardKey.arrowDown || k == LogicalKeyboardKey.keyS) {
       return Dir.down;
-    if (k == LogicalKeyboardKey.arrowLeft || k == LogicalKeyboardKey.keyA)
+    }
+    if (k == LogicalKeyboardKey.arrowLeft || k == LogicalKeyboardKey.keyA) {
       return Dir.left;
-    if (k == LogicalKeyboardKey.arrowRight || k == LogicalKeyboardKey.keyD)
+    }
+    if (k == LogicalKeyboardKey.arrowRight || k == LogicalKeyboardKey.keyD) {
       return Dir.right;
+    }
     return null;
   }
 
