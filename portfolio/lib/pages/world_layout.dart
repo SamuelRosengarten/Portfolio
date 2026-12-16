@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../dungeon/dungeon_view.dart';
 import '../i18n/strings.dart';
 import '../theme/palette.dart';
 import '../widgets/arcade.dart';
@@ -46,9 +47,10 @@ class WorldLevel extends StatelessWidget {
     final s = stringsOf(context);
     final c = p.world(world);
     final wide = MediaQuery.sizeOf(context).width >= 980;
+    final back = ReturnToDungeon.maybeOf(context);
 
-    final gamePanel = PixelPanel(
-      edgeColor: c,
+    final gamePanel = GamePanel(
+      glow: c,
       padding: EdgeInsets.all(isPhone(context) ? 14 : 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -65,7 +67,7 @@ class WorldLevel extends StatelessWidget {
     final side = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        PixelPanel(
+        GamePanel(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -78,8 +80,11 @@ class WorldLevel extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Padding(
-                        padding: const EdgeInsets.only(top: 6),
-                        child: Container(width: 8, height: 8, color: c),
+                        padding: const EdgeInsets.only(top: 7),
+                        child: Transform.rotate(
+                          angle: 0.785,
+                          child: Container(width: 7, height: 7, color: c),
+                        ),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -110,10 +115,21 @@ class WorldLevel extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: c, width: 6)),
+        border: Border(top: BorderSide(color: c.withValues(alpha: 0.8), width: 2)),
       ),
       child: SectionFrame(
         background: alt ? p.deep : p.bg,
+        backdrop: IgnorePointer(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: RadialGradient(
+                center: const Alignment(-0.9, -1),
+                radius: 1.1,
+                colors: [c.withValues(alpha: p.dark ? 0.14 : 0.1), Colors.transparent],
+              ),
+            ),
+          ),
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -123,6 +139,16 @@ class WorldLevel extends StatelessWidget {
               subtitle: subtitle,
               color: c,
             ),
+            if (back != null) ...[
+              const SizedBox(height: 24),
+              GameButton(
+                label: s.backToDungeon,
+                icon: Icons.keyboard_double_arrow_up_rounded,
+                compact: true,
+                color: p.dark ? const Color(0xFF3A3346) : const Color(0xFFD8CCB2),
+                onPressed: back,
+              ),
+            ],
             const SizedBox(height: 36),
             if (wide)
               Row(

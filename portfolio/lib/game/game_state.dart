@@ -12,6 +12,8 @@ enum Achievement {
   scribe,
   savePoint,
   secretCode,
+  debugger,
+  treasure,
 }
 
 /// The visitor's run: which achievements they unlocked and which worlds they
@@ -23,7 +25,15 @@ class GameState extends ChangeNotifier {
   /// The most recent unlock, for the toast. Cleared once it has been shown.
   Achievement? fresh;
 
-  int get coins => unlocked.length * 100;
+  /// Coins picked up and bugs squashed in the dungeon.
+  int bonus = 0;
+
+  int get coins => unlocked.length * 100 + bonus;
+
+  void addBonus(int n) {
+    bonus += n;
+    notifyListeners();
+  }
 
   /// Unlocks [a] if it is new. Returns whether it was.
   bool unlock(Achievement a) {

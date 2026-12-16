@@ -237,7 +237,7 @@ class _LetterBattleState extends State<LetterBattle> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text('${s.adHero} ', style: pixelStyle(size: 8, color: Colors.white)),
+                        Text('${s.adHero} ', style: hudStyle(size: 11.5, color: Colors.white)),
                         for (var i = 0; i < LetterBattle.hearts; i++)
                           Icon(
                             i < _hearts ? Icons.favorite : Icons.favorite_border,
@@ -262,7 +262,7 @@ class _LetterBattleState extends State<LetterBattle> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(s.adShade, style: pixelStyle(size: 8, color: Colors.white)),
+                        Text(s.adShade, style: hudStyle(size: 11.5, color: Colors.white)),
                         const SizedBox(height: 4),
                         SegmentMeter(
                           value: _hp / LetterBattle.shadeHp,
@@ -285,8 +285,8 @@ class _LetterBattleState extends State<LetterBattle> {
                     ),
                     child: Text(
                       _phase == _Phase.won ? s.adWin : s.adLose,
-                      style: pixelStyle(
-                        size: 11,
+                      style: hudStyle(
+                        size: 14,
                         color: _phase == _Phase.won ? const Color(0xFF0D0A1F) : Colors.white,
                       ),
                     ),
@@ -346,7 +346,7 @@ class _LetterBattleState extends State<LetterBattle> {
                   for (final o in _options)
                     SizedBox(
                       width: w,
-                      child: PixelButton(
+                      child: GameButton(
                         key: ValueKey(o == _answer ? 'option-correct' : 'option-$o'),
                         label: _name(kLetters[o]),
                         semanticLabel: s.adOption(_name(kLetters[o])),
@@ -361,7 +361,7 @@ class _LetterBattleState extends State<LetterBattle> {
         else
           Align(
             alignment: Alignment.centerLeft,
-            child: PixelButton(
+            child: GameButton(
               label: s.adAgain,
               icon: Icons.replay,
               color: c,
@@ -374,7 +374,7 @@ class _LetterBattleState extends State<LetterBattle> {
             liveRegion: true,
             child: Text(
               _feedback!,
-              style: pixelStyle(size: 9, color: _lastRight ? p.mint : p.danger, height: 1.6),
+              style: hudStyle(size: 12, color: _lastRight ? p.mint : p.danger, height: 1.6),
             ),
           ),
         ],

@@ -20,7 +20,7 @@ class ContactSection extends StatelessWidget {
     final game = GameScope.of(context);
     final wide = MediaQuery.sizeOf(context).width >= 980;
 
-    final menu = PixelPanel(
+    final menu = GamePanel(
       padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -55,8 +55,8 @@ class ContactSection extends StatelessWidget {
     final crystal = Column(
       children: [
         SizedBox(
-          width: 120,
-          height: 120,
+          width: 170,
+          height: 190,
           child: ExcludeSemantics(
             child: Ticking(
               builder: (context, t) => CustomPaint(
@@ -68,14 +68,14 @@ class ContactSection extends StatelessWidget {
         const SizedBox(height: 18),
         Blink(
           period: 1400,
-          child: Text(s.continueLabel, style: pixelStyle(size: 14, color: p.coin)),
+          child: Text(s.continueLabel, style: hudStyle(size: 18, color: p.coin, letterSpacing: 4)),
         ),
         const SizedBox(height: 10),
         Ticking(
           builder: (context, t) => Text(
             '${reduceMotion(context) ? 9 : 9 - (t.floor() % 10)}',
-            style: pixelStyle(size: 40, color: p.ink, shadows: [
-              Shadow(color: p.pink, offset: const Offset(4, 4)),
+            style: displayStyle(size: 56, color: p.ink, shadows: [
+              Shadow(color: p.pink.withValues(alpha: 0.8), blurRadius: 24),
             ]),
           ),
         ),
@@ -83,9 +83,32 @@ class ContactSection extends StatelessWidget {
     );
 
     return Container(
-      decoration: BoxDecoration(border: Border(top: BorderSide(color: p.pink, width: 6))),
+      decoration: BoxDecoration(border: Border(top: BorderSide(color: p.pink.withValues(alpha: 0.8), width: 2))),
       child: SectionFrame(
         background: p.deep,
+        backdrop: IgnorePointer(
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: RadialGradient(
+                    center: const Alignment(0.6, 0),
+                    radius: 0.9,
+                    colors: [p.pink.withValues(alpha: p.dark ? 0.12 : 0.08), Colors.transparent],
+                  ),
+                ),
+              ),
+              ExcludeSemantics(
+                child: Ticking(
+                  builder: (context, t) => CustomPaint(
+                    painter: EmberPainter(t: t, color: p.dark ? const Color(0xFFFF8FB0) : p.pink, count: 40),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -123,7 +146,12 @@ class ContactSection extends StatelessWidget {
               crystal,
             ],
             const SizedBox(height: 40),
-            Container(height: 3, color: p.faint),
+            Container(
+              height: 1,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(colors: [p.edge.withValues(alpha: 0), p.edge, p.edge.withValues(alpha: 0)]),
+              ),
+            ),
             const SizedBox(height: 18),
             Wrap(
               alignment: WrapAlignment.spaceBetween,
@@ -132,7 +160,7 @@ class ContactSection extends StatelessWidget {
               children: [
                 Text(
                   s.progress(game.unlocked.length, Achievement.values.length),
-                  style: pixelStyle(size: 9, color: p.coin),
+                  style: hudStyle(size: 12, color: p.coin),
                 ),
                 Text(
                   '© 2026 Samuel Rosengarten · ${s.thanks}',
@@ -163,20 +191,31 @@ class _MenuEntry extends StatelessWidget {
 
   Widget _row(BuildContext context, bool highlighted) {
     final p = paletteOf(context);
+    final ink = p.ink;
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 100),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-      color: highlighted ? p.pink : Colors.transparent,
+      duration: const Duration(milliseconds: 140),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      decoration: BoxDecoration(
+        gradient: highlighted
+            ? LinearGradient(colors: [p.pink.withValues(alpha: 0.28), p.pink.withValues(alpha: 0.02)])
+            : null,
+        border: Border(
+          left: BorderSide(color: highlighted ? p.pink : Colors.transparent, width: 3),
+        ),
+      ),
       child: Row(
         children: [
-          SizedBox(
-            width: 16,
-            child: Text(
-              highlighted ? '▶' : '',
-              style: pixelStyle(size: 9, color: p.onFill(p.pink)),
+          Container(
+            width: 40,
+            height: 40,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: p.inset,
+              border: Border.all(color: (highlighted ? p.pink : p.edge).withValues(alpha: 0.6)),
             ),
+            child: Icon(icon, size: 19, color: highlighted ? p.pink : p.dim),
           ),
-          Icon(icon, size: 20, color: highlighted ? p.onFill(p.pink) : p.dim),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -184,22 +223,18 @@ class _MenuEntry extends StatelessWidget {
               children: [
                 Text(
                   label.toUpperCase(),
-                  style: pixelStyle(size: 8, color: highlighted ? p.onFill(p.pink) : p.coin),
+                  style: hudStyle(size: 11.5, color: highlighted ? p.pink : p.coin, letterSpacing: 2),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 3),
                 Text(
                   value,
-                  style: bodyStyle(
-                    size: 16,
-                    color: highlighted ? p.onFill(p.pink) : p.ink,
-                    weight: FontWeight.w600,
-                  ),
+                  style: bodyStyle(size: 16.5, color: ink, weight: FontWeight.w600),
                 ),
               ],
             ),
           ),
           if (url != null)
-            Icon(Icons.arrow_outward, size: 16, color: highlighted ? p.onFill(p.pink) : p.dim),
+            Icon(Icons.arrow_outward, size: 17, color: highlighted ? p.pink : p.dim),
         ],
       ),
     );
@@ -217,7 +252,7 @@ class _MenuEntry extends StatelessWidget {
   }
 }
 
-/// A spinning save crystal, drawn as stepped pixel rows.
+/// The save crystal: a faceted octahedron turning slowly over its glow.
 class _CrystalPainter extends CustomPainter {
   _CrystalPainter({required this.t, required this.palette});
 
@@ -227,26 +262,68 @@ class _CrystalPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final cx = size.width / 2;
-    final bob = math.sin(t * 2) * 6;
-    final cy = size.height / 2 + bob;
-    final squash = math.cos(t * 1.6).abs() * 0.7 + 0.3;
-    const rows = 12;
-    final px = size.height / (rows * 1.6);
-    final fill = Paint();
-    for (var r = 0; r < rows; r++) {
-      final k = r < rows / 2 ? r + 1 : rows - r;
-      final w = (k * px * 2 * squash).roundToDouble().clamp(px, size.width);
-      final y = cy - rows * px / 2 + r * px * 1.1;
-      fill.color = Color.lerp(palette.cyan, palette.pink, r / rows)!;
-      canvas.drawRect(Rect.fromCenter(center: Offset(cx, y), width: w, height: px), fill);
-      fill.color = Colors.white.withValues(alpha: 0.5);
-      canvas.drawRect(Rect.fromLTWH(cx - w / 2, y - px / 2, px * 0.6, px), fill);
-    }
-    fill.color = palette.coin.withValues(alpha: 0.35);
-    canvas.drawRect(
-      Rect.fromCenter(center: Offset(cx, size.height - 6), width: 60 - bob * 2, height: 6),
-      fill,
+    final bob = math.sin(t * 1.8) * 6;
+    final center = Offset(cx, size.height * 0.44 + bob);
+    final r = size.width * 0.3;
+    final h = size.height * 0.36;
+
+    final glow = Rect.fromCircle(center: center, radius: size.width * 0.62);
+    canvas.drawCircle(
+      center,
+      size.width * 0.62,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            palette.pink.withValues(alpha: 0.45),
+            palette.cyan.withValues(alpha: 0.12),
+            Colors.transparent,
+          ],
+          stops: const [0, 0.5, 1],
+        ).createShader(glow),
     );
+    final base = Rect.fromCenter(
+      center: Offset(cx, size.height - 8),
+      width: size.width * 0.6 - bob * 2,
+      height: 12,
+    );
+    canvas.drawOval(
+      base,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [palette.pink.withValues(alpha: 0.5), Colors.transparent],
+        ).createShader(base),
+    );
+
+    final a0 = t * 0.8 + 0.6;
+    final eq = [
+      for (var k = 0; k < 4; k++)
+        (
+          a: a0 + k * math.pi / 2,
+          p: center + Offset(math.cos(a0 + k * math.pi / 2) * r, math.sin(a0 + k * math.pi / 2) * r * 0.3),
+        ),
+    ];
+    final top = center - Offset(0, h);
+    final bottom = center + Offset(0, h * 0.9);
+    final faces = <(double, Path, double)>[];
+    for (var k = 0; k < 4; k++) {
+      final a = eq[k];
+      final b = eq[(k + 1) % 4];
+      final mid = (a.a + b.a) / 2;
+      final depth = math.sin(mid);
+      final light = (math.cos(mid - 0.8) + 1) / 2;
+      faces.add((depth, Path()..moveTo(top.dx, top.dy)..lineTo(a.p.dx, a.p.dy)..lineTo(b.p.dx, b.p.dy)..close(), light));
+      faces.add((depth, Path()..moveTo(bottom.dx, bottom.dy)..lineTo(a.p.dx, a.p.dy)..lineTo(b.p.dx, b.p.dy)..close(), light * 0.6));
+    }
+    faces.sort((a, b) => a.$1.compareTo(b.$1));
+    final edge = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2
+      ..color = Colors.white.withValues(alpha: 0.5);
+    for (final f in faces) {
+      final c = Color.lerp(palette.pink, palette.cyan, f.$3)!;
+      canvas.drawPath(f.$2, Paint()..color = Color.lerp(c, Colors.white, f.$3 * 0.35)!.withValues(alpha: 0.94));
+      canvas.drawPath(f.$2, edge);
+    }
   }
 
   @override

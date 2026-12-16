@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:portfolio/dungeon/dungeon_view.dart';
 import 'package:portfolio/main.dart';
 import 'package:portfolio/pages/about_section.dart';
 import 'package:portfolio/pages/contact_section.dart';
 import 'package:portfolio/pages/world_alef.dart';
 import 'package:portfolio/pages/world_canada.dart';
 import 'package:portfolio/pages/world_centuries.dart';
-import 'package:portfolio/pages/world_map_section.dart';
 import 'package:portfolio/pages/world_synapse.dart';
 
 double _pageOffset(WidgetTester tester) => tester
@@ -35,7 +35,7 @@ void main() {
 
     for (final type in [
       AboutSection,
-      WorldMapSection,
+      DungeonSection,
       SynapseWorld,
       CenturiesWorld,
       CanadaWorld,
@@ -63,7 +63,7 @@ void main() {
       previous = _pageOffset(tester);
     }
 
-    await go(find.text('Worlds').first, 'Worlds');
+    await go(find.text('Dungeon').first, 'Dungeon');
     for (final name in ['Synapse OS', 'Shared Centuries', 'Across Canada', 'Alef Delve']) {
       await go(find.byTooltip(name), name);
     }
@@ -74,7 +74,7 @@ void main() {
     expect(_pageOffset(tester), 0);
   });
 
-  testWidgets('PRESS START scrolls to the player card and unlocks an achievement', (tester) async {
+  testWidgets('PRESS START scrolls to the dungeon and unlocks an achievement', (tester) async {
     _desktop(tester);
     await tester.pumpWidget(const MyApp());
     await tester.pump();
@@ -92,23 +92,25 @@ void main() {
     expect(find.text('Player 1 ready'), findsNothing);
   });
 
-  testWidgets('the world map ENTER button jumps to the selected world', (tester) async {
+  testWidgets('the buttons under the dungeon jump straight to a world', (tester) async {
     _desktop(tester);
     await tester.pumpWidget(const MyApp());
     await tester.pump();
 
-    await tester.tap(find.text('Worlds').first);
+    await tester.tap(find.text('Dungeon').first);
     await _settle(tester);
-    // Hover-free selection: tapping a stop selects it, the card follows.
-    await tester.tap(find.text('ACROSS CANADA'));
+    final button = find.descendant(
+      of: find.byType(DungeonSection),
+      matching: find.text('Across Canada'),
+    );
+    await tester.ensureVisible(button);
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Road-trip web app'), findsOneWidget);
-    await tester.tap(find.text('ENTER WORLD'));
+    await tester.tap(button);
     await _settle(tester);
 
     final top = tester.getTopLeft(find.byType(CanadaWorld)).dy;
     expect(top, lessThan(200));
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('theme and language toggles rebuild the page', (tester) async {
@@ -136,12 +138,12 @@ void main() {
     await tester.tap(find.byTooltip('See achievements'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('ACHIEVEMENTS 0/8'), findsOneWidget);
-    expect(find.text('???'), findsNWidgets(8));
+    expect(find.text('ACHIEVEMENTS 0/10'), findsOneWidget);
+    expect(find.text('???'), findsNWidgets(10));
     await tester.tap(find.text('CLOSE'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.text('ACHIEVEMENTS 0/8'), findsNothing);
+    expect(find.text('ACHIEVEMENTS 0/10'), findsNothing);
   });
 
   for (final size in [

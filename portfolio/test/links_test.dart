@@ -117,7 +117,7 @@ void main() {
   });
 
   testWidgets('the public project sites are links; private repos are not linked', (tester) async {
-    await _open(tester, find.text('Worlds').first);
+    await _open(tester, find.text('Dungeon').first);
     for (final label in ['Visit synapse-os.ca', 'Visit sharedcenturies.ca']) {
       await tester.ensureVisible(find.text(label));
       await tester.pump();

@@ -32,7 +32,7 @@ class CenturiesWorld extends StatelessWidget {
       game: const TimeWarp(),
       loot: s.scLoot,
       stack: const ['Next.js 16', 'TypeScript', 'next-intl', 'MapLibre', 'Three.js', 'Pagefind', 'Zod'],
-      extra: PixelPanel(
+      extra: GamePanel(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -61,7 +61,7 @@ class CenturiesWorld extends StatelessWidget {
       ),
       footer: Align(
         alignment: Alignment.centerLeft,
-        child: PixelLinkButton(
+        child: GameLinkButton(
           label: s.scVisit,
           uri: site,
           color: p.world(World.centuries),
@@ -164,7 +164,7 @@ class _TimeWarpState extends State<TimeWarp> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(era.date, style: pixelStyle(size: 9, color: c)),
+              Text(era.date, style: hudStyle(size: 12, color: c)),
               const SizedBox(height: 6),
               Text(
                 era.title,
@@ -209,21 +209,21 @@ class _TimeWarpState extends State<TimeWarp> {
           runSpacing: 10,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            PixelButton(
+            GameButton(
               label: '◀',
               compact: true,
               color: c,
               semanticLabel: s.scPrevious,
               onPressed: _era > 0 ? () => _go(_era - 1) : null,
             ),
-            PixelButton(
+            GameButton(
               label: '▶',
               compact: true,
               color: c,
               semanticLabel: s.scNext,
               onPressed: _era < TimeWarp.images.length - 1 ? () => _go(_era + 1) : null,
             ),
-            Text(s.scSeen(_seen.length), style: pixelStyle(size: 9, color: p.ink)),
+            Text(s.scSeen(_seen.length), style: hudStyle(size: 12, color: p.ink)),
           ],
         ),
       ],

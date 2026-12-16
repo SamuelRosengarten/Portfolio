@@ -66,6 +66,7 @@ flutter:
   assets:
     - assets/shared_centuries/
     - assets/worlds/
+    - assets/dungeon/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

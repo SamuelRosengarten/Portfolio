@@ -31,8 +31,8 @@ class Strings {
   // Title screen -----------------------------------------------------------
 
   String get titleKicker => _fr
-      ? '★ UN PORTFOLIO EN QUATRE MONDES ★'
-      : '★ A PORTFOLIO IN FOUR WORLDS ★';
+      ? 'UN PORTFOLIO JOUABLE · QUATRE MONDES'
+      : 'A PLAYABLE PORTFOLIO · FOUR WORLDS';
 
   String get heroGreeting => _fr ? 'Salut, je suis Samuel.' : "Hi, I'm Samuel.";
 
@@ -43,6 +43,7 @@ class Strings {
             'that people actually use.';
 
   String get pressStart => _fr ? 'APPUIE SUR START' : 'PRESS START';
+  String get skipGame => _fr ? 'Voir les projets' : 'See the projects';
   String get pressStartHint =>
       _fr ? 'ou appuie sur Entrée' : 'or press Enter';
 
@@ -109,18 +110,79 @@ class Strings {
       ? 'Des systèmes fiables, privés et rapides.'
       : 'Reliable, private, fast systems.';
 
-  // World map ----------------------------------------------------------------
+  // Dungeon ------------------------------------------------------------------
 
-  String get worldsEyebrow => _fr ? 'SÉLECTION DU NIVEAU' : 'LEVEL SELECT';
-  String get worldsTitle => _fr ? 'CHOISIS TON MONDE' : 'SELECT WORLD';
-  String get worldsSub => _fr
-      ? "Quatre projets que j'ai conçus et livrés. Chaque monde a quelque "
-            'chose à jouer.'
-      : 'Four projects I designed and shipped. Every world has something to '
-            'play.';
-  String get enterWorld => _fr ? 'ENTRER' : 'ENTER WORLD';
+  String get navDungeon => _fr ? 'Donjon' : 'Dungeon';
+  String get dungeonLabel => _fr
+      ? 'Le donjon. Un jeu : déplace le chevalier avec les flèches ou WASD, '
+            'et fonce dans un portail pour ouvrir un projet.'
+      : 'The dungeon. A game: move the knight with the arrow keys or WASD, '
+            'and walk into a portal to open a project.';
+  String get dungeonControls => _fr
+      ? 'Bouger : WASD ou flèches · Agir : E · Clic : marcher jusque-là'
+      : 'Move: WASD or arrows · Use: E · Click: walk there';
+  String get dungeonClickToPlay =>
+      _fr ? 'Clique ici pour jouer' : 'Click here to play';
+  String get dungeonSkip => _fr
+      ? 'Tu préfères lire ? Va directement à :'
+      : 'Rather read? Jump straight to:';
+  String roomName(String key) => switch (key) {
+    'hall' => _fr ? 'La grande salle' : 'The Great Hall',
+    'shrine' => _fr ? 'Le sanctuaire' : 'The Save Shrine',
+    _ => _fr ? 'Les couloirs' : 'The Corridors',
+  };
+  String dungeonBugs(int n, int total) =>
+      _fr ? 'Bogues écrasés $n/$total' : 'Bugs squashed $n/$total';
+  String dungeonCoins(int n, int total) =>
+      _fr ? 'Pièces $n/$total' : 'Coins $n/$total';
+  String dungeonPortals(int n, int total) =>
+      _fr ? 'Mondes visités $n/$total' : 'Worlds visited $n/$total';
+  String get dungeonEnter => _fr ? 'Entrer' : 'Enter';
+  String get dungeonTalk => _fr ? 'Parler' : 'Talk';
+  String get dungeonOpen => _fr ? 'Ouvrir' : 'Open';
+  String get dungeonSaveAction => _fr ? 'Sauvegarder' : 'Save';
+  String get dungeonNext => _fr ? 'Suite' : 'Next';
+  String get dungeonCloseDialog => _fr ? 'Fermer' : 'Close';
+  String get crystalName => _fr ? 'Cristal de sauvegarde' : 'Save crystal';
+  String get crystalKind => _fr ? 'Me joindre' : 'Get in touch';
+  String get chestName => _fr ? "Coffre d'inventaire" : 'Inventory chest';
+  String get chestKind => _fr ? 'Langages et outils' : 'Languages & tools';
+  String get chestFound => _fr
+      ? 'Tu as trouvé tout son équipement :'
+      : 'You found his whole loadout:';
+  String get sageName => _fr ? "L'Archiviste" : 'The Archivist';
+  String get sageKind => _fr ? 'Il connaît Samuel' : 'Knows Samuel well';
+  List<String> get sageLines => _fr
+      ? const [
+          'Bienvenue, voyageur. Ce donjon appartient à Samuel Rosengarten, '
+              'soudeur devenu ingénieur logiciel.',
+          "Il a passé des années à souder et à réparer des machines avant "
+              "d'écrire du code. Il travaille encore de la même façon : mesurer "
+              'deux fois, bâtir pour que ça dure, tester jusqu\'à ce que ça tienne.',
+          'Quatre portails mènent aux quatre produits qu\'il a conçus et '
+              'livrés. Chaque monde cache quelque chose à jouer.',
+          'Il cherche un stage pour mars 2027. Le cristal au nord te '
+              'permettra de le joindre.',
+          'Et attention aux bogues. Fonce dans un bogue pour l\'écraser.',
+        ]
+      : const [
+          'Welcome, traveller. This dungeon belongs to Samuel Rosengarten, '
+              'a welder turned software engineer.',
+          'He spent years welding and fixing machines before he wrote code. '
+              'He still works the same way: measure twice, build it to last, '
+              'test it until it holds.',
+          'Four portals lead to the four products he designed and shipped. '
+              'Every world hides something to play.',
+          'He is looking for an internship in March 2027. The crystal to the '
+              'north will let you reach him.',
+          'Oh, and mind the bugs. Walk into one to squash it.',
+        ];
+  String get padUp => _fr ? 'Aller en haut' : 'Move up';
+  String get padDown => _fr ? 'Aller en bas' : 'Move down';
+  String get padLeft => _fr ? 'Aller à gauche' : 'Move left';
+  String get padRight => _fr ? 'Aller à droite' : 'Move right';
+  String get padAction => _fr ? 'Agir' : 'Use';
   String worldNumber(int n) => _fr ? 'MONDE $n' : 'WORLD $n';
-  String get cleared => _fr ? 'TERMINÉ' : 'CLEARED';
 
   String worldName(World w) => switch (w) {
     World.synapse => 'Synapse OS',
@@ -153,18 +215,12 @@ class Strings {
         : 'A dungeon game where every fight is a Hebrew reading question.',
   };
 
-  String worldGame(World w) => switch (w) {
-    World.synapse => _fr ? 'Mini-jeu : répartir la saison' : 'Mini-game: dispatch the season',
-    World.centuries => _fr ? 'Mini-jeu : saut dans le temps' : 'Mini-game: time warp',
-    World.canada => _fr ? "Mini-jeu : d'un océan à l'autre" : 'Mini-game: coast to coast',
-    World.alef => _fr ? 'Mini-jeu : combattre une Ombre' : 'Mini-game: battle a Shade',
-  };
-
   // Shared world labels -------------------------------------------------------
 
   String get lootLabel => _fr ? 'BUTIN' : 'LOOT';
   String get stackLabel => 'STACK';
-  String get backToMap => _fr ? '◀ CARTE' : '◀ MAP';
+  String get backToDungeon =>
+      _fr ? 'Retour au donjon' : 'Back to the dungeon';
 
   // World 1: Synapse OS ------------------------------------------------------
 
@@ -458,6 +514,8 @@ class Strings {
     Achievement.scribe => _fr ? "Chasseur d'Ombres" : 'Shade slayer',
     Achievement.savePoint => _fr ? 'Sauvegardé' : 'Saved',
     Achievement.secretCode => 'Old school',
+    Achievement.debugger => _fr ? 'Débogueur' : 'Debugger',
+    Achievement.treasure => _fr ? 'Chasseur de trésors' : 'Treasure hunter',
   };
 
   String achievementBody(Achievement a) => switch (a) {
@@ -478,6 +536,12 @@ class Strings {
       _fr ? 'Atteint le point de sauvegarde.' : 'Reached the save point.',
     Achievement.secretCode =>
       _fr ? 'Entré le code secret.' : 'Entered the secret code.',
+    Achievement.debugger => _fr
+        ? 'Écrasé chaque bogue du donjon.'
+        : 'Squashed every bug in the dungeon.',
+    Achievement.treasure => _fr
+        ? 'Ramassé chaque pièce du donjon.'
+        : 'Picked up every coin in the dungeon.',
   };
 
   /// A hint shown in place of a locked achievement's description.

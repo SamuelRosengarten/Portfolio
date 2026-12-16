@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../dungeon/dungeon_view.dart';
 import '../game/game_state.dart';
 import '../i18n/strings.dart';
 import '../theme/palette.dart';
@@ -14,7 +15,6 @@ import 'contact_section.dart';
 import 'world_alef.dart';
 import 'world_canada.dart';
 import 'world_centuries.dart';
-import 'world_map_section.dart';
 import 'world_synapse.dart';
 
 /// The whole page: a pinned HUD above one continuously scrolling column of
@@ -38,6 +38,7 @@ class _HomeState extends State<Home> {
   final _active = ValueNotifier(SiteSection.about);
   final _burst = ValueNotifier(0);
   final _start = ValueNotifier(0);
+  final _dungeonFocus = FocusNode(debugLabel: 'dungeon');
 
   static const _activeThreshold = 140.0;
 
@@ -72,6 +73,7 @@ class _HomeState extends State<Home> {
     _active.dispose();
     _burst.dispose();
     _start.dispose();
+    _dungeonFocus.dispose();
     super.dispose();
   }
 
@@ -79,7 +81,8 @@ class _HomeState extends State<Home> {
     if (event is! KeyDownEvent) return false;
     final key = event.logicalKey;
     final focus = FocusManager.instance.primaryFocus;
-    if ((key == LogicalKeyboardKey.enter || key == LogicalKeyboardKey.numpadEnter) &&
+    if ((key == LogicalKeyboardKey.enter ||
+            key == LogicalKeyboardKey.numpadEnter) &&
         _active.value == SiteSection.about &&
         (focus == null || focus is FocusScopeNode)) {
       _start.value++;
@@ -101,7 +104,9 @@ class _HomeState extends State<Home> {
     final game = GameScope.read(context);
     final world = worldOf(_active.value);
     if (world != null) game.visit(world);
-    if (_active.value == SiteSection.contact) game.unlock(Achievement.savePoint);
+    if (_active.value == SiteSection.contact) {
+      game.unlock(Achievement.savePoint);
+    }
   }
 
   void _updateActive() {
@@ -125,16 +130,24 @@ class _HomeState extends State<Home> {
     _active.value = current;
   }
 
-  void _onSelected(SiteSection section) {
+  Future<void> _onSelected(SiteSection section) async {
     final context = _sectionKeys[section]!.currentContext;
     if (context == null) return;
-    Scrollable.ensureVisible(
+    await Scrollable.ensureVisible(
       context,
       duration: reduceMotion(this.context)
           ? Duration.zero
           : const Duration(milliseconds: 550),
       curve: Curves.easeOutCubic,
     );
+  }
+
+  /// Scrolls to the dungeon and hands it the keyboard.
+  void _enterDungeon() {
+    _dungeonFocus.requestFocus();
+    _onSelected(SiteSection.dungeon).then((_) {
+      if (mounted) _dungeonFocus.requestFocus();
+    });
   }
 
   Widget _keyed(SiteSection s, Widget child) =>
@@ -154,24 +167,39 @@ class _HomeState extends State<Home> {
                 child: LayoutBuilder(
                   builder: (context, constraints) => ViewportHeight(
                     height: constraints.maxHeight,
-                    child: SingleChildScrollView(
-                      key: _viewportKey,
-                      controller: _scroll,
-                      child: Column(
-                        children: [
-                          _keyed(SiteSection.about, AboutSection(startSignal: _start)),
-                          _keyed(
-                            SiteSection.worlds,
-                            WorldMapSection(
-                              onEnter: (w) => _onSelected(sectionOf(w)),
+                    child: ReturnToDungeon(
+                      onReturn: _enterDungeon,
+                      child: SingleChildScrollView(
+                        key: _viewportKey,
+                        controller: _scroll,
+                        child: Column(
+                          children: [
+                            _keyed(
+                              SiteSection.about,
+                              AboutSection(
+                                startSignal: _start,
+                                onStart: _enterDungeon,
+                                onSkip: () => _onSelected(SiteSection.synapse),
+                              ),
                             ),
-                          ),
-                          _keyed(SiteSection.synapse, const SynapseWorld()),
-                          _keyed(SiteSection.centuries, const CenturiesWorld()),
-                          _keyed(SiteSection.canada, const CanadaWorld()),
-                          _keyed(SiteSection.alef, const AlefWorld()),
-                          _keyed(SiteSection.contact, const ContactSection()),
-                        ],
+                            _keyed(
+                              SiteSection.dungeon,
+                              DungeonSection(
+                                focusNode: _dungeonFocus,
+                                onEnterWorld: (w) => _onSelected(sectionOf(w)),
+                                onSave: () => _onSelected(SiteSection.contact),
+                              ),
+                            ),
+                            _keyed(SiteSection.synapse, const SynapseWorld()),
+                            _keyed(
+                              SiteSection.centuries,
+                              const CenturiesWorld(),
+                            ),
+                            _keyed(SiteSection.canada, const CanadaWorld()),
+                            _keyed(SiteSection.alef, const AlefWorld()),
+                            _keyed(SiteSection.contact, const ContactSection()),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -252,22 +280,31 @@ class _AchievementToastState extends State<_AchievementToast> {
                   key: ValueKey(a),
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 380),
-                    child: PixelPanel(
-                      edgeColor: p.coin,
+                    child: GamePanel(
+                      glow: p.coin,
                       shadow: 6,
-                      padding: const EdgeInsets.all(14),
+                      padding: const EdgeInsets.fromLTRB(14, 14, 20, 14),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Container(
-                            width: 36,
-                            height: 36,
+                            width: 44,
+                            height: 44,
                             alignment: Alignment.center,
-                            color: p.coin,
-                            child: Text(
-                              '★',
-                              style: pixelStyle(size: 14, color: p.onAccent),
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: RadialGradient(
+                                colors: [
+                                  Color.lerp(p.coin, Colors.white, 0.45)!,
+                                  p.coin,
+                                  Color.lerp(p.coin, Colors.black, 0.3)!,
+                                ],
+                              ),
+                              boxShadow: [
+                                BoxShadow(color: p.coin.withValues(alpha: 0.6), blurRadius: 16),
+                              ],
                             ),
+                            child: Icon(Icons.emoji_events, size: 22, color: p.onAccent),
                           ),
                           const SizedBox(width: 12),
                           Flexible(
@@ -277,7 +314,7 @@ class _AchievementToastState extends State<_AchievementToast> {
                               children: [
                                 Text(
                                   '${s.achievementUnlocked} +100',
-                                  style: pixelStyle(size: 8, color: p.coin),
+                                  style: hudStyle(size: 11.5, color: p.coin),
                                 ),
                                 const SizedBox(height: 6),
                                 Text(
@@ -348,10 +385,13 @@ class _ConfettiBurstState extends State<_ConfettiBurst>
       animation: _c,
       builder: (context, _) => _c.isAnimating
           ? CustomPaint(
-              painter: _ConfettiPainter(
-                _c.value,
-                [p.pink, p.coin, p.mint, p.cyan, p.world(World.synapse)],
-              ),
+              painter: _ConfettiPainter(_c.value, [
+                p.pink,
+                p.coin,
+                p.mint,
+                p.cyan,
+                p.world(World.synapse),
+              ]),
             )
           : const SizedBox.shrink(),
     );
@@ -375,7 +415,10 @@ class _ConfettiPainter extends CustomPainter {
       final y = -20 + t * vy * size.height * 1.2;
       paint.color = colors[i % colors.length].withValues(alpha: 1 - t * 0.6);
       final s = i % 3 == 0 ? 8.0 : 5.0;
-      canvas.drawRect(Rect.fromLTWH(x0 + sway, y - r.nextDouble() * 200, s, s), paint);
+      canvas.drawRect(
+        Rect.fromLTWH(x0 + sway, y - r.nextDouble() * 200, s, s),
+        paint,
+      );
     }
   }
 

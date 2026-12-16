@@ -28,7 +28,7 @@ class SynapseWorld extends StatelessWidget {
       game: const DispatchBoard(),
       loot: s.synLoot,
       stack: const ['Next.js 16', 'React 19', 'TypeScript', 'Supabase', 'Tauri', 'Vitest', 'pgTAP'],
-      extra: PixelPanel(
+      extra: GamePanel(
         padding: const EdgeInsets.all(12),
         child: Column(
           children: [
@@ -47,7 +47,7 @@ class SynapseWorld extends StatelessWidget {
       ),
       footer: Align(
         alignment: Alignment.centerLeft,
-        child: PixelLinkButton(
+        child: GameLinkButton(
           label: s.synVisit,
           uri: site,
           color: p.world(World.synapse),
@@ -121,8 +121,8 @@ class _DispatchBoardState extends State<DispatchBoard> {
           color: count == 0 ? p.mint : p.inset,
           child: Text(
             count == 0 ? '★ ${s.synReady}' : '⚠ ${s.synWarnings(count)}',
-            style: pixelStyle(
-              size: 10,
+            style: hudStyle(
+              size: 13,
               color: count == 0 ? p.onFill(p.mint) : p.danger,
             ),
           ),
@@ -152,7 +152,7 @@ class _DispatchBoardState extends State<DispatchBoard> {
                     children: [
                       Text(
                         '${_time(DispatchBoard.slots[i].$1)}–${_time(DispatchBoard.slots[i].$2)}',
-                        style: pixelStyle(size: 9, color: c),
+                        style: hudStyle(size: 12, color: c),
                       ),
                       const SizedBox(height: 6),
                       Text(
@@ -172,7 +172,7 @@ class _DispatchBoardState extends State<DispatchBoard> {
                   ),
                 ),
                 SizedBox(width: narrow ? 0 : 12, height: narrow ? 12 : 0),
-                PixelButton(
+                GameButton(
                   key: ValueKey('dispatch-$i'),
                   compact: true,
                   color: _lead[i] == null ? p.faint : c,

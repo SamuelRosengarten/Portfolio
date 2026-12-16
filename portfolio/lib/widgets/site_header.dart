@@ -10,7 +10,7 @@ import 'arcade.dart';
 
 /// The sections of the page, in the order they are stacked. `Home` anchors one
 /// section to each value.
-enum SiteSection { about, worlds, synapse, centuries, canada, alef, contact }
+enum SiteSection { about, dungeon, synapse, centuries, canada, alef, contact }
 
 /// The section that holds [w]'s level.
 SiteSection sectionOf(World w) => switch (w) {
@@ -32,7 +32,7 @@ String navLabel(AppLanguage lang, SiteSection section) {
   final fr = lang == AppLanguage.fr;
   return switch (section) {
     SiteSection.about => fr ? 'À propos' : 'About',
-    SiteSection.worlds => fr ? 'Mondes' : 'Worlds',
+    SiteSection.dungeon => fr ? 'Donjon' : 'Dungeon',
     SiteSection.synapse => 'Synapse OS',
     SiteSection.centuries => 'Shared Centuries',
     SiteSection.canada => 'Across Canada',
@@ -58,8 +58,21 @@ class SiteHeader extends StatelessWidget {
 
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: p.deep,
-        border: Border(bottom: BorderSide(color: p.edge, width: 3)),
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: p.dark
+              ? const [Color(0xFF1A1620), Color(0xFF0F0D14)]
+              : const [Color(0xFFF8F1E2), Color(0xFFEDE3CF)],
+        ),
+        border: Border(bottom: BorderSide(color: p.edge.withValues(alpha: 0.7))),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: p.dark ? 0.5 : 0.12),
+            blurRadius: 18,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: SafeArea(
         bottom: false,
@@ -126,15 +139,29 @@ class _Logo extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(width: 12, height: 12, color: p.pink),
-              const SizedBox(width: 10),
+              Transform.rotate(
+                angle: 0.785,
+                child: Container(
+                  width: 16,
+                  height: 16,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    border: Border.all(color: p.coin, width: 1.5),
+                    boxShadow: p.dark
+                        ? [BoxShadow(color: p.coin.withValues(alpha: 0.4), blurRadius: 10)]
+                        : null,
+                  ),
+                  child: Container(width: 6, height: 6, color: p.coin),
+                ),
+              ),
+              const SizedBox(width: 14),
               Flexible(
                 child: Text(
                   'SAMUEL.R',
                   maxLines: 1,
                   overflow: TextOverflow.clip,
                   softWrap: false,
-                  style: pixelStyle(size: 12, color: p.ink),
+                  style: displayStyle(size: 17, color: p.ink, letterSpacing: 2),
                 ),
               ),
             ],
@@ -174,7 +201,7 @@ class _CoinCounter extends StatelessWidget {
                 const SizedBox(width: 8),
                 Text(
                   game.coins.toString().padLeft(4, '0'),
-                  style: pixelStyle(size: 11, color: p.coin),
+                  style: hudStyle(size: 13.5, color: p.coin),
                 ),
               ],
             ),
@@ -201,7 +228,7 @@ void showAchievements(BuildContext context) {
         shape: const RoundedRectangleBorder(),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 520),
-          child: PixelPanel(
+          child: GamePanel(
             padding: const EdgeInsets.all(20),
             child: SingleChildScrollView(
               child: Column(
@@ -210,7 +237,7 @@ void showAchievements(BuildContext context) {
                 children: [
                   Text(
                     '${s.achievementsTitle} ${game.unlocked.length}/${Achievement.values.length}',
-                    style: pixelStyle(size: 13, color: p.coin),
+                    style: hudStyle(size: 15, color: p.coin),
                   ),
                   const SizedBox(height: 16),
                   for (final a in Achievement.values)
@@ -221,7 +248,7 @@ void showAchievements(BuildContext context) {
                   const SizedBox(height: 8),
                   Align(
                     alignment: Alignment.centerRight,
-                    child: PixelButton(
+                    child: GameButton(
                       label: s.close,
                       compact: true,
                       onPressed: () => Navigator.of(context).pop(),
@@ -251,16 +278,23 @@ class _AchievementRow extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Container(
-          width: 28,
-          height: 28,
+          width: 30,
+          height: 30,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: unlocked ? p.coin : p.inset,
-            border: Border.all(color: p.edge, width: 2),
+            shape: BoxShape.circle,
+            gradient: unlocked
+                ? RadialGradient(colors: [Color.lerp(p.coin, Colors.white, 0.4)!, p.coin])
+                : null,
+            color: unlocked ? null : p.inset,
+            border: Border.all(color: p.edge.withValues(alpha: 0.7), width: 1.5),
+            boxShadow: unlocked && p.dark
+                ? [BoxShadow(color: p.coin.withValues(alpha: 0.45), blurRadius: 10)]
+                : null,
           ),
           child: Text(
             unlocked ? '★' : '?',
-            style: pixelStyle(size: 10, color: unlocked ? p.onAccent : p.dim),
+            style: hudStyle(size: 13, color: unlocked ? p.onAccent : p.dim),
           ),
         ),
         const SizedBox(width: 12),
@@ -327,7 +361,7 @@ class _LanguageToggleButton extends StatelessWidget {
     return IconButton(
       icon: Text(
         toFrench ? 'FR' : 'EN',
-        style: pixelStyle(size: 10, color: paletteOf(context).ink),
+        style: hudStyle(size: 13, color: paletteOf(context).ink),
       ),
       tooltip: toFrench ? s.switchToFrench : s.switchToEnglish,
       onPressed: controller.toggle,
@@ -356,9 +390,9 @@ class _DesktopNav extends StatelessWidget {
               onTap: () => onSelected(SiteSection.about),
             ),
             _NavText(
-              navLabel(lang, SiteSection.worlds),
-              selected: current == SiteSection.worlds,
-              onTap: () => onSelected(SiteSection.worlds),
+              navLabel(lang, SiteSection.dungeon),
+              selected: current == SiteSection.dungeon,
+              onTap: () => onSelected(SiteSection.dungeon),
             ),
             for (final w in World.values)
               _WorldSquare(
@@ -409,19 +443,27 @@ class _NavTextState extends State<_NavText> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              SizedBox(
-                width: 12,
-                child: Text(
-                  widget.selected ? '▶' : '',
-                  style: pixelStyle(size: 8, color: p.pink),
-                ),
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                width: widget.selected ? 14 : 0,
+                child: widget.selected
+                    ? Transform.rotate(
+                        angle: 0.785,
+                        child: Container(
+                          width: 6,
+                          height: 6,
+                          margin: const EdgeInsets.only(right: 8),
+                          color: p.coin,
+                        ),
+                      )
+                    : null,
               ),
               Text(
                 widget.label,
-                style: bodyStyle(
+                style: hudStyle(
                   size: 14,
-                  color: on ? p.ink : p.dim,
-                  weight: widget.selected ? FontWeight.w700 : FontWeight.w500,
+                  color: widget.selected ? p.coin : (on ? p.ink : p.dim),
+                  letterSpacing: 1.4,
                 ),
               ),
             ],
@@ -459,21 +501,46 @@ class _WorldSquare extends StatelessWidget {
             onTap: onTap,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 150),
-                width: 30,
-                height: 30,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: selected || cleared ? c : p.inset,
-                  border: Border.all(color: selected ? p.edge : c, width: 3),
-                ),
-                child: Text(
-                  '${world.index + 1}',
-                  style: pixelStyle(
-                    size: 10,
-                    color: selected || cleared ? p.onFill(c) : p.ink,
-                  ),
+              child: SizedBox(
+                width: 34,
+                height: 34,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Transform.rotate(
+                      angle: 0.785,
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 150),
+                        width: 22,
+                        height: 22,
+                        decoration: BoxDecoration(
+                          gradient: selected || cleared
+                              ? LinearGradient(
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                  colors: [Color.lerp(c, Colors.white, 0.3)!, c],
+                                )
+                              : null,
+                          color: selected || cleared ? null : p.inset,
+                          border: Border.all(
+                            color: selected ? p.ink : c.withValues(alpha: 0.85),
+                            width: 1.5,
+                          ),
+                          boxShadow: selected && p.dark
+                              ? [BoxShadow(color: c.withValues(alpha: 0.6), blurRadius: 12)]
+                              : null,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      '${world.index + 1}',
+                      style: hudStyle(
+                        size: 12,
+                        color: selected || cleared ? p.onFill(c) : p.ink,
+                        letterSpacing: 0,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -508,7 +575,7 @@ class _JumpBar extends StatelessWidget {
                 if (section != SiteSection.about) const SizedBox(width: 8),
                 _JumpPill(
                   navLabel(lang, section),
-                  color: worldOf(section) == null ? p.pink : p.world(worldOf(section)!),
+                  color: worldOf(section) == null ? p.coin : p.world(worldOf(section)!),
                   selected: section == current,
                   onTap: () => onSelected(section),
                 ),
@@ -544,11 +611,12 @@ class _JumpPill extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         decoration: BoxDecoration(
           color: selected ? color : p.inset,
-          border: Border.all(color: selected ? p.edge : color, width: 2),
+          border: Border.all(color: selected ? p.ink.withValues(alpha: 0.6) : color.withValues(alpha: 0.7)),
+          borderRadius: BorderRadius.circular(2),
         ),
         child: Text(
           label.toUpperCase(),
-          style: pixelStyle(size: 8, color: selected ? p.onFill(color) : p.ink),
+          style: hudStyle(size: 11.5, color: selected ? p.onFill(color) : p.ink),
         ),
       ),
     );
@@ -567,7 +635,7 @@ class NavDrawer extends StatelessWidget {
     final lang = languageOf(context);
     return Drawer(
       backgroundColor: p.deep,
-      shape: Border(right: BorderSide(color: p.edge, width: 3)),
+      shape: Border(right: BorderSide(color: p.edge.withValues(alpha: 0.6))),
       child: SafeArea(
         child: MediaQuery.withClampedTextScaling(
           maxScaleFactor: 1.4,
@@ -576,22 +644,25 @@ class NavDrawer extends StatelessWidget {
             children: [
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: Text('MENU', style: pixelStyle(size: 11, color: p.coin)),
+                child: Text('MENU', style: hudStyle(size: 13.5, color: p.coin)),
               ),
               const SizedBox(height: 12),
               for (final section in SiteSection.values)
                 ListTile(
-                  leading: Container(
-                    width: 14,
-                    height: 14,
-                    color: worldOf(section) == null
-                        ? p.pink
-                        : p.world(worldOf(section)!),
+                  leading: Transform.rotate(
+                    angle: 0.785,
+                    child: Container(
+                      width: 11,
+                      height: 11,
+                      color: worldOf(section) == null
+                          ? p.coin
+                          : p.world(worldOf(section)!),
+                    ),
                   ),
                   minLeadingWidth: 14,
                   title: Text(
                     navLabel(lang, section),
-                    style: bodyStyle(size: 22, color: p.ink, weight: FontWeight.w700),
+                    style: displayStyle(size: 22, color: p.ink),
                   ),
                   onTap: () {
                     Navigator.of(context).pop();

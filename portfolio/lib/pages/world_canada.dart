@@ -201,7 +201,7 @@ class _RoadTripState extends State<RoadTrip> with SingleTickerProviderStateMixin
             ),
           ),
           const SizedBox(height: 14),
-          Text(s.acPassport, style: pixelStyle(size: 9, color: p.coin)),
+          Text(s.acPassport, style: hudStyle(size: 12, color: p.coin)),
           const SizedBox(height: 8),
           Wrap(
             spacing: 6,
@@ -226,7 +226,7 @@ class _RoadTripState extends State<RoadTrip> with SingleTickerProviderStateMixin
                 onPointerDown: (_) => _setGas(true),
                 onPointerUp: (_) => _setGas(false),
                 onPointerCancel: (_) => _setGas(false),
-                child: PixelButton(
+                child: GameButton(
                   key: const ValueKey('gas'),
                   label: s.acGas,
                   icon: Icons.local_gas_station,
@@ -240,7 +240,7 @@ class _RoadTripState extends State<RoadTrip> with SingleTickerProviderStateMixin
                 ),
               ),
               if (_progress > 0)
-                PixelButton(
+                GameButton(
                   label: s.acAgain,
                   compact: true,
                   icon: Icons.replay,
@@ -281,7 +281,7 @@ class _Chip extends StatelessWidget {
         color: color,
         border: Border.all(color: p.edge, width: 2),
       ),
-      child: Text(text, style: pixelStyle(size: 8, color: p.onFill(color))),
+      child: Text(text, style: hudStyle(size: 11.5, color: p.onFill(color))),
     );
   }
 }
@@ -313,7 +313,7 @@ class _Stamp extends StatelessWidget {
           ),
           child: Text(
             code,
-            style: pixelStyle(size: 8, color: stamped ? p.onFill(color) : p.dim),
+            style: hudStyle(size: 11.5, color: stamped ? p.onFill(color) : p.dim),
           ),
         ),
       ),

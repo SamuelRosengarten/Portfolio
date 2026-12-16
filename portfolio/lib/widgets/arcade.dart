@@ -27,7 +27,7 @@ bool reduceMotion(BuildContext context) =>
     MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
 /// The height of the area below the pinned HUD. `Home` provides it so the
-/// title screen can fill exactly one window.
+/// title screen and the dungeon can fill exactly one window.
 class ViewportHeight extends InheritedWidget {
   const ViewportHeight({super.key, required this.height, required super.child});
 
@@ -43,21 +43,38 @@ class ViewportHeight extends InheritedWidget {
 
 // Type ------------------------------------------------------------------------
 
-/// The pixel face, for short labels, HUD readouts, buttons and titles.
-TextStyle pixelStyle({
+/// The engraved display face (Cinzel), for titles and names.
+TextStyle displayStyle({
   required double size,
   required Color color,
   double? height,
-  double letterSpacing = 0,
+  double letterSpacing = 0.5,
+  FontWeight weight = FontWeight.w700,
   List<Shadow>? shadows,
-}) => GoogleFonts.pressStart2p(
+}) => GoogleFonts.cinzel(
   fontSize: size,
   color: color,
-  height: height ?? 1.5,
+  height: height ?? 1.15,
   letterSpacing: letterSpacing,
+  fontWeight: weight,
   shadows: shadows,
-  // The pixel face ships an "fi" ligature drawn at a different size.
-  fontFeatures: const [FontFeature.disable('liga')],
+);
+
+/// The HUD face: the display face, bold and spaced, for short labels,
+/// buttons and readouts.
+TextStyle hudStyle({
+  required double size,
+  required Color color,
+  double? height,
+  double letterSpacing = 1.2,
+  List<Shadow>? shadows,
+}) => GoogleFonts.cinzel(
+  fontSize: size,
+  color: color,
+  height: height ?? 1.35,
+  letterSpacing: letterSpacing,
+  fontWeight: FontWeight.w700,
+  shadows: shadows,
 );
 
 /// The reading face (Rubik), for every sentence. It also covers Hebrew.
@@ -75,47 +92,138 @@ TextStyle bodyStyle({
 
 // Panels and buttons ----------------------------------------------------------
 
-/// A chunky game panel: solid fill, thick outline and a hard offset shadow
-/// with no blur. Every block of text on the site sits on one of these.
-class PixelPanel extends StatelessWidget {
-  const PixelPanel({
+/// A forged panel: a dark gradient plate with bevelled corners, a gold trim,
+/// a second hairline just inside it and a small gem at each corner.
+class GamePanel extends StatelessWidget {
+  const GamePanel({
     super.key,
     required this.child,
     this.color,
     this.edgeColor,
-    this.padding = const EdgeInsets.all(20),
+    this.glow,
+    this.padding = const EdgeInsets.all(22),
     this.shadow = 8,
     this.edge = 4,
   });
 
   final Widget child;
   final Color? color;
+
+  /// The trim colour. Defaults to gold.
   final Color? edgeColor;
+
+  /// A coloured light around the panel, for the one that matters most.
+  final Color? glow;
   final EdgeInsetsGeometry padding;
+
+  /// How far the panel seems to float. Zero removes the drop shadow.
   final double shadow;
+
+  /// Kept for older call sites; the trim is always a hairline now.
   final double edge;
+
+  static const double bevel = 10;
 
   @override
   Widget build(BuildContext context) {
     final p = paletteOf(context);
+    final fill = color ?? p.panel;
+    final trim = edgeColor ?? glow ?? p.edge;
     return Container(
-      margin: EdgeInsets.only(right: shadow, bottom: shadow),
-      decoration: BoxDecoration(
-        color: color ?? p.panel,
-        border: Border.all(color: edgeColor ?? p.edge, width: edge),
-        boxShadow: [
+      decoration: ShapeDecoration(
+        shape: BeveledRectangleBorder(
+          borderRadius: BorderRadius.circular(bevel),
+          side: BorderSide(color: trim.withValues(alpha: p.dark ? 0.55 : 0.7)),
+        ),
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Color.lerp(fill, p.dark ? Colors.white : Colors.white, p.dark ? 0.035 : 0.4)!,
+            Color.lerp(fill, p.dark ? Colors.black : const Color(0xFFE9DFC9), p.dark ? 0.25 : 0.35)!,
+          ],
+        ),
+        shadows: [
           if (shadow > 0)
-            BoxShadow(color: p.shadow, offset: Offset(shadow, shadow)),
+            BoxShadow(
+              color: p.shadow.withValues(alpha: p.dark ? 0.55 : 0.16),
+              blurRadius: shadow * 3,
+              offset: Offset(0, shadow * 1.2),
+            ),
+          if (glow != null)
+            BoxShadow(color: glow!.withValues(alpha: 0.22), blurRadius: 34),
         ],
       ),
+      foregroundDecoration: _TrimDecoration(trim, p.dark),
       padding: padding,
       child: child,
     );
   }
 }
 
-/// The look shared by [PixelButton] and [PixelLinkButton]: a filled block that
-/// sinks into its shadow while pressed, and lifts when hovered or focused.
+class _TrimDecoration extends Decoration {
+  const _TrimDecoration(this.color, this.dark);
+
+  final Color color;
+  final bool dark;
+
+  @override
+  BoxPainter createBoxPainter([VoidCallback? onChanged]) => _TrimPainter(color, dark);
+}
+
+class _TrimPainter extends BoxPainter {
+  _TrimPainter(this.color, this.dark);
+
+  final Color color;
+  final bool dark;
+
+  @override
+  void paint(Canvas canvas, Offset offset, ImageConfiguration configuration) {
+    final size = configuration.size;
+    if (size == null) return;
+    final rect = (offset & size).deflate(5);
+    const b = GamePanel.bevel - 3;
+    final inner = Path()
+      ..moveTo(rect.left + b, rect.top)
+      ..lineTo(rect.right - b, rect.top)
+      ..lineTo(rect.right, rect.top + b)
+      ..lineTo(rect.right, rect.bottom - b)
+      ..lineTo(rect.right - b, rect.bottom)
+      ..lineTo(rect.left + b, rect.bottom)
+      ..lineTo(rect.left, rect.bottom - b)
+      ..lineTo(rect.left, rect.top + b)
+      ..close();
+    canvas.drawPath(
+      inner,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..color = color.withValues(alpha: dark ? 0.16 : 0.22),
+    );
+    final gem = Paint()..color = color.withValues(alpha: dark ? 0.85 : 0.9);
+    final outer = offset & size;
+    for (final c in [
+      outer.topLeft + const Offset(3.5, 3.5),
+      outer.topRight + const Offset(-3.5, 3.5),
+      outer.bottomLeft + const Offset(3.5, -3.5),
+      outer.bottomRight + const Offset(-3.5, -3.5),
+    ]) {
+      canvas.drawPath(
+        Path()
+          ..moveTo(c.dx, c.dy - 2.6)
+          ..lineTo(c.dx + 2.6, c.dy)
+          ..lineTo(c.dx, c.dy + 2.6)
+          ..lineTo(c.dx - 2.6, c.dy)
+          ..close(),
+        gem,
+      );
+    }
+  }
+}
+
+/// The look shared by [GameButton] and [GameLinkButton]: a bevelled plate in
+/// the accent colour with a lit top edge. It glows when hovered or focused
+/// and sinks a little while pressed.
 class _ButtonFace extends StatelessWidget {
   const _ButtonFace({
     required this.label,
@@ -136,40 +244,58 @@ class _ButtonFace extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = paletteOf(context);
-    final depth = pressed ? 1.0 : (highlighted ? 7.0 : 5.0);
     final ink = p.onFill(color);
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 70),
-      margin: EdgeInsets.only(
-        left: 5 - depth.clamp(0, 5),
-        top: 5 - depth.clamp(0, 5),
-        right: depth,
-        bottom: depth,
-      ),
-      padding: EdgeInsets.symmetric(
-        horizontal: compact ? 12 : 18,
-        vertical: compact ? 10 : 14,
-      ),
-      decoration: BoxDecoration(
-        color: highlighted ? Color.lerp(color, Colors.white, 0.18) : color,
-        border: Border.all(color: p.edge, width: 3),
-        boxShadow: [BoxShadow(color: p.shadow, offset: Offset(depth, depth))],
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (icon != null) ...[
-            Icon(icon, size: compact ? 14 : 16, color: ink),
-            const SizedBox(width: 10),
-          ],
-          Flexible(
-            child: Text(
-              label,
-              textAlign: TextAlign.center,
-              style: pixelStyle(size: compact ? 9 : 11, color: ink),
-            ),
+    final top = Color.lerp(color, Colors.white, highlighted ? 0.32 : 0.18)!;
+    final bottom = Color.lerp(color, Colors.black, pressed ? 0.35 : 0.22)!;
+    return AnimatedScale(
+      scale: pressed ? 0.97 : 1,
+      duration: const Duration(milliseconds: 80),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 140),
+        padding: EdgeInsets.symmetric(
+          horizontal: compact ? 14 : 22,
+          vertical: compact ? 9 : 14,
+        ),
+        decoration: ShapeDecoration(
+          shape: BeveledRectangleBorder(
+            borderRadius: BorderRadius.circular(compact ? 6 : 8),
+            side: BorderSide(color: Colors.white.withValues(alpha: highlighted ? 0.75 : 0.35)),
           ),
-        ],
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [top, bottom],
+          ),
+          shadows: [
+            BoxShadow(
+              color: p.shadow.withValues(alpha: p.dark ? 0.5 : 0.2),
+              blurRadius: 10,
+              offset: Offset(0, pressed ? 1 : 4),
+            ),
+            if (highlighted)
+              BoxShadow(color: color.withValues(alpha: 0.5), blurRadius: 22),
+          ],
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[
+              Icon(icon, size: compact ? 15 : 18, color: ink),
+              SizedBox(width: compact ? 7 : 10),
+            ],
+            Flexible(
+              child: Text(
+                label,
+                textAlign: TextAlign.center,
+                style: hudStyle(
+                  size: compact ? 12 : 14.5,
+                  color: ink,
+                  letterSpacing: compact ? 1.2 : 1.8,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -177,8 +303,8 @@ class _ButtonFace extends StatelessWidget {
 
 /// A game button that runs [onPressed]. Works with a pointer, Tab + Enter or
 /// Space, and screen readers. A null [onPressed] shows it disabled.
-class PixelButton extends StatefulWidget {
-  const PixelButton({
+class GameButton extends StatefulWidget {
+  const GameButton({
     super.key,
     required this.label,
     required this.onPressed,
@@ -196,10 +322,10 @@ class PixelButton extends StatefulWidget {
   final String? semanticLabel;
 
   @override
-  State<PixelButton> createState() => _PixelButtonState();
+  State<GameButton> createState() => _GameButtonState();
 }
 
-class _PixelButtonState extends State<PixelButton> {
+class _GameButtonState extends State<GameButton> {
   bool _pressed = false;
   bool _hover = false;
   bool _focus = false;
@@ -245,7 +371,7 @@ class _PixelButtonState extends State<PixelButton> {
             opacity: enabled ? 1 : 0.45,
             child: _ButtonFace(
               label: widget.label,
-              color: widget.color ?? p.pink,
+              color: widget.color ?? p.coin,
               pressed: _pressed,
               highlighted: _hover || _focus,
               icon: widget.icon,
@@ -258,10 +384,10 @@ class _PixelButtonState extends State<PixelButton> {
   }
 }
 
-/// A [PixelButton] look that opens a link, built on [LinkTarget] so it is a
+/// A [GameButton] look that opens a link, built on [LinkTarget] so it is a
 /// real link for the keyboard and for screen readers.
-class PixelLinkButton extends StatelessWidget {
-  const PixelLinkButton({
+class GameLinkButton extends StatelessWidget {
+  const GameLinkButton({
     super.key,
     required this.label,
     required this.uri,
@@ -282,7 +408,7 @@ class PixelLinkButton extends StatelessWidget {
       semanticLabel: label,
       builder: (context, highlighted) => _ButtonFace(
         label: label,
-        color: color ?? p.pink,
+        color: color ?? p.coin,
         pressed: false,
         highlighted: highlighted,
         icon: icon,
@@ -301,19 +427,28 @@ class ItemSlot extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = paletteOf(context);
-    final c = color ?? p.dim;
+    final c = color ?? p.edge;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
       decoration: BoxDecoration(
-        color: p.inset,
-        border: Border.all(color: c, width: 2),
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [c.withValues(alpha: p.dark ? 0.14 : 0.1), c.withValues(alpha: 0.04)],
+        ),
+        border: Border.all(color: c.withValues(alpha: 0.45)),
+        borderRadius: BorderRadius.circular(3),
       ),
-      child: Text(label, style: pixelStyle(size: 8, color: p.ink)),
+      child: Text(
+        label,
+        style: bodyStyle(size: 13, color: p.ink, weight: FontWeight.w500),
+      ),
     );
   }
 }
 
-/// A short pixel label above a heading, like "WORLD 2" or "PLAYER 1".
+/// A short engraved label above a heading, like "WORLD 2" or "PLAYER 1",
+/// led by a small gem and a fading rule.
 class Eyebrow extends StatelessWidget {
   const Eyebrow(this.text, {super.key, this.color});
 
@@ -321,17 +456,25 @@ class Eyebrow extends StatelessWidget {
   final Color? color;
 
   @override
-  Widget build(BuildContext context) => Text(
-    text,
-    style: pixelStyle(
-      size: 10,
-      color: color ?? paletteOf(context).coin,
-      letterSpacing: 1,
-    ),
-  );
+  Widget build(BuildContext context) {
+    final c = color ?? paletteOf(context).coin;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Transform.rotate(
+          angle: math.pi / 4,
+          child: Container(width: 6, height: 6, color: c),
+        ),
+        const SizedBox(width: 10),
+        Flexible(
+          child: Text(text, style: hudStyle(size: 12.5, color: c, letterSpacing: 2.6)),
+        ),
+      ],
+    );
+  }
 }
 
-/// The heading block of a section: eyebrow, pixel title and a sentence.
+/// The heading block of a section: eyebrow, engraved title and a sentence.
 class SectionTitle extends StatelessWidget {
   const SectionTitle({
     super.key,
@@ -350,29 +493,38 @@ class SectionTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = paletteOf(context);
     final phone = isPhone(context);
+    final c = color ?? p.coin;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Eyebrow(eyebrow, color: color),
-        const SizedBox(height: 14),
+        Eyebrow(eyebrow, color: c),
+        const SizedBox(height: 16),
         Text(
           title,
-          style: pixelStyle(
-            size: phone ? 20 : 30,
+          style: displayStyle(
+            size: phone ? 30 : 46,
             color: p.ink,
-            height: 1.4,
-            shadows: [
-              Shadow(color: color ?? p.pink, offset: const Offset(3, 3)),
-            ],
+            height: 1.12,
+            shadows: p.dark
+                ? [Shadow(color: c.withValues(alpha: 0.35), blurRadius: 28)]
+                : null,
+          ),
+        ),
+        const SizedBox(height: 14),
+        Container(
+          width: 120,
+          height: 2,
+          decoration: BoxDecoration(
+            gradient: LinearGradient(colors: [c, c.withValues(alpha: 0)]),
           ),
         ),
         if (subtitle != null) ...[
-          const SizedBox(height: 14),
+          const SizedBox(height: 18),
           ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 720),
             child: Text(
               subtitle!,
-              style: bodyStyle(size: phone ? 16 : 18, color: p.dim, height: 1.55),
+              style: bodyStyle(size: phone ? 16 : 18, color: p.dim, height: 1.6),
             ),
           ),
         ],
@@ -394,7 +546,7 @@ class SectionFrame extends StatelessWidget {
   final Widget child;
   final Color? background;
 
-  /// Painted behind the content, edge to edge (a starfield, a grid).
+  /// Painted behind the content, edge to edge.
   final Widget? backdrop;
 
   @override
@@ -407,7 +559,7 @@ class SectionFrame extends StatelessWidget {
         child: Padding(
           padding: EdgeInsets.symmetric(
             horizontal: pageGutter(width),
-            vertical: phone ? 56 : 96,
+            vertical: phone ? 56 : 104,
           ),
           child: child,
         ),
@@ -428,14 +580,14 @@ class SectionFrame extends StatelessWidget {
   }
 }
 
-/// A segmented meter like a health or XP bar.
+/// A segmented meter like a health or XP bar, each lit segment glowing.
 class SegmentMeter extends StatelessWidget {
   const SegmentMeter({
     super.key,
     required this.value,
     required this.color,
     this.segments = 10,
-    this.height = 14,
+    this.height = 12,
   });
 
   /// From 0 to 1.
@@ -453,7 +605,7 @@ class SegmentMeter extends StatelessWidget {
       padding: const EdgeInsets.all(2),
       decoration: BoxDecoration(
         color: p.inset,
-        border: Border.all(color: p.edge, width: 2),
+        border: Border.all(color: p.edge.withValues(alpha: 0.35)),
       ),
       child: Row(
         children: [
@@ -462,7 +614,19 @@ class SegmentMeter extends StatelessWidget {
             Expanded(
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 220),
-                color: i < filled ? color : p.faint.withValues(alpha: 0.5),
+                decoration: BoxDecoration(
+                  gradient: i < filled
+                      ? LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Color.lerp(color, Colors.white, 0.35)!, color],
+                        )
+                      : null,
+                  color: i < filled ? null : p.faint.withValues(alpha: 0.6),
+                  boxShadow: i < filled && p.dark
+                      ? [BoxShadow(color: color.withValues(alpha: 0.45), blurRadius: 6)]
+                      : null,
+                ),
               ),
             ),
           ],
@@ -474,10 +638,10 @@ class SegmentMeter extends StatelessWidget {
 
 // Motion --------------------------------------------------------------------
 
-/// Blinks its child on and off like an arcade attract screen. Holds still when
-/// the visitor prefers reduced motion.
+/// Pulses its child gently, like a "press start" prompt. Holds still when the
+/// visitor prefers reduced motion.
 class Blink extends StatefulWidget {
-  const Blink({super.key, required this.child, this.period = 1100});
+  const Blink({super.key, required this.child, this.period = 1400});
 
   final Widget child;
   final int period;
@@ -513,8 +677,10 @@ class _BlinkState extends State<Blink> with SingleTickerProviderStateMixin {
     if (reduceMotion(context)) return widget.child;
     return AnimatedBuilder(
       animation: _c,
-      builder: (context, child) =>
-          Opacity(opacity: _c.value < 0.62 ? 1 : 0.15, child: child),
+      builder: (context, child) => Opacity(
+        opacity: 0.45 + 0.55 * (0.5 + 0.5 * math.cos(_c.value * math.pi * 2)),
+        child: child,
+      ),
       child: widget.child,
     );
   }
@@ -560,106 +726,46 @@ class _TickingState extends State<Ticking> with SingleTickerProviderStateMixin {
   );
 }
 
-/// Night: twinkling square stars drifting sideways. Day: drifting pixel clouds.
-class SkyPainter extends CustomPainter {
-  SkyPainter({required this.t, required this.palette, this.density = 1});
+/// Rising embers and drifting haze, for the title screen and the contact
+/// shrine. [t] is in seconds.
+class EmberPainter extends CustomPainter {
+  EmberPainter({required this.t, required this.color, this.count = 70});
 
   final double t;
-  final AppPalette palette;
-  final double density;
+  final Color color;
+  final int count;
 
-  static final _stars = () {
-    final r = math.Random(7);
+  static final _seeds = () {
+    final r = math.Random(17);
     return List.generate(
-      140,
+      160,
       (_) => (
         x: r.nextDouble(),
-        y: r.nextDouble(),
-        s: r.nextDouble() < 0.18 ? 4.0 : 2.0,
-        phase: r.nextDouble() * math.pi * 2,
-        speed: 0.6 + r.nextDouble() * 1.8,
-        tint: r.nextInt(9),
-      ),
-    );
-  }();
-
-  static final _clouds = () {
-    final r = math.Random(3);
-    return List.generate(
-      7,
-      (_) => (
-        x: r.nextDouble(),
-        y: 0.05 + r.nextDouble() * 0.45,
-        w: 3 + r.nextInt(4),
-        speed: 0.004 + r.nextDouble() * 0.006,
+        speed: 0.025 + r.nextDouble() * 0.06,
+        phase: r.nextDouble(),
+        size: 0.8 + r.nextDouble() * 2.2,
+        sway: r.nextDouble() * math.pi * 2,
       ),
     );
   }();
 
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint();
-    if (palette.dark) {
-      final count = (_stars.length * density).round();
-      for (final s in _stars.take(count)) {
-        final x = ((s.x + t * 0.002 * s.speed) % 1) * size.width;
-        final y = s.y * size.height;
-        final a = 0.35 + 0.65 * (0.5 + 0.5 * math.sin(t * s.speed + s.phase));
-        paint.color = (s.tint == 0 ? palette.cyan : (s.tint == 1 ? palette.pink : palette.ink))
-            .withValues(alpha: a);
-        canvas.drawRect(Rect.fromLTWH(x.floorToDouble(), y.floorToDouble(), s.s, s.s), paint);
-      }
-    } else {
-      paint.color = Colors.white.withValues(alpha: 0.9);
-      for (final c in _clouds) {
-        final unit = (size.width / 90).clamp(6.0, 14.0);
-        final w = c.w * unit * 3;
-        final x = ((c.x + t * c.speed) % 1.3 - 0.15) * size.width;
-        final y = c.y * size.height;
-        canvas.drawRect(Rect.fromLTWH(x, y + unit, w, unit * 2), paint);
-        canvas.drawRect(Rect.fromLTWH(x + unit * 2, y, w - unit * 4, unit), paint);
-        canvas.drawRect(Rect.fromLTWH(x + unit * 3, y - unit, unit * 4, unit), paint);
-      }
+    final paint = Paint()..blendMode = BlendMode.plus;
+    for (final s in _seeds.take(count)) {
+      final life = (s.phase + t * s.speed) % 1;
+      final y = size.height * (1.05 - life * 1.1);
+      final x = s.x * size.width + math.sin(t * 0.8 + s.sway) * 18 * life;
+      final a = math.sin(life * math.pi);
+      paint.color = color.withValues(alpha: 0.75 * a);
+      canvas.drawCircle(Offset(x, y), s.size, paint);
+      paint.color = color.withValues(alpha: 0.16 * a);
+      canvas.drawCircle(Offset(x, y), s.size * 4, paint);
     }
   }
 
   @override
-  bool shouldRepaint(SkyPainter old) =>
-      old.t != t || old.palette.dark != palette.dark;
-}
-
-/// Two layers of stepped pixel mountains along the bottom edge.
-class MountainsPainter extends CustomPainter {
-  MountainsPainter({required this.palette, this.shift = 0});
-
-  final AppPalette palette;
-  final double shift;
-
-  static const _far = [6, 8, 11, 9, 13, 10, 7, 12, 15, 11, 8, 10, 14, 9, 7, 11, 13, 8];
-  static const _near = [4, 5, 3, 6, 4, 3, 5, 7, 4, 3, 5, 4, 6, 3, 4, 5, 3, 4];
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final far = palette.dark ? const Color(0xFF221A4D) : const Color(0xFF7FB6E8);
-    final near = palette.dark ? const Color(0xFF18123A) : const Color(0xFF4E8F5A);
-    void layer(List<int> heights, Color color, double unit, double offset) {
-      final paint = Paint()..color = color;
-      final colW = size.width / (heights.length - 1);
-      for (var i = 0; i < heights.length; i++) {
-        final h = heights[i] * unit;
-        final x = i * colW - offset % colW;
-        canvas.drawRect(Rect.fromLTWH(x, size.height - h, colW + 1, h), paint);
-      }
-    }
-
-    final unit = size.height / 16;
-    layer(_far, far, unit, shift * 0.3);
-    layer(_near, near, unit, shift);
-  }
-
-  @override
-  bool shouldRepaint(MountainsPainter old) =>
-      old.palette.dark != palette.dark || old.shift != shift;
+  bool shouldRepaint(EmberPainter old) => old.t != t || old.color != color;
 }
 
 /// Paints a sprite from rows of characters, one character per pixel.
@@ -694,7 +800,3 @@ class SpritePainter extends CustomPainter {
   bool shouldRepaint(SpritePainter old) =>
       old.rows != rows || old.colors != colors;
 }
-
-/// Builds sprite rows from left halves, mirrored to the right.
-List<String> mirrored(List<String> halves) =>
-    [for (final h in halves) h + h.split('').reversed.join()];
