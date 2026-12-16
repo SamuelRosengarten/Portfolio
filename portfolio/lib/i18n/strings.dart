@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 
+import '../game/game_state.dart';
+import '../theme/palette.dart';
 import 'app_language.dart';
 
 /// All translated copy on the site, keyed by getter name rather than by a
-/// lookup string — a typo in a key becomes a compile error instead of a
-/// silent fallback. Strings that are identical in both languages (proper
-/// nouns, URLs, "Contact") are left as literals at their call site instead
-/// of being duplicated here.
+/// lookup string, so a typo in a key is a compile error instead of a silent
+/// fallback. Strings that are identical in both languages (proper nouns,
+/// URLs, tech names) stay as literals at their call site.
 class Strings {
   const Strings(this.lang);
 
@@ -14,7 +15,7 @@ class Strings {
 
   bool get _fr => lang == AppLanguage.fr;
 
-  // Header ---------------------------------------------------------------
+  // HUD ------------------------------------------------------------------------
 
   String get openNavigation => _fr ? 'Ouvrir la navigation' : 'Open navigation';
   String get switchToLightMode =>
@@ -23,299 +24,467 @@ class Strings {
       _fr ? 'Passer au mode sombre' : 'Switch to dark mode';
   String get switchToFrench => 'Passer au français';
   String get switchToEnglish => 'Switch to English';
+  String get achievementsTooltip =>
+      _fr ? 'Voir les succès' : 'See achievements';
+  String coinsLabel(int coins) => _fr ? '$coins pièces' : '$coins coins';
 
-  // About ------------------------------------------------------------------
+  // Title screen -----------------------------------------------------------
 
-  String get openToInternships =>
-      _fr ? 'Ouvert aux stages, mars 2027' : 'Open to internships, March 2027';
+  String get titleKicker => _fr
+      ? '★ UN PORTFOLIO EN QUATRE MONDES ★'
+      : '★ A PORTFOLIO IN FOUR WORLDS ★';
 
-  String get heroGreeting => _fr ? "Salut, je suis Samuel." : "Hi, I'm Samuel.";
+  String get heroGreeting => _fr ? 'Salut, je suis Samuel.' : "Hi, I'm Samuel.";
 
-  /// The hero headline, broken where it reads best on two lines.
-  String get heroTagline =>
-      _fr ? 'De la torche\nau clavier.' : 'From the torch\nto the keyboard.';
+  String get heroTagline => _fr
+      ? 'Soudeur devenu ingénieur logiciel. Je crée des applications, des '
+            'jeux et des outils que les gens utilisent vraiment.'
+      : 'Welder turned software engineer. I build apps, games and tools '
+            'that people actually use.';
+
+  String get pressStart => _fr ? 'APPUIE SUR START' : 'PRESS START';
+  String get pressStartHint =>
+      _fr ? 'ou appuie sur Entrée' : 'or press Enter';
+
+  // Player card -------------------------------------------------------------
+
+  String get playerEyebrow => _fr ? 'JOUEUR 1' : 'PLAYER 1';
+  String get playerClass => _fr
+      ? 'Classe : Soudeur → Ingénieur logiciel'
+      : 'Class: Welder → Software engineer';
+  String get homeBase => _fr ? 'Base : Longueuil, QC' : 'Home base: Longueuil, QC';
+  String get openToInternships => _fr
+      ? 'Disponible · Stage mars 2027'
+      : 'Available · Internship March 2027';
 
   String get aboutBio => _fr
-      ? "Étudiant en programmation informatique au Cégep Édouard-Montpetit, "
-            "à la recherche d'un stage en mars 2027 qui mènera à mon premier "
-            "emploi de développeur junior. Avant le code, c'était la "
-            "soudure et la mécanique — j'ai gardé la même exigence de bien "
-            "faire le travail. Aujourd'hui, je bâtis aussi mon propre "
-            "produit, Synapse OS, du code jusqu'à l'App Store."
-      : 'Computer programming student at Cégep Édouard-Montpetit, looking '
-            'for an internship in March 2027 that leads to my first job as '
-            'a junior developer. Before code it was welding and mechanics — '
-            'I kept the same insistence on doing the work properly. Today '
-            "I'm also building my own product, Synapse OS, from the code to "
-            'the App Store.';
+      ? "J'ai passé des années à souder et à réparer des machines avant "
+            "d'écrire du code, et je travaille encore de la même façon : "
+            'mesurer deux fois, bâtir pour que ça dure, tester jusqu\'à ce '
+            'que ça tienne. Aujourd\'hui, je livre des produits complets, de '
+            "la base de données jusqu'à l'écran : un espace de travail "
+            'pour les équipes de tourisme du Québec, un site d\'histoire en '
+            'cinq langues, une application de road trip et un jeu iPhone '
+            "pour apprendre à lire l'hébreu."
+      : 'I spent years welding and fixing machines before I wrote code, and '
+            'I still work the same way: measure twice, build it to last, and '
+            'test it until it holds. Today I ship whole products, from the '
+            'database to the screen: a workspace for Quebec tourism teams, '
+            'a history website in five languages, a road-trip app and an '
+            'iPhone game that teaches you to read Hebrew.';
 
-  String get founderPill =>
-      _fr ? 'Fondateur, Synapse OS' : 'Founder, Synapse OS';
+  String get statsLabel => 'STATS';
+  String get statWeb => _fr ? 'Web full-stack' : 'Full-stack web';
+  String get statMobile => _fr ? 'iOS et Flutter' : 'iOS & Flutter';
+  String get statAi => _fr ? 'IA locale' : 'Local AI';
+  String get statCraft => _fr ? 'Minutie' : 'Craft';
 
-  String get seeSynapse => _fr ? 'Voir Synapse OS' : 'See Synapse OS';
-  String get getInTouch => _fr ? 'Me contacter' : 'Get in touch';
+  String get inventoryLabel => _fr
+      ? 'INVENTAIRE · LANGAGES ET OUTILS'
+      : 'INVENTORY · LANGUAGES & TOOLS';
 
-  String get languagesAndTools => _fr ? 'Ce que j\'utilise' : 'What I work in';
-
-  String get pathTitle => _fr ? 'Le parcours jusqu\'ici' : 'The path so far';
-  String get pathBefore => _fr ? 'Avant' : 'Before';
-  String get pathNow => _fr ? 'Maintenant' : 'Now';
-  String get pathNext => _fr ? 'Ensuite' : 'Next';
-  String get pathAfter => _fr ? 'Après' : 'After';
+  String get questLog => _fr ? 'JOURNAL DE QUÊTES' : 'QUEST LOG';
+  String get questCleared => _fr ? 'TERMINÉ' : 'CLEARED';
+  String get questActive => _fr ? 'EN COURS' : 'IN PROGRESS';
+  String get questNext => _fr ? 'SUIVANT' : 'NEXT';
+  String get questLocked => _fr ? 'VERROUILLÉ' : 'LOCKED';
 
   String get pathBeforeTitle =>
       _fr ? 'Soudure et mécanique' : 'Welding & mechanics';
-  String get pathBeforeBody =>
-      _fr ? "Des années sur le plancher d'usine." : 'Years on the shop floor.';
+  String get pathBeforeBody => _fr
+      ? "Des années en atelier : l'exigence de la précision."
+      : 'Years on the shop floor: the discipline of precision.';
   String get pathNowTitle =>
-      _fr ? 'Diplôme en programmation' : 'Programming diploma';
+      _fr ? 'Cégep et quatre projets livrés' : 'Cégep and four shipped projects';
   String get pathNowBody => _fr
-      ? "Cégep Édouard-Montpetit, et tutorat auprès d'autres étudiants."
-      : 'Cégep Édouard-Montpetit, and tutoring other students.';
+      ? 'Des produits complets, conçus, testés et mis en ligne seul.'
+      : 'Whole products, designed, tested and launched on my own.';
   String get pathNextTitle =>
       _fr ? 'Stage, mars 2027' : 'Internship, March 2027';
-  String get pathNextBody =>
-      _fr ? 'Pour terminer le diplôme.' : 'To complete the diploma.';
-  String get pathAfterTitle => _fr ? 'Développeur junior' : 'Junior developer';
+  String get pathNextBody => _fr
+      ? 'Rejoindre une équipe qui bâtit des logiciels utiles.'
+      : 'Joining a team that builds software people rely on.';
+  String get pathAfterTitle => _fr ? 'Ingénieur logiciel' : 'Software engineer';
   String get pathAfterBody => _fr
-      ? "Lancer ma carrière dans l'industrie."
-      : 'Starting my career in the industry.';
+      ? 'Des systèmes fiables, privés et rapides.'
+      : 'Reliable, private, fast systems.';
 
-  // Projects -----------------------------------------------------------------
+  // World map ----------------------------------------------------------------
 
-  String get projectsHeadline => _fr ? 'Aussi publié' : 'Also shipped';
+  String get worldsEyebrow => _fr ? 'SÉLECTION DU NIVEAU' : 'LEVEL SELECT';
+  String get worldsTitle => _fr ? 'CHOISIS TON MONDE' : 'SELECT WORLD';
+  String get worldsSub => _fr
+      ? "Quatre projets que j'ai conçus et livrés. Chaque monde a quelque "
+            'chose à jouer.'
+      : 'Four projects I designed and shipped. Every world has something to '
+            'play.';
+  String get enterWorld => _fr ? 'ENTRER' : 'ENTER WORLD';
+  String worldNumber(int n) => _fr ? 'MONDE $n' : 'WORLD $n';
+  String get cleared => _fr ? 'TERMINÉ' : 'CLEARED';
 
-  String get projectSubhead => _fr
-      ? "Une extension VS Code maintenant publiée sur le Marketplace — née "
-            "du tutorat que je fais auprès d'autres étudiants et de l'envie "
-            "d'un outil qui repère vos erreurs à votre place."
-      : 'A VS Code extension, now published on the Marketplace — born out '
-            'of tutoring other students and wanting a tool that catches '
-            'your mistakes for you.';
+  String worldName(World w) => switch (w) {
+    World.synapse => 'Synapse OS',
+    World.centuries => 'Shared Centuries',
+    World.canada => 'Across Canada',
+    World.alef => 'Alef Delve',
+  };
 
-  String get projectDescription => _fr
-      ? "Transforme les erreurs que vous faites en codant en quelque chose "
-            "d'utile."
-      : 'Turns the mistakes you make while coding into something useful.';
+  String worldKind(World w) => switch (w) {
+    World.synapse =>
+      _fr ? "Espace d'équipe · Web, iPhone, iPad, Mac" : 'Team workspace · Web, iPhone, iPad, Mac',
+    World.centuries =>
+      _fr ? "Site d'histoire · 5 langues" : 'History website · 5 languages',
+    World.canada => _fr ? 'Application web de road trip' : 'Road-trip web app',
+    World.alef => _fr ? 'Jeu iPhone · v1.2' : 'iPhone game · v1.2',
+  };
 
-  // Synapse OS -------------------------------------------------------------
+  String worldBlurb(World w) => switch (w) {
+    World.synapse => _fr
+        ? "Départs, guides et procédures pour les équipes de tourisme, avec une IA qui reste sur l'ordinateur."
+        : 'Departures, guides and procedures for tourism teams, with AI that stays on your own computer.',
+    World.centuries => _fr
+        ? "L'histoire commune des Juifs et des Musulmans, chaque affirmation étiquetée selon les preuves."
+        : 'The shared history of Jews and Muslims, every claim labelled by its evidence.',
+    World.canada => _fr
+        ? 'Suivi GPS, haltes, photos, dépenses et réparations pour un voyage à travers les dix provinces.'
+        : 'GPS tracking, stays, photos, expenses and repairs for a trip through all ten provinces.',
+    World.alef => _fr
+        ? "Un jeu de donjon où chaque combat est une question de lecture en hébreu."
+        : 'A dungeon game where every fight is a Hebrew reading question.',
+  };
 
-  String get synapseBadge => _fr
-      ? 'Mon projet principal, bientôt sur l\'App Store'
-      : 'My main project, launching on the App Store';
-  String get synapseTagline =>
-      _fr ? 'Votre esprit, votre machine.' : 'Your mind, your machine.';
-  String get synapseLead => _fr
-      ? "Un seul endroit calme pour les tâches, les notes, les réunions et "
-            "la discussion d'une petite équipe — sur iPhone, iPad, Mac et le "
-            "web — avec une IA qui tourne sur votre propre appareil plutôt "
-            "que sur les serveurs de quelqu'un d'autre."
-      : "One calm place for a small team's tasks, notes, meetings and chat "
-            "— on iPhone, iPad, Mac and the web — with an AI that runs on "
-            "your own device instead of someone else's servers.";
-  String get platformIphone => 'iPhone & iPad';
-  String get platformMac => 'Mac';
-  String get platformWeb => 'Web';
+  String worldGame(World w) => switch (w) {
+    World.synapse => _fr ? 'Mini-jeu : répartir la saison' : 'Mini-game: dispatch the season',
+    World.centuries => _fr ? 'Mini-jeu : saut dans le temps' : 'Mini-game: time warp',
+    World.canada => _fr ? "Mini-jeu : d'un océan à l'autre" : 'Mini-game: coast to coast',
+    World.alef => _fr ? 'Mini-jeu : combattre une Ombre' : 'Mini-game: battle a Shade',
+  };
 
-  String get featurePrivateAiTitle =>
-      _fr ? 'Une IA privée sur votre appareil' : 'A private AI on your device';
-  String get featurePrivateAiBody => _fr
-      ? "Posez des questions sur votre travail, sortez les actions d'une note "
-            "de réunion et planifiez la journée avec un modèle qui tourne sur "
-            "votre iPhone, votre Mac ou votre ordinateur. Aucune requête "
-            "n'atteint un serveur."
-      : 'Ask questions about your work, pull action items out of a meeting '
-            'note and plan the day with a model that runs on your iPhone, '
-            'Mac or own computer. Prompts never reach a server.';
-  String get featureApproveTitle =>
-      _fr ? 'Vous approuvez tout' : 'You approve everything';
-  String get featureApproveBody => _fr
-      ? "Les suggestions de l'IA attendent dans une file de révision. Rien "
-            "n'est ajouté, modifié ou envoyé avant votre accord — et ce qui "
-            "est supprimé passe d'abord par la corbeille."
-      : 'AI suggestions wait in a review queue. Nothing is added, changed '
-            'or sent until you accept it — and deleted work goes to the '
-            'trash first.';
-  String get featureTeamsTitle =>
-      _fr ? 'Pensé pour les petites équipes' : 'Built for small teams';
-  String get featureTeamsBody => _fr
-      ? "Espaces de travail, rôles et discussion d'équipe, synchronisation "
-            "en direct entre appareils, et conflits conservés pour être "
-            "fusionnés plutôt qu'écrasés."
-      : 'Workspaces, roles and team chat, live sync between devices, and '
-            'edit conflicts that are kept for you to merge, not overwritten.';
+  // Shared world labels -------------------------------------------------------
 
-  String get onIphone => _fr ? 'Sur iPhone' : 'On iPhone';
-  String get onIphoneBody => _fr
-      ? 'En SwiftUI, en clair et en sombre, avec VoiceOver et le texte '
-            'agrandi partout.'
-      : 'Built in SwiftUI, light and dark, with VoiceOver and large text '
-            'throughout.';
-  String get shotTodayTitle => _fr ? "Aujourd'hui" : 'Today';
-  String get shotTodayBody => _fr
-      ? "Ce qui est dû, vos réunions et la prochaine action, d'un coup d'œil."
-      : 'What is due, your meetings and the next action, at a glance.';
-  String get shotAskTitle => _fr ? 'Demander à Nova' : 'Ask Nova';
-  String get shotAskBody => _fr
-      ? 'Des questions sur vos propres notes et tâches, répondues sur le '
-            'téléphone.'
-      : 'Questions about your own notes and tasks, answered on the phone.';
-  String get shotReviewTitle =>
-      _fr ? 'Réviser avec l\'IA locale' : 'Review with local AI';
-  String get shotReviewBody => _fr
-      ? "Des modifications proposées pour une note, appliquées seulement "
-            "quand vous le décidez."
-      : 'Suggested edits to a note, applied only when you say so.';
-  String get shotChatTitle => _fr ? "Discussion d'équipe" : 'Team chat';
-  String get shotChatBody => _fr
-      ? 'Canaux, messages privés et tâches liées directement dans le fil.'
-      : 'Channels, direct messages and tasks linked right in the thread.';
-  String get onMac => _fr ? 'Et sur Mac' : 'And on the Mac';
-  String get onMacBody => _fr
-      ? "Une vraie fenêtre native avec une barre latérale, des raccourcis "
-            "clavier, les réunions dans la barre des menus et la même "
-            "discussion d'équipe. Même compte, mêmes données, synchronisées "
-            "en direct."
-      : 'A native window with a sidebar, keyboard shortcuts, upcoming '
-            'meetings in the menu bar and the same team chat. Same account, '
-            'same data, synced live.';
-  String get macShotLabel => _fr
-      ? "Synapse sur Mac : la discussion d'équipe"
-      : 'Synapse on Mac: team chat';
-  String get iphoneShotLabel =>
-      _fr ? 'Synapse sur iPhone : ' : 'Synapse on iPhone: ';
-  String get heroShotLabel => _fr
-      ? "Synapse sur Mac et sur iPhone : l'écran Aujourd'hui"
-      : 'Synapse on Mac and iPhone: the Today screen';
+  String get lootLabel => _fr ? 'BUTIN' : 'LOOT';
+  String get stackLabel => 'STACK';
+  String get backToMap => _fr ? '◀ CARTE' : '◀ MAP';
 
-  String get businessTitle =>
-      _fr ? 'Bâti comme une entreprise' : 'Built as a business';
-  String get businessLead => _fr
-      ? "Je mène Synapse OS de bout en bout comme fondateur : le produit, le "
-            "design, le code, la sortie sur l'App Store et la politique de "
-            "confidentialité."
-      : 'I run Synapse OS end to end as its founder: the product, the '
-            'design, the code, the App Store release and the privacy '
-            'policy.';
-  String get businessModelTitle =>
-      _fr ? 'Vos données restent à vous' : 'Your data stays yours';
-  String get businessModelBody => _fr
-      ? "Les notes sont en Markdown simple, un espace de travail s'exporte en "
-            "fichiers .md et JSON, et rien n'est supprimé en silence."
-      : 'Notes are plain Markdown, a workspace exports as .md and JSON '
-            'files, and nothing is deleted silently.';
-  String get businessPrivacyTitle =>
-      _fr ? 'La confidentialité est le produit' : 'Privacy is the product';
-  String get businessPrivacyBody => _fr
-      ? "Données hébergées à Montréal, conçu autour de la Loi 25 du Québec et "
-            "de la LPRPDE. L'IA tourne sur les appareils des gens : elle ne "
-            "coûte rien à servir."
-      : "Data hosted in Montréal and designed around Québec's Law 25 and "
-            "PIPEDA. The AI runs on people's own devices, so it costs nothing "
-            'to serve.';
-  String get businessLaunchTitle =>
-      _fr ? 'En route vers le lancement' : 'On the way to launch';
-  String get businessLaunchBody => _fr
-      ? "L'app iPhone et iPad arrive sur l'App Store, et celle du Mac suivra. "
-            "L'app web est en bêta sur invitation à app.synapse-os.ca."
-      : 'The iPhone and iPad app is launching on the App Store, with the Mac '
-            'app to follow. The web app is in invite-only beta at '
-            'app.synapse-os.ca.';
+  // World 1: Synapse OS ------------------------------------------------------
 
-  // Work ---------------------------------------------------------------------
+  String get synTitle => _fr
+      ? 'Toute la saison au même endroit.'
+      : 'Run the season from one place.';
+  String get synSub => _fr
+      ? "Synapse OS est un espace de travail pensé d'abord en français pour "
+            "les équipes de tourisme et d'activités du Québec : départs, "
+            "guides, procédures et trousses d'accueil, partagés en direct. "
+            "Son IA tourne sur l'ordinateur de chaque personne grâce à Synapse "
+            'Bridge : les requêtes ne passent jamais par mes serveurs.'
+      : 'Synapse OS is a French-first workspace for Quebec tour and activity '
+            'teams: departures, guides, procedures and welcome packs, shared '
+            "live. Its AI runs on each person's own computer through Synapse "
+            'Bridge, so prompts never pass through my servers.';
+  String get synGameTitle => _fr ? 'MINI-JEU · RÉPARTITION' : 'MINI-GAME · DISPATCH';
+  String get synGameHint => _fr
+      ? 'Touche un guide pour changer qui mène chaque départ. Règle chaque '
+            'alerte pour ouvrir la saison.'
+      : 'Tap a guide to change who leads each departure. Clear every warning '
+            'to open the season.';
+  String synConflict(String name) => _fr
+      ? '$name est déjà sur un autre départ'
+      : '$name is already on another departure';
+  String get synNoLead => _fr ? 'Aucun guide principal' : 'No lead guide';
+  String get synOk => _fr ? 'Prêt' : 'Ready';
+  String get synUnassigned => _fr ? 'Personne' : 'Nobody';
+  String synWarnings(int n) => _fr
+      ? (n == 1 ? '1 alerte' : '$n alertes')
+      : (n == 1 ? '1 warning' : '$n warnings');
+  String get synReady => _fr ? 'SAISON PRÊTE !' : 'SEASON READY!';
+  String get synLeadLabel => _fr ? 'Guide' : 'Lead';
+  List<String> get synDepartures => _fr
+      ? const [
+          'Visite à pied du Vieux-Montréal',
+          'Kayak sur le canal de Lachine',
+          'Tournée gourmande à Québec',
+        ]
+      : const [
+          'Old Montréal walking tour',
+          'Kayak on the Lachine Canal',
+          'Québec City food tour',
+        ];
+  List<String> get synLoot => _fr
+      ? const [
+          'IA privée avec Synapse Bridge (Tauri) ou Ollama',
+          'Postgres Supabase avec sécurité par ligne, données à Montréal',
+          'Conçu autour de la Loi 25 et de la LPRPDE',
+          'Plus de 1 300 tests automatisés',
+          'Web, iPhone, iPad et Mac',
+          'Bêta sur invitation',
+        ]
+      : const [
+          'Private AI through Synapse Bridge (Tauri) or Ollama',
+          'Supabase Postgres with row-level security, data in Montréal',
+          'Designed around Law 25 and PIPEDA',
+          '1,300+ automated tests',
+          'Web, iPhone, iPad and Mac',
+          'Invite-only beta',
+        ];
+  String get synVisit => _fr ? 'Visiter synapse-os.ca' : 'Visit synapse-os.ca';
+  String get synShot => _fr
+      ? "L'écran Aujourd'hui sur iPhone"
+      : 'The Today screen on iPhone';
 
-  String get tagVsCodeExtension =>
-      _fr ? 'Extension VS Code' : 'VS Code Extension';
-  String get tagPublished => _fr ? 'Publiée' : 'Published';
+  // World 2: Shared Centuries -------------------------------------------------
 
-  String get featureHintsTitle =>
-      _fr ? 'Indices contextuels' : 'Contextual hints';
-  String get featureHintsBody => _fr
-      ? "Juste à côté de l'erreur, en langage clair."
-      : 'Right next to the error, in plain language.';
-  String get featureDashboardTitle =>
-      _fr ? 'Tableau des tendances' : 'Pattern dashboard';
-  String get featureDashboardBody => _fr
-      ? 'Suit les erreurs qui reviennent, au fil du temps.'
-      : 'Tracks which mistakes keep coming back, over time.';
-  String get featureReportsTitle =>
-      _fr ? 'Rapports de session' : 'Session reports';
-  String get featureReportsBody => _fr
-      ? 'Exportables, à apporter à un mentor ou un tuteur.'
-      : 'Exportable, to bring to a mentor or tutor.';
+  String get scHeadline => _fr
+      ? 'Quatre mille ans, racontés honnêtement.'
+      : 'Four thousand years, told honestly.';
+  String get scSubhead => _fr
+      ? "Shared Centuries retrace l'histoire commune des Juifs et des "
+            "Musulmans, des patriarches à aujourd'hui, en anglais, français, "
+            'hébreu, arabe et espagnol. Chaque affirmation porte une étiquette '
+            'qui dit ce que les preuves permettent vraiment d\'affirmer.'
+      : 'Shared Centuries traces the shared history of Jews and Muslims, from '
+            'the patriarchs to today, in English, French, Hebrew, Arabic and '
+            'Spanish. Every claim carries a label that says what the evidence '
+            'can actually support.';
+  String get scGameTitle =>
+      _fr ? 'MINI-JEU · SAUT DANS LE TEMPS' : 'MINI-GAME · TIME WARP';
+  String get scGameHint => _fr
+      ? 'Saute à travers les huit époques.'
+      : 'Warp through all eight eras.';
+  String scSeen(int n) => _fr ? '$n/8 ÉPOQUES VUES' : '$n/8 ERAS SEEN';
+  String get scAiNote =>
+      _fr ? 'Illustrations générées par IA' : 'AI illustrations';
+  String get scPrevious => _fr ? 'Époque précédente' : 'Previous era';
+  String get scNext => _fr ? 'Époque suivante' : 'Next era';
+  String scEraButton(int n) => _fr ? 'Aller à l\'époque $n' : 'Go to era $n';
 
-  // Contact ------------------------------------------------------------------
+  List<({String title, String date})> get scEras => _fr
+      ? const [
+          (title: "L'âge des patriarches", date: 'v. 2000–1700 av. è. c.'),
+          (title: "Royaumes d'Israël et de Juda", date: 'v. 1200–586 av. è. c.'),
+          (title: 'Rome, les révoltes et la diaspora', date: '63 av. – 324 è. c.'),
+          (title: 'Les conquêtes et les premiers califats', date: '632 – 1031'),
+          (title: 'Les taïfas, les croisades et les Mamelouks', date: '1031 – 1492'),
+          (title: "L'expulsion d'Espagne et l'âge ottoman", date: '1492 – 1798'),
+          (title: 'Le mandat britannique et la Seconde Guerre mondiale', date: '1917 – 1947'),
+          (title: "De l'an 2000 à aujourd'hui", date: "2000 – aujourd'hui"),
+        ]
+      : const [
+          (title: 'Age of the patriarchs', date: 'c. 2000–1700 BCE'),
+          (title: 'Kingdoms of Israel and Judah', date: 'c. 1200–586 BCE'),
+          (title: 'Rome, the revolts and the diaspora', date: '63 BCE – 324 CE'),
+          (title: 'The conquests and the early caliphates', date: '632 – 1031 CE'),
+          (title: 'The taifas, the Crusades and the Mamluks', date: '1031 – 1492 CE'),
+          (title: 'The expulsion from Spain and the Ottoman age', date: '1492 – 1798 CE'),
+          (title: 'The British Mandate and the Second World War', date: '1917 – 1947 CE'),
+          (title: 'From 2000 to today', date: '2000 – today'),
+        ];
 
+  List<String> get scLoot => _fr
+      ? const [
+          'Affirmations vérifiées contre les sources',
+          'Torah et Coran, côte à côte',
+          'Une carte interactive à travers le temps',
+          '21 fêtes, chacune avec sa page',
+          'Cinq langues, dont deux de droite à gauche',
+          'Une app iOS en préparation',
+        ]
+      : const [
+          'Common claims checked against the sources',
+          'Torah and Quran, side by side',
+          'An interactive map through time',
+          '21 holidays, each with its own page',
+          'Five languages, two of them right-to-left',
+          'An iOS app in the works',
+        ];
+  String get scLegendLabel =>
+      _fr ? 'CHAQUE AFFIRMATION EST ÉTIQUETÉE' : 'EVERY CLAIM IS LABELLED';
+  String get scLabelEstablished => _fr ? 'Établi' : 'Established';
+  String get scLabelDebated => _fr ? 'Débattu' : 'Debated';
+  String get scLabelTradition => 'Tradition';
+  String get scLabelNotSupported => _fr ? 'Non étayé' : 'Not supported';
+  String get scVisit => _fr ? 'Visiter sharedcenturies.ca' : 'Visit sharedcenturies.ca';
+
+  // World 3: Across Canada -----------------------------------------------------
+
+  String get acTitle => _fr ? 'Dix provinces, une voiture.' : 'Ten provinces, one car.';
+  String get acSub => _fr
+      ? 'Une application web pour un road trip à travers les dix provinces : '
+            'suivi GPS en direct depuis le téléphone, haltes détectées toutes '
+            'seules, photos placées sur le trajet, dépenses, réparations, météo '
+            'et sécurité, et un garage pour la voiture.'
+      : 'A web app for a road trip through all ten provinces: live GPS '
+            'tracking from the phone, stays found automatically, photos placed '
+            'on the route, expenses, repairs, weather and safety, and a garage '
+            'for the car.';
+  String get acGameTitle =>
+      _fr ? "MINI-JEU · D'UN OCÉAN À L'AUTRE" : 'MINI-GAME · COAST TO COAST';
+  String get acGameHint => _fr
+      ? 'Maintiens GAZ (ou la flèche →) pour rouler de Victoria à '
+            "St. John's et tamponner chaque province."
+      : "Hold GAS (or the → key) to drive from Victoria to St. John's and "
+            'stamp every province.';
+  String get acGas => _fr ? 'GAZ' : 'GAS';
+  String get acAgain => _fr ? 'ENCORE' : 'AGAIN';
+  String get acArrived =>
+      _fr ? 'ARRIVÉ ! 10/10 TAMPONS' : 'ARRIVED! 10/10 STAMPS';
+  String get acPassport => _fr ? 'PASSEPORT' : 'PASSPORT';
+  String get acNow => _fr ? 'EN ROUTE' : 'NOW IN';
+  List<String> get acProvinces => _fr
+      ? const [
+          'Colombie-Britannique',
+          'Alberta',
+          'Saskatchewan',
+          'Manitoba',
+          'Ontario',
+          'Québec',
+          'Nouveau-Brunswick',
+          'Nouvelle-Écosse',
+          'Île-du-Prince-Édouard',
+          'Terre-Neuve-et-Labrador',
+        ]
+      : const [
+          'British Columbia',
+          'Alberta',
+          'Saskatchewan',
+          'Manitoba',
+          'Ontario',
+          'Quebec',
+          'New Brunswick',
+          'Nova Scotia',
+          'Prince Edward Island',
+          'Newfoundland and Labrador',
+        ];
+  List<String> get acLoot => _fr
+      ? const [
+          'GPS du iPhone (Overland) vers Supabase',
+          'Haltes et jours par province calculés à partir des points bruts',
+          'Carte MapLibre, export GPX et relecture du trajet',
+          'Météo hors ligne et portefeuille de documents',
+          'Garage 3D en Three.js',
+          'Bâti en TDD : les tests de chaque tâche avant le code',
+        ]
+      : const [
+          'iPhone GPS (Overland) into Supabase',
+          'Stays and days per province computed from raw points',
+          'MapLibre map, GPX export and trip replay',
+          'Offline forecast and document wallet',
+          'A 3D garage in Three.js',
+          "Built test-first: each task's tests come before its code",
+        ];
+  String get acPrivate => _fr
+      ? 'Version privée : elle suit mon propre voyage.'
+      : 'Private build: it tracks my own trip.';
+
+  // World 4: Alef Delve --------------------------------------------------------
+
+  String get adTitle => _fr
+      ? "Apprendre à lire l'hébreu en combattant des Ombres."
+      : 'Learn to read Hebrew by fighting Shades.';
+  String get adSub => _fr
+      ? "Un jeu de donjon pour iPhone où chaque combat est une question de "
+            'lecture sur une lettre, un mot ou une ligne de la Torah. Chaque '
+            'bonne réponse frappe ; les mots ratés reviennent plus tard pour '
+            'rester en mémoire.'
+      : 'An iPhone dungeon game where every fight is a reading question about '
+            'a letter, a word or a line of the Torah. Each right answer is a '
+            'hit, and the words you miss come back later so they stick.';
+  String get adGameTitle => _fr ? 'MINI-JEU · COMBAT' : 'MINI-GAME · BATTLE';
+  String get adQuestion =>
+      _fr ? 'Quelle est cette lettre ?' : 'Which letter is this?';
+  String get adShade => _fr ? 'OMBRE' : 'SHADE';
+  String get adHero => _fr ? 'TOI' : 'YOU';
+  String get adHit => _fr ? 'TOUCHÉ !' : 'HIT!';
+  String adMiss(String name) => _fr ? "Raté : c'était $name." : 'Missed: it was $name.';
+  String get adWin => _fr ? 'OMBRE VAINCUE !' : 'SHADE DEFEATED!';
+  String get adLose => _fr ? "L'OMBRE GAGNE…" : 'THE SHADE WINS…';
+  String get adAgain => _fr ? 'REJOUER' : 'FIGHT AGAIN';
+  String adHearts(int n) => _fr ? '$n cœurs' : '$n hearts';
+  String adShadeHp(int n) =>
+      _fr ? "Vie de l'Ombre : $n" : 'Shade health: $n';
+  String adOption(String name) => _fr ? 'Réponse : $name' : 'Answer: $name';
+  List<String> get adLoot => _fr
+      ? const [
+          'Répétition espacée : les mots ratés reviennent en Némésis',
+          'Lire la vraie Torah et le siddour, un mot à la fois',
+          'Repos le Chabbat : la série n\'est jamais pénalisée',
+          'VoiceOver, texte dynamique, mouvement réduit, mode détente',
+          'Sans pub, sans compte, sans pistage ; fonctionne hors ligne',
+          'Lecture à voix haute reconnue sur l\'appareil',
+        ]
+      : const [
+          'Spaced repetition: missed words return as your Nemesis',
+          'Read the real Torah and siddur, one tap per word',
+          'Rests on Shabbat: streaks are never penalised',
+          'VoiceOver, Dynamic Type, Reduce Motion, Relaxed mode',
+          'No ads, no accounts, no tracking; works offline',
+          'Reading aloud is recognised on the phone itself',
+        ];
+  String get adPlatform => _fr ? 'Jeu iPhone · version 1.2' : 'iPhone game · version 1.2';
+
+  // Save point (contact) ------------------------------------------------------
+
+  String get saveEyebrow => _fr ? 'POINT DE SAUVEGARDE' : 'SAVE POINT';
   String get contactHeadline => _fr ? 'Discutons.' : "Let's talk.";
-
   String get contactSubhead => _fr
-      ? "À la recherche d'un stage en mars 2027 — et toujours partant pour "
-            "parler de création de produit, d'une collaboration ou de ce que "
-            "vous construisez."
-      : 'Looking for an internship in March 2027 — and always happy to talk '
-            'about building a product, a collaboration, or something you are '
-            'working on.';
-
+      ? "À la recherche d'un stage en mars 2027, et ouvert aux "
+            'collaborations et aux discussions sur les produits, les '
+            "applications et l'IA locale."
+      : 'Looking for an internship in March 2027, and open to '
+            'collaborations and conversations about products, apps and '
+            'local AI.';
+  String get continueLabel => _fr ? 'CONTINUER ?' : 'CONTINUE?';
   String get locationLabel => _fr ? 'Localisation' : 'Location';
-  String get builtWithFlutter =>
-      _fr ? 'Conçu avec Flutter' : 'Built with Flutter';
+  String progress(int got, int total) => _fr
+      ? 'PROGRESSION : $got/$total SUCCÈS'
+      : 'PROGRESS: $got/$total ACHIEVEMENTS';
+  String get thanks => _fr
+      ? 'Merci d\'avoir joué. Conçu avec Flutter.'
+      : 'Thanks for playing. Built with Flutter.';
 
-  // Hobbies ------------------------------------------------------------------
+  // Achievements ----------------------------------------------------------------
 
-  String get beyondTheCode => _fr ? 'Au-delà du code' : 'Beyond the code';
+  String get achievementUnlocked =>
+      _fr ? 'SUCCÈS DÉBLOQUÉ' : 'ACHIEVEMENT UNLOCKED';
+  String get achievementsTitle => _fr ? 'SUCCÈS' : 'ACHIEVEMENTS';
+  String get close => _fr ? 'FERMER' : 'CLOSE';
+  String get lockedTitle => '???';
 
-  String get buildHeadline => _fr ? 'Construire.' : 'Build.';
-  String get teachHeadline => _fr ? 'Enseigner.' : 'Teach.';
+  String achievementTitle(Achievement a) => switch (a) {
+    Achievement.pressStart => _fr ? 'Joueur 1 prêt' : 'Player 1 ready',
+    Achievement.explorer => _fr ? 'Tour du monde' : 'World tour',
+    Achievement.dispatcher => _fr ? 'Saison prête' : 'Season ready',
+    Achievement.timeTraveler => _fr ? 'Voyageur du temps' : 'Time traveller',
+    Achievement.coastToCoast => _fr ? "D'un océan à l'autre" : 'Coast to coast',
+    Achievement.scribe => _fr ? "Chasseur d'Ombres" : 'Shade slayer',
+    Achievement.savePoint => _fr ? 'Sauvegardé' : 'Saved',
+    Achievement.secretCode => 'Old school',
+  };
 
-  String get buildParagraph => _fr
-      ? "Terminer l'école, puis me mettre au travail — et continuer à "
-            "construire pour le plaisir."
-      : 'Finish school, then get to work — and keep building for fun.';
+  String achievementBody(Achievement a) => switch (a) {
+    Achievement.pressStart => _fr ? 'A appuyé sur START.' : 'Pressed START.',
+    Achievement.explorer =>
+      _fr ? 'Entré dans les quatre mondes.' : 'Entered all four worlds.',
+    Achievement.dispatcher => _fr
+        ? 'Réglé chaque alerte de répartition.'
+        : 'Cleared every dispatch warning.',
+    Achievement.timeTraveler =>
+      _fr ? 'Vu les huit époques.' : 'Saw all eight eras.',
+    Achievement.coastToCoast =>
+      _fr ? 'Traversé les dix provinces.' : 'Drove through all ten provinces.',
+    Achievement.scribe => _fr
+        ? 'Gagné un combat de lettres hébraïques.'
+        : 'Won a Hebrew letter battle.',
+    Achievement.savePoint =>
+      _fr ? 'Atteint le point de sauvegarde.' : 'Reached the save point.',
+    Achievement.secretCode =>
+      _fr ? 'Entré le code secret.' : 'Entered the secret code.',
+  };
 
-  String get goalConnectionsTitle =>
-      _fr ? 'Créer des contacts' : 'Make connections';
-  String get goalConnectionsBody => _fr
-      ? "Rencontrer des gens de l'industrie à la fin de mes études."
-      : 'Meet people in the industry once school wraps up.';
-  String get goalJuniorTitle => _fr
-      ? 'Commencer comme développeur junior'
-      : 'Start as a junior developer';
-  String get goalJuniorBody => _fr
-      ? 'Lancer ma carrière en écrivant du code tous les jours.'
-      : 'Begin my career writing code every day.';
-  String get goalHomeTitle => _fr
-      ? 'Réaliser des projets amusants à la maison'
-      : 'Build fun projects at home';
-  String get goalHomeBody => _fr
-      ? 'Continuer à créer simplement par plaisir.'
-      : 'Keep making things just because I enjoy it.';
-
-  String get tutoringTitle =>
-      _fr ? "Tutorat à l'école, en ce moment" : 'Tutoring at school, right now';
-
-  String get tutoringParagraph => _fr
-      ? "Je réponds aux questions d'autres étudiants en programmation au "
-            "Cégep Édouard-Montpetit, en traduisant le jargon dans une "
-            "langue qui parle vraiment à la personne que j'aide."
-      : 'Answering questions from fellow programming students at '
-            "Cégep Édouard-Montpetit, and translating the jargon into "
-            "language that actually lands for whoever I'm helping.";
-
-  String get tagPatience => _fr ? 'Patience' : 'Patience';
-  String get tagEmpathy => _fr ? 'Empathie' : 'Empathy';
-  String get tagTeamPlayer => _fr ? "Esprit d'équipe" : 'Team player';
-
-  String get craftHeadline => _fr ? 'Créer.' : 'Craft.';
-
-  String get craftParagraph => _fr
-      ? "Couper, coudre, polir — des pièces qui prennent des heures et "
-            "s'améliorent à chaque fois. La couture sellier m'a appris "
-            "plus sur la patience qu'aucune échéance ne l'a jamais fait."
-      : 'Cutting, stitching, burnishing — pieces that take hours and '
-            'get better with every one. The saddle stitch taught me more '
-            'about patience than any deadline ever did.';
-
-  String get pastPiecesLabel => _fr ? 'Créations passées' : 'Past pieces';
+  /// A hint shown in place of a locked achievement's description.
+  String achievementHint(Achievement a) => switch (a) {
+    Achievement.secretCode => '▲ ▲ ▼ ▼ ◀ ▶ ◀ ▶ B A',
+    _ => achievementBody(a),
+  };
 }
 
 Strings stringsOf(BuildContext context) => Strings(languageOf(context));

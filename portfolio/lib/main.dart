@@ -1,22 +1,18 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:portfolio/game/game_state.dart';
 import 'package:portfolio/i18n/app_language.dart';
 import 'package:portfolio/pages/home.dart';
-import 'package:portfolio/theme/palette.dart';
 import 'package:portfolio/theme/theme_controller.dart';
 
 void main() => runApp(const MyApp());
 
-/// The app's single entry point: a `MaterialApp` wrapping [Home], which is
-/// where the actual page (header + scrolling sections) lives.
+/// The app's entry point: the theme, language and game-state controllers
+/// above a `MaterialApp` wrapping [Home], where the page lives.
 ///
-/// [_controller] is the single source of truth for light vs. dark mode —
-/// every section reads it through `AppTheme.of(context)` /
-/// `lib/theme/palette.dart`'s `paletteOf(context)` rather than pulling
-/// colours from `MaterialApp`'s own `ColorScheme`, which stays mostly
-/// vestigial (only `ThemeData.brightness` below is real; it just keeps
-/// default Material widgets like the mobile nav `Drawer` in step with the
-/// site's own toggle).
+/// They sit above `MaterialApp` so dialogs (which open on its navigator) can
+/// read them too. Colours come from `lib/theme/palette.dart`, not from
+/// Material's `ColorScheme`; only `ThemeData.brightness` is real, so default
+/// widgets like the phone nav `Drawer` follow the site's own toggle.
 class MyApp extends StatefulWidget {
   const MyApp({super.key});
 
@@ -25,61 +21,43 @@ class MyApp extends StatefulWidget {
 }
 
 class _MyAppState extends State<MyApp> {
-  final _controller = ThemeController();
-  final _localeController = LocaleController();
+  final _theme = ThemeController();
+  final _locale = LocaleController();
+  final _game = GameState();
 
   @override
   void dispose() {
-    _controller.dispose();
-    _localeController.dispose();
+    _theme.dispose();
+    _locale.dispose();
+    _game.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     return AppTheme(
-      controller: _controller,
+      controller: _theme,
       child: AppLocale(
-        controller: _localeController,
-        child: AnimatedBuilder(
-          animation: _controller,
-          builder: (context, _) => MaterialApp(
-            debugShowCheckedModeBanner: false,
-            title: 'Samuel Rosengarten',
-            theme: _themeFor(AppPalette(dark: _controller.isDark)),
-            home: const Home(),
+        controller: _locale,
+        child: GameScope(
+          state: _game,
+          child: AnimatedBuilder(
+            animation: _theme,
+            builder: (context, _) => MaterialApp(
+              debugShowCheckedModeBanner: false,
+              title: 'Samuel Rosengarten',
+              theme: ThemeData(
+                brightness: _theme.isDark ? Brightness.dark : Brightness.light,
+                colorScheme: ColorScheme.fromSeed(
+                  seedColor: const Color(0xFFFF4F8B),
+                  brightness: _theme.isDark ? Brightness.dark : Brightness.light,
+                ),
+              ),
+              home: const Home(),
+            ),
           ),
         ),
       ),
     );
   }
-}
-
-/// Material theme derived from the Tempered steel tokens in `palette.dart`, so the
-/// stock widgets (the nav drawer, tooltips, ripples) match the rest of the
-/// site instead of showing Material's default purple.
-ThemeData _themeFor(AppPalette p) {
-  final brightness = p.dark ? Brightness.dark : Brightness.light;
-  return ThemeData(
-    brightness: brightness,
-    useMaterial3: true,
-    scaffoldBackgroundColor: p.bg,
-    canvasColor: p.altBg,
-    dividerColor: p.line,
-    hoverColor: p.hover,
-    splashFactory: NoSplash.splashFactory,
-    textTheme: GoogleFonts.ibmPlexSansTextTheme(
-      ThemeData(brightness: brightness).textTheme,
-    ),
-    colorScheme:
-        ColorScheme.fromSeed(
-          seedColor: p.accent,
-          brightness: brightness,
-        ).copyWith(
-          primary: p.accent,
-          onPrimary: p.onAccent,
-          surface: p.card,
-          onSurface: p.ink,
-        ),
-  );
 }

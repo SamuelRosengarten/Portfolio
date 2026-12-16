@@ -18,9 +18,47 @@
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="Samuel Rosengarten — computer programming student in Longueuil, QC, looking for an internship in March 2027. Projects: Code Coach and Synapse OS.">
-  <meta name="theme-color" content="#0d131c">
-  <meta name="color-scheme" content="dark light">
+  <meta name="description" content="Samuel Rosengarten's portfolio — Software engineer and former welder. A playable portfolio of four shipped projects: Synapse OS, Shared Centuries, Across Canada and Alef Delve.">
+
+  <!-- Open Graph / social link previews -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Samuel Rosengarten">
+  <meta property="og:title" content="Samuel Rosengarten — Portfolio">
+  <meta property="og:description" content="Software engineer and former welder. A playable portfolio of four shipped projects: Synapse OS, Shared Centuries, Across Canada and Alef Delve.">
+  <meta property="og:url" content="https://samuelrosengarten.github.io/Portfolio/">
+  <meta property="og:image" content="https://samuelrosengarten.github.io/Portfolio/social-banner.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Samuel Rosengarten — Portfolio">
+  <meta name="twitter:description" content="Software engineer and former welder. A playable portfolio of four shipped projects: Synapse OS, Shared Centuries, Across Canada and Alef Delve.">
+  <meta name="twitter:image" content="https://samuelrosengarten.github.io/Portfolio/social-banner.png">
+
+  <!-- Structured data: lets search engines show a richer result (name,
+       role, profile links) instead of a plain blue link. -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Person",
+    "name": "Samuel Rosengarten",
+    "url": "https://samuelrosengarten.github.io/Portfolio/",
+    "image": "https://samuelrosengarten.github.io/Portfolio/social-banner.png",
+    "jobTitle": "Software Engineer",
+    "description": "Software engineer and former welder. A playable portfolio of four shipped projects: Synapse OS, Shared Centuries, Across Canada and Alef Delve.",
+    "email": "mailto:samrosengarten1@gmail.com",
+    "address": {
+      "@type": "PostalAddress",
+      "addressLocality": "Longueuil",
+      "addressRegion": "QC",
+      "addressCountry": "CA"
+    },
+    "sameAs": [
+      "https://github.com/SamuelRosengarten",
+      "https://linkedin.com/in/samuel-rosengarten"
+    ]
+  }
+  </script>
   <!--
     Without this, mobile Safari renders the page at a default desktop-width
     viewport (~980px) and scales it down to fit the screen, so Flutter's
@@ -33,19 +71,19 @@
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Samuel Rosengarten">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="portfolio">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
 
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
-  <title>Samuel Rosengarten — Developer</title>
+  <title>Samuel Rosengarten — Portfolio</title>
   <link rel="manifest" href="manifest.json">
 
   <!--
-    The site's sections (Hobbies especially) are laid out for a phone's tall
-    portrait aspect ratio. Turned sideways, a phone's viewport gets so short
+    The site's phone layouts (the mini-games especially) are built for a
+    phone's tall portrait aspect ratio. Turned sideways, a phone's viewport gets so short
     that the same layout has almost no vertical room to work with and looks
     cramped rather than redesigning itself. Flutter's own orientation-lock
     API (SystemChrome.setPreferredOrientations) only works on native
@@ -56,26 +94,20 @@
     or a desktop browser window — untouched.
   -->
   <style>
-    /* Paint the page in the Synapse OS background colour from the first
-       frame, so the dark theme does not flash white while Flutter loads. */
-    html, body { margin: 0; background: #0a0c10; }
-    @media (prefers-color-scheme: light) {
-      html, body { background: #f7f8fa; }
-    }
     #rotate-overlay {
       display: none;
       position: fixed;
       inset: 0;
       z-index: 9999;
-      background: #0a0c10;
-      color: #eef0f4;
+      background: #0D0A1F;
+      color: #fff;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       text-align: center;
       gap: 16px;
       padding: 24px;
-      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
     #rotate-overlay svg {
       width: 48px;
@@ -95,6 +127,34 @@
     @media screen and (orientation: landscape) and (max-height: 500px) {
       #rotate-overlay { display: flex; }
     }
+
+    /*
+      Flutter web has nothing to paint until its engine (CanvasKit/Wasm) has
+      downloaded and booted, which can take a beat on a slow connection —
+      without this, that gap is just a blank page. #app-loading fills the
+      same night-sky colour the site opens in by default (ThemeController defaults
+      to dark mode) so there's no flash, and script below removes it the
+      moment Flutter dispatches "flutter-first-frame".
+    */
+    #app-loading {
+      position: fixed;
+      inset: 0;
+      z-index: 9998;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #0D0A1F;
+    }
+    #app-loading .spinner {
+      width: 40px;
+      height: 40px;
+      border: 4px solid rgba(255, 255, 255, 0.15);
+      border-top-color: #FF4F8B;
+      animation: app-loading-spin 0.8s linear infinite;
+    }
+    @keyframes app-loading-spin {
+      to { transform: rotate(360deg); }
+    }
   </style>
 </head>
 <body>
@@ -105,6 +165,14 @@
     </svg>
     <p>This site is designed for portrait mode. Please rotate your device back.</p>
   </div>
+
+  <div id="app-loading"><div class="spinner"></div></div>
+  <script>
+    window.addEventListener('flutter-first-frame', function () {
+      var el = document.getElementById('app-loading');
+      if (el) el.remove();
+    });
+  </script>
 
   <!--
     You can customize the "flutter_bootstrap.js" script.

@@ -1,222 +1,254 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
+import '../game/game_state.dart';
 import '../i18n/strings.dart';
 import '../theme/palette.dart';
-import '../widgets/section_layout.dart';
+import '../widgets/arcade.dart';
+import '../widgets/link_target.dart';
 
-/// "Let's talk." over the second temper bead, beside a ruled list of the ways
-/// to reach me, then the footer line.
+/// The save point: contact details as a game menu, the run's progress, and a
+/// CONTINUE? countdown that loops forever.
 class ContactSection extends StatelessWidget {
   const ContactSection({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final palette = paletteOf(context);
+    final p = paletteOf(context);
     final s = stringsOf(context);
-    final phone = isPhone(context);
-    final width = MediaQuery.sizeOf(context).width;
+    final game = GameScope.of(context);
+    final wide = MediaQuery.sizeOf(context).width >= 980;
 
-    final entries = [
-      (
-        'Email',
-        'samrosengarten2@pm.me',
-        Icons.mail_outline_rounded,
-        'mailto:samrosengarten2@pm.me',
+    final menu = PixelPanel(
+      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _MenuEntry(
+            icon: Icons.mail_outline_rounded,
+            label: 'Email',
+            value: 'samrosengarten1@gmail.com',
+            url: Uri(scheme: 'mailto', path: 'samrosengarten1@gmail.com'),
+          ),
+          _MenuEntry(
+            icon: Icons.code_rounded,
+            label: 'GitHub',
+            value: 'github.com/SamuelRosengarten',
+            url: Uri.parse('https://github.com/SamuelRosengarten'),
+          ),
+          _MenuEntry(
+            icon: Icons.work_outline_rounded,
+            label: 'LinkedIn',
+            value: 'linkedin.com/in/samuel-rosengarten',
+            url: Uri.parse('https://linkedin.com/in/samuel-rosengarten'),
+          ),
+          _MenuEntry(
+            icon: Icons.place_outlined,
+            label: s.locationLabel,
+            value: 'Longueuil, QC',
+          ),
+        ],
       ),
-      (
-        'GitHub',
-        'github.com/SamuelRosengarten',
-        Icons.code_rounded,
-        'https://github.com/SamuelRosengarten',
-      ),
-      (
-        'LinkedIn',
-        'linkedin.com/in/samuel-rosengarten',
-        Icons.work_outline_rounded,
-        'https://www.linkedin.com/in/samuel-rosengarten',
-      ),
-      (s.locationLabel, 'Longueuil, QC', Icons.place_outlined, null),
-    ];
+    );
 
-    final intro = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    final crystal = Column(
       children: [
-        FitHeadline(
-          s.contactHeadline,
-          size: (width * 0.09).clamp(64.0, 132.0),
-          color: palette.ink,
-        ),
-        SizedBox(height: phone ? 20 : 26),
-        TemperBead(width: phone ? 180 : 320),
-        SizedBox(height: phone ? 22 : 28),
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 520),
-          child: Text(
-            s.contactSubhead,
-            style: bodyStyle(
-              size: phone ? 16 : 18,
-              color: palette.secondary,
-              height: 1.6,
+        SizedBox(
+          width: 120,
+          height: 120,
+          child: ExcludeSemantics(
+            child: Ticking(
+              builder: (context, t) => CustomPaint(
+                painter: _CrystalPainter(t: t, palette: p),
+              ),
             ),
           ),
         ),
-      ],
-    );
-
-    final list = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final (label, value, icon, url) in entries)
-          _ContactRow(label: label, value: value, icon: icon, url: url),
+        const SizedBox(height: 18),
+        Blink(
+          period: 1400,
+          child: Text(s.continueLabel, style: pixelStyle(size: 14, color: p.coin)),
+        ),
+        const SizedBox(height: 10),
+        Ticking(
+          builder: (context, t) => Text(
+            '${reduceMotion(context) ? 9 : 9 - (t.floor() % 10)}',
+            style: pixelStyle(size: 40, color: p.ink, shadows: [
+              Shadow(color: p.pink, offset: const Offset(4, 4)),
+            ]),
+          ),
+        ),
       ],
     );
 
     return Container(
-      width: double.infinity,
-      color: palette.altBg,
-      child: Column(
-        children: [
-          PageSection(
-            bordered: true,
-            topPadding: phone ? 64 : null,
-            bottomPadding: phone ? 40 : 64,
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                if (constraints.maxWidth >= 980) {
-                  return Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Expanded(child: intro),
-                      const SizedBox(width: 64),
-                      SizedBox(width: 540, child: list),
-                    ],
-                  );
-                }
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    intro,
-                    SizedBox(height: phone ? 32 : 48),
-                    list,
-                  ],
-                );
-              },
-            ),
-          ),
-          Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: kMaxContentWidth),
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(
-                  pageGutter(width),
-                  0,
-                  pageGutter(width),
-                  phone ? 28 : 40,
-                ),
-                child: Container(
-                  width: double.infinity,
-                  padding: EdgeInsets.only(top: phone ? 18 : 22),
-                  decoration: BoxDecoration(
-                    border: Border(top: BorderSide(color: palette.line)),
+      decoration: BoxDecoration(border: Border(top: BorderSide(color: p.pink, width: 6))),
+      child: SectionFrame(
+        background: p.deep,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (wide)
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SectionTitle(
+                          eyebrow: s.saveEyebrow,
+                          title: s.contactHeadline,
+                          subtitle: s.contactSubhead,
+                        ),
+                        const SizedBox(height: 32),
+                        menu,
+                      ],
+                    ),
                   ),
-                  child: Wrap(
-                    alignment: WrapAlignment.spaceBetween,
-                    spacing: 12,
-                    runSpacing: 8,
-                    children: [
-                      Text(
-                        '© 2026 Samuel Rosengarten',
-                        style: bodyStyle(size: 13.5, color: palette.tertiary),
-                      ),
-                      Text(
-                        s.builtWithFlutter,
-                        style: bodyStyle(size: 13.5, color: palette.tertiary),
-                      ),
-                    ],
-                  ),
-                ),
+                  const SizedBox(width: 64),
+                  SizedBox(width: 240, child: crystal),
+                ],
+              )
+            else ...[
+              SectionTitle(
+                eyebrow: s.saveEyebrow,
+                title: s.contactHeadline,
+                subtitle: s.contactSubhead,
               ),
+              const SizedBox(height: 28),
+              menu,
+              const SizedBox(height: 32),
+              crystal,
+            ],
+            const SizedBox(height: 40),
+            Container(height: 3, color: p.faint),
+            const SizedBox(height: 18),
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: 16,
+              runSpacing: 12,
+              children: [
+                Text(
+                  s.progress(game.unlocked.length, Achievement.values.length),
+                  style: pixelStyle(size: 9, color: p.coin),
+                ),
+                Text(
+                  '© 2026 Samuel Rosengarten · ${s.thanks}',
+                  style: bodyStyle(size: 13, color: p.dim),
+                ),
+              ],
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 }
 
-/// One contact method. Rows with a [url] are links: the value turns straw and
-/// underlines on hover or keyboard focus, with an arrow at the end.
-class _ContactRow extends StatelessWidget {
-  const _ContactRow({
+/// One line of the menu. Entries with a [url] are links; Location is not.
+class _MenuEntry extends StatelessWidget {
+  const _MenuEntry({
+    required this.icon,
     required this.label,
     required this.value,
-    required this.icon,
     this.url,
   });
 
+  final IconData icon;
   final String label;
   final String value;
-  final IconData icon;
-  final String? url;
+  final Uri? url;
 
-  @override
-  Widget build(BuildContext context) {
-    final url = this.url;
-    if (url == null) return _row(context, active: false);
-    return ExternalLink(
-      url: url,
-      label: '$label: $value',
-      builder: (context, active) => _row(context, active: active),
-    );
-  }
-
-  Widget _row(BuildContext context, {required bool active}) {
-    final palette = paletteOf(context);
-    final phone = isPhone(context);
-    return Container(
-      padding: EdgeInsets.symmetric(vertical: phone ? 16 : 20),
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: palette.line)),
-      ),
+  Widget _row(BuildContext context, bool highlighted) {
+    final p = paletteOf(context);
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 100),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+      color: highlighted ? p.pink : Colors.transparent,
       child: Row(
         children: [
-          Icon(icon, size: 20, color: palette.accent),
-          const SizedBox(width: 14),
           SizedBox(
-            width: phone ? 76 : 92,
+            width: 16,
             child: Text(
-              label,
-              style: bodyStyle(
-                size: 14,
-                color: palette.tertiary,
-                weight: FontWeight.w500,
-              ),
+              highlighted ? '▶' : '',
+              style: pixelStyle(size: 9, color: p.onFill(p.pink)),
             ),
           ),
+          Icon(icon, size: 20, color: highlighted ? p.onFill(p.pink) : p.dim),
+          const SizedBox(width: 12),
           Expanded(
-            child: Text(
-              value,
-              style:
-                  bodyStyle(
-                    size: phone ? 15 : 18,
-                    color: active ? palette.accent : palette.ink,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label.toUpperCase(),
+                  style: pixelStyle(size: 8, color: highlighted ? p.onFill(p.pink) : p.coin),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  value,
+                  style: bodyStyle(
+                    size: 16,
+                    color: highlighted ? p.onFill(p.pink) : p.ink,
                     weight: FontWeight.w600,
-                  ).copyWith(
-                    decoration: active ? TextDecoration.underline : null,
-                    decorationColor: palette.accent,
                   ),
+                ),
+              ],
             ),
           ),
-          if (url != null) ...[
-            const SizedBox(width: 12),
-            Icon(
-              Icons.north_east_rounded,
-              size: 18,
-              color: active ? palette.accent : palette.tertiary,
-            ),
-          ],
+          if (url != null)
+            Icon(Icons.arrow_outward, size: 16, color: highlighted ? p.onFill(p.pink) : p.dim),
         ],
       ),
     );
   }
+
+  @override
+  Widget build(BuildContext context) {
+    final target = url;
+    if (target == null) return _row(context, false);
+    return LinkTarget(
+      uri: target,
+      semanticLabel: '$label: $value',
+      builder: _row,
+    );
+  }
+}
+
+/// A spinning save crystal, drawn as stepped pixel rows.
+class _CrystalPainter extends CustomPainter {
+  _CrystalPainter({required this.t, required this.palette});
+
+  final double t;
+  final AppPalette palette;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cx = size.width / 2;
+    final bob = math.sin(t * 2) * 6;
+    final cy = size.height / 2 + bob;
+    final squash = math.cos(t * 1.6).abs() * 0.7 + 0.3;
+    const rows = 12;
+    final px = size.height / (rows * 1.6);
+    final fill = Paint();
+    for (var r = 0; r < rows; r++) {
+      final k = r < rows / 2 ? r + 1 : rows - r;
+      final w = (k * px * 2 * squash).roundToDouble().clamp(px, size.width);
+      final y = cy - rows * px / 2 + r * px * 1.1;
+      fill.color = Color.lerp(palette.cyan, palette.pink, r / rows)!;
+      canvas.drawRect(Rect.fromCenter(center: Offset(cx, y), width: w, height: px), fill);
+      fill.color = Colors.white.withValues(alpha: 0.5);
+      canvas.drawRect(Rect.fromLTWH(cx - w / 2, y - px / 2, px * 0.6, px), fill);
+    }
+    fill.color = palette.coin.withValues(alpha: 0.35);
+    canvas.drawRect(
+      Rect.fromCenter(center: Offset(cx, size.height - 6), width: 60 - bob * 2, height: 6),
+      fill,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_CrystalPainter old) => old.t != t || old.palette.dark != palette.dark;
 }

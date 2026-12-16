@@ -1,53 +1,65 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../game/game_state.dart';
 import '../i18n/app_language.dart';
 import '../i18n/strings.dart';
 import '../theme/palette.dart';
 import '../theme/theme_controller.dart';
-import 'section_layout.dart';
+import 'arcade.dart';
 
-/// The sections of the page, in the order they are stacked — the header renders
-/// one item per value and [Home] anchors one section to each.
-enum SiteSection { about, synapse, work, beyond, contact }
+/// The sections of the page, in the order they are stacked. `Home` anchors one
+/// section to each value.
+enum SiteSection { about, worlds, synapse, centuries, canada, alef, contact }
 
-/// [SiteSection]'s label is small, closed data tied one-to-one to the enum
-/// itself, so it lives next to it as a plain switch rather than in the
-/// shared [Strings] class — putting it there would need [Strings] to import
-/// this file right back.
+/// The section that holds [w]'s level.
+SiteSection sectionOf(World w) => switch (w) {
+  World.synapse => SiteSection.synapse,
+  World.centuries => SiteSection.centuries,
+  World.canada => SiteSection.canada,
+  World.alef => SiteSection.alef,
+};
+
+World? worldOf(SiteSection s) => switch (s) {
+  SiteSection.synapse => World.synapse,
+  SiteSection.centuries => World.centuries,
+  SiteSection.canada => World.canada,
+  SiteSection.alef => World.alef,
+  _ => null,
+};
+
 String navLabel(AppLanguage lang, SiteSection section) {
   final fr = lang == AppLanguage.fr;
   return switch (section) {
     SiteSection.about => fr ? 'À propos' : 'About',
+    SiteSection.worlds => fr ? 'Mondes' : 'Worlds',
     SiteSection.synapse => 'Synapse OS',
-    SiteSection.work => fr ? 'Projets' : 'Work',
-    SiteSection.beyond => fr ? 'Hors du code' : 'Beyond code',
+    SiteSection.centuries => 'Shared Centuries',
+    SiteSection.canada => 'Across Canada',
+    SiteSection.alef => 'Alef Delve',
     SiteSection.contact => 'Contact',
   };
 }
 
-/// Pinned header. On desktop: logo, centred section links and the language and
-/// theme toggles in one row. On a phone: logo, toggles and a menu button, with
-/// a horizontally scrolling jump bar of section pills underneath.
+/// The pinned HUD. Desktop: name, nav with a numbered square per world, the
+/// coin counter (opens the achievements), and the language and theme toggles.
+/// Phone: name, coins, toggles and a menu button, with a jump bar underneath.
 class SiteHeader extends StatelessWidget {
   const SiteHeader({super.key, required this.active, required this.onSelected});
 
-  /// The section currently at the top of the viewport, highlighted in the nav.
   final ValueListenable<SiteSection> active;
-
-  /// Called with the section the visitor asked to jump to.
   final ValueChanged<SiteSection> onSelected;
 
   @override
   Widget build(BuildContext context) {
-    final palette = paletteOf(context);
+    final p = paletteOf(context);
     final phone = isPhone(context);
     final width = MediaQuery.sizeOf(context).width;
 
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: palette.bg.withValues(alpha: 0.96),
-        border: Border(bottom: BorderSide(color: palette.line)),
+        color: p.deep,
+        border: Border(bottom: BorderSide(color: p.edge, width: 3)),
       ),
       child: SafeArea(
         bottom: false,
@@ -56,36 +68,30 @@ class SiteHeader extends StatelessWidget {
           children: [
             Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: kMaxContentWidth),
+                constraints: const BoxConstraints(maxWidth: kMaxContentWidth + 128),
                 child: Padding(
                   padding: EdgeInsets.only(
-                    left: phone ? 16 : pageGutter(width),
-                    right: phone ? 8 : pageGutter(width),
+                    left: phone ? 12 : pageGutter(width),
+                    right: phone ? 4 : pageGutter(width),
                   ),
                   child: SizedBox(
-                    height: phone ? 64 : 72,
+                    height: phone ? 58 : 64,
                     child: Row(
                       children: [
-                        _Logo(
-                          phone: phone,
-                          onTap: () => onSelected(SiteSection.about),
+                        Flexible(
+                          flex: phone ? 1 : 0,
+                          child: _Logo(onTap: () => onSelected(SiteSection.about)),
                         ),
-                        if (phone)
-                          const Spacer()
-                        else
+                        if (!phone)
                           Expanded(
-                            child: _DesktopNav(
-                              active: active,
-                              onSelected: onSelected,
-                            ),
-                          ),
+                            child: _DesktopNav(active: active, onSelected: onSelected),
+                          )
+                        else
+                          const SizedBox(width: 8),
+                        const _CoinCounter(),
                         const _LanguageToggleButton(),
-                        const SizedBox(width: 6),
                         const _ThemeToggleButton(),
-                        if (phone) ...[
-                          const SizedBox(width: 6),
-                          const _MenuButton(),
-                        ],
+                        if (phone) const _MenuButton(),
                       ],
                     ),
                   ),
@@ -101,218 +107,34 @@ class SiteHeader extends StatelessWidget {
 }
 
 class _Logo extends StatelessWidget {
-  const _Logo({required this.phone, required this.onTap});
+  const _Logo({required this.onTap});
 
-  final bool phone;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final palette = paletteOf(context);
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            InitialsMark(size: phone ? 32 : 36),
-            const SizedBox(width: 12),
-            Text(
-              phone ? 'Samuel' : 'Samuel Rosengarten',
-              style: bodyStyle(
-                size: 16,
-                color: palette.ink,
-                weight: FontWeight.w600,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Hamburger button shown on phone-sized screens. Opens the [NavDrawer]
-/// registered on the enclosing [Scaffold] (see `Home`).
-class _MenuButton extends StatelessWidget {
-  const _MenuButton();
-
-  @override
-  Widget build(BuildContext context) {
-    return _RoundButton(
-      tooltip: stringsOf(context).openNavigation,
-      onPressed: () => Scaffold.of(context).openDrawer(),
-      child: Icon(Icons.menu, color: paletteOf(context).ink2, size: 20),
-    );
-  }
-}
-
-/// Sun/moon switch — tapping it flips [ThemeController.isDark] for the whole
-/// site. The icon shown is the mode a tap switches *to*, not the current one
-/// (a sun while dark, a moon while light).
-class _ThemeToggleButton extends StatelessWidget {
-  const _ThemeToggleButton();
-
-  @override
-  Widget build(BuildContext context) {
-    final controller = AppTheme.of(context);
-    final palette = paletteOf(context);
-    final s = stringsOf(context);
-    return _RoundButton(
-      tooltip: controller.isDark ? s.switchToLightMode : s.switchToDarkMode,
-      onPressed: controller.toggle,
-      child: Icon(
-        controller.isDark
-            ? Icons.light_mode_outlined
-            : Icons.dark_mode_outlined,
-        color: palette.ink2,
-        size: 18,
-      ),
-    );
-  }
-}
-
-/// EN/FR switch. Follows the same "shows the mode a tap switches *to*"
-/// convention as the theme button: the label reads the language you'd get by
-/// tapping, not the current one.
-class _LanguageToggleButton extends StatelessWidget {
-  const _LanguageToggleButton();
-
-  @override
-  Widget build(BuildContext context) {
-    final controller = AppLocale.of(context);
-    final palette = paletteOf(context);
-    final s = stringsOf(context);
-    final togglesToFrench = controller.language == AppLanguage.en;
-    return _RoundButton(
-      tooltip: togglesToFrench ? s.switchToFrench : s.switchToEnglish,
-      onPressed: controller.toggle,
-      child: Text(
-        togglesToFrench ? 'FR' : 'EN',
-        style: bodyStyle(
-          size: 13,
-          color: palette.ink2,
-          weight: FontWeight.w600,
-        ),
-      ),
-    );
-  }
-}
-
-/// The header's round, outlined icon button.
-class _RoundButton extends StatelessWidget {
-  const _RoundButton({
-    required this.tooltip,
-    required this.onPressed,
-    required this.child,
-  });
-
-  final String tooltip;
-  final VoidCallback onPressed;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = paletteOf(context);
-    return IconButton(
-      tooltip: tooltip,
-      onPressed: onPressed,
-      icon: child,
-      style: IconButton.styleFrom(
-        fixedSize: const Size(42, 42),
-        minimumSize: const Size(42, 42),
-        shape: CircleBorder(side: BorderSide(color: palette.line)),
-        hoverColor: palette.hover,
-      ),
-    );
-  }
-}
-
-/// The row of nav links shown across the top of the header on wider screens.
-class _DesktopNav extends StatelessWidget {
-  const _DesktopNav({required this.active, required this.onSelected});
-
-  final ValueListenable<SiteSection> active;
-  final ValueChanged<SiteSection> onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    final lang = languageOf(context);
-    // FittedBox + scaleDown is a safety net for widths just above the phone
-    // breakpoint: if the row would overflow, shrink it instead of clipping.
-    return FittedBox(
-      fit: BoxFit.scaleDown,
-      child: ValueListenableBuilder<SiteSection>(
-        valueListenable: active,
-        builder: (context, current, _) => Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            for (final section in SiteSection.values)
-              _HeaderItem(
-                navLabel(lang, section),
-                selected: section == current,
-                onTap: () => onSelected(section),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _HeaderItem extends StatefulWidget {
-  const _HeaderItem(this.label, {required this.selected, required this.onTap});
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  State<_HeaderItem> createState() => _HeaderItemState();
-}
-
-class _HeaderItemState extends State<_HeaderItem> {
-  bool _hovering = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = paletteOf(context);
-    // Muted text that lifts on hover; the current section gets full-strength
-    // text and a short straw rule underneath.
-    final fg = widget.selected
-        ? palette.ink
-        : (_hovering ? palette.ink2 : palette.secondary);
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hovering = true),
-      onExit: (_) => setState(() => _hovering = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          child: Column(
+    final p = paletteOf(context);
+    return Semantics(
+      button: true,
+      label: 'Samuel Rosengarten',
+      excludeSemantics: true,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const SizedBox(height: 4),
-              Text(
-                widget.label,
-                style: bodyStyle(
-                  size: 15,
-                  color: fg,
-                  weight: widget.selected ? FontWeight.w600 : FontWeight.w500,
-                ),
-              ),
-              const SizedBox(height: 4),
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 160),
-                height: 2,
-                width: widget.selected ? 18 : 0,
-                decoration: BoxDecoration(
-                  color: palette.accent,
-                  borderRadius: BorderRadius.circular(1),
+              Container(width: 12, height: 12, color: p.pink),
+              const SizedBox(width: 10),
+              Flexible(
+                child: Text(
+                  'SAMUEL.R',
+                  maxLines: 1,
+                  overflow: TextOverflow.clip,
+                  softWrap: false,
+                  style: pixelStyle(size: 12, color: p.ink),
                 ),
               ),
             ],
@@ -323,8 +145,346 @@ class _HeaderItemState extends State<_HeaderItem> {
   }
 }
 
-/// Phone-only strip of section pills under the header; scrolls sideways if the
-/// labels (French especially) don't fit.
+/// Coins (100 per achievement); tap to see the achievements.
+class _CoinCounter extends StatelessWidget {
+  const _CoinCounter();
+
+  @override
+  Widget build(BuildContext context) {
+    final p = paletteOf(context);
+    final s = stringsOf(context);
+    final game = GameScope.of(context);
+    return Tooltip(
+      message: s.achievementsTooltip,
+      child: Semantics(
+        button: true,
+        label: '${s.achievementsTooltip}. ${s.coinsLabel(game.coins)}',
+        excludeSemantics: true,
+        child: InkWell(
+          onTap: () => showAchievements(context),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Transform.rotate(
+                  angle: 0.785,
+                  child: Container(width: 9, height: 9, color: p.coin),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  game.coins.toString().padLeft(4, '0'),
+                  style: pixelStyle(size: 11, color: p.coin),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Opens the list of achievements, locked ones shown as "???".
+void showAchievements(BuildContext context) {
+  final game = GameScope.read(context);
+  showDialog<void>(
+    context: context,
+    barrierColor: Colors.black.withValues(alpha: 0.6),
+    builder: (context) {
+      final p = paletteOf(context);
+      final s = stringsOf(context);
+      return Dialog(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        insetPadding: const EdgeInsets.all(16),
+        shape: const RoundedRectangleBorder(),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: PixelPanel(
+            padding: const EdgeInsets.all(20),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${s.achievementsTitle} ${game.unlocked.length}/${Achievement.values.length}',
+                    style: pixelStyle(size: 13, color: p.coin),
+                  ),
+                  const SizedBox(height: 16),
+                  for (final a in Achievement.values)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: _AchievementRow(a, unlocked: game.unlocked.contains(a)),
+                    ),
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: PixelButton(
+                      label: s.close,
+                      compact: true,
+                      onPressed: () => Navigator.of(context).pop(),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    },
+  );
+}
+
+class _AchievementRow extends StatelessWidget {
+  const _AchievementRow(this.a, {required this.unlocked});
+
+  final Achievement a;
+  final bool unlocked;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = paletteOf(context);
+    final s = stringsOf(context);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 28,
+          height: 28,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: unlocked ? p.coin : p.inset,
+            border: Border.all(color: p.edge, width: 2),
+          ),
+          child: Text(
+            unlocked ? '★' : '?',
+            style: pixelStyle(size: 10, color: unlocked ? p.onAccent : p.dim),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                unlocked ? s.achievementTitle(a) : s.lockedTitle,
+                style: bodyStyle(size: 15, color: p.ink, weight: FontWeight.w700),
+              ),
+              Text(
+                s.achievementHint(a),
+                style: bodyStyle(size: 13.5, color: p.dim, height: 1.4),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _MenuButton extends StatelessWidget {
+  const _MenuButton();
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    icon: Icon(Icons.menu, color: paletteOf(context).ink),
+    tooltip: stringsOf(context).openNavigation,
+    onPressed: () => Scaffold.of(context).openDrawer(),
+  );
+}
+
+/// Day/night switch. The icon shows the mode a tap switches to.
+class _ThemeToggleButton extends StatelessWidget {
+  const _ThemeToggleButton();
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = AppTheme.of(context);
+    final s = stringsOf(context);
+    return IconButton(
+      icon: Icon(
+        controller.isDark ? Icons.wb_sunny_outlined : Icons.nightlight_outlined,
+        color: paletteOf(context).ink,
+        size: 20,
+      ),
+      tooltip: controller.isDark ? s.switchToLightMode : s.switchToDarkMode,
+      onPressed: controller.toggle,
+    );
+  }
+}
+
+/// EN/FR switch. The label is the language a tap switches to.
+class _LanguageToggleButton extends StatelessWidget {
+  const _LanguageToggleButton();
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = AppLocale.of(context);
+    final s = stringsOf(context);
+    final toFrench = controller.language == AppLanguage.en;
+    return IconButton(
+      icon: Text(
+        toFrench ? 'FR' : 'EN',
+        style: pixelStyle(size: 10, color: paletteOf(context).ink),
+      ),
+      tooltip: toFrench ? s.switchToFrench : s.switchToEnglish,
+      onPressed: controller.toggle,
+    );
+  }
+}
+
+class _DesktopNav extends StatelessWidget {
+  const _DesktopNav({required this.active, required this.onSelected});
+
+  final ValueListenable<SiteSection> active;
+  final ValueChanged<SiteSection> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final lang = languageOf(context);
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: ValueListenableBuilder<SiteSection>(
+        valueListenable: active,
+        builder: (context, current, _) => Row(
+          children: [
+            _NavText(
+              navLabel(lang, SiteSection.about),
+              selected: current == SiteSection.about,
+              onTap: () => onSelected(SiteSection.about),
+            ),
+            _NavText(
+              navLabel(lang, SiteSection.worlds),
+              selected: current == SiteSection.worlds,
+              onTap: () => onSelected(SiteSection.worlds),
+            ),
+            for (final w in World.values)
+              _WorldSquare(
+                w,
+                selected: current == sectionOf(w),
+                onTap: () => onSelected(sectionOf(w)),
+              ),
+            const SizedBox(width: 6),
+            _NavText(
+              navLabel(lang, SiteSection.contact),
+              selected: current == SiteSection.contact,
+              onTap: () => onSelected(SiteSection.contact),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _NavText extends StatefulWidget {
+  const _NavText(this.label, {required this.selected, required this.onTap});
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  State<_NavText> createState() => _NavTextState();
+}
+
+class _NavTextState extends State<_NavText> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = paletteOf(context);
+    final on = widget.selected || _hover;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                width: 12,
+                child: Text(
+                  widget.selected ? '▶' : '',
+                  style: pixelStyle(size: 8, color: p.pink),
+                ),
+              ),
+              Text(
+                widget.label,
+                style: bodyStyle(
+                  size: 14,
+                  color: on ? p.ink : p.dim,
+                  weight: widget.selected ? FontWeight.w700 : FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A numbered square for one world, in that world's colour.
+class _WorldSquare extends StatelessWidget {
+  const _WorldSquare(this.world, {required this.selected, required this.onTap});
+
+  final World world;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = paletteOf(context);
+    final s = stringsOf(context);
+    final c = p.world(world);
+    final cleared = GameScope.of(context).visited.contains(world);
+    return Tooltip(
+      message: s.worldName(world),
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: '${s.worldNumber(world.index + 1)}: ${s.worldName(world)}',
+        excludeSemantics: true,
+        child: MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: GestureDetector(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 150),
+                width: 30,
+                height: 30,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: selected || cleared ? c : p.inset,
+                  border: Border.all(color: selected ? p.edge : c, width: 3),
+                ),
+                child: Text(
+                  '${world.index + 1}',
+                  style: pixelStyle(
+                    size: 10,
+                    color: selected || cleared ? p.onFill(c) : p.ink,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Phone-only strip of section pills under the HUD.
 class _JumpBar extends StatelessWidget {
   const _JumpBar({required this.active, required this.onSelected});
 
@@ -333,15 +493,13 @@ class _JumpBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = paletteOf(context);
+    final p = paletteOf(context);
     final lang = languageOf(context);
     return Container(
-      decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: palette.line)),
-      ),
+      decoration: BoxDecoration(border: Border(top: BorderSide(color: p.faint))),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         child: ValueListenableBuilder<SiteSection>(
           valueListenable: active,
           builder: (context, current, _) => Row(
@@ -350,6 +508,7 @@ class _JumpBar extends StatelessWidget {
                 if (section != SiteSection.about) const SizedBox(width: 8),
                 _JumpPill(
                   navLabel(lang, section),
+                  color: worldOf(section) == null ? p.pink : p.world(worldOf(section)!),
                   selected: section == current,
                   onTap: () => onSelected(section),
                 ),
@@ -363,85 +522,84 @@ class _JumpBar extends StatelessWidget {
 }
 
 class _JumpPill extends StatelessWidget {
-  const _JumpPill(this.label, {required this.selected, required this.onTap});
+  const _JumpPill(
+    this.label, {
+    required this.color,
+    required this.selected,
+    required this.onTap,
+  });
 
   final String label;
+  final Color color;
   final bool selected;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final palette = paletteOf(context);
+    final p = paletteOf(context);
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: Container(
-        height: 36,
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         decoration: BoxDecoration(
-          color: selected ? palette.raised : Colors.transparent,
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(
-            color: selected ? palette.lineStrong : palette.line,
-          ),
+          color: selected ? color : p.inset,
+          border: Border.all(color: selected ? p.edge : color, width: 2),
         ),
         child: Text(
-          label,
-          style: bodyStyle(
-            size: 13.5,
-            color: selected ? palette.ink : palette.secondary,
-            weight: selected ? FontWeight.w600 : FontWeight.w500,
-          ),
+          label.toUpperCase(),
+          style: pixelStyle(size: 8, color: selected ? p.onFill(color) : p.ink),
         ),
       ),
     );
   }
 }
 
-/// Phone-size nav drawer: the same section names as the desktop header, laid
-/// out as a vertical list. Opened via the hamburger [_MenuButton] and
-/// registered as `Scaffold.drawer` by `Home`.
+/// Phone nav drawer: every section as a large entry.
 class NavDrawer extends StatelessWidget {
   const NavDrawer({super.key, required this.onSelected});
 
-  /// Called with the section the visitor tapped; the drawer is already
-  /// closed by the time this fires.
   final ValueChanged<SiteSection> onSelected;
 
   @override
   Widget build(BuildContext context) {
-    final palette = paletteOf(context);
+    final p = paletteOf(context);
     final lang = languageOf(context);
     return Drawer(
-      backgroundColor: palette.altBg,
+      backgroundColor: p.deep,
+      shape: Border(right: BorderSide(color: p.edge, width: 3)),
       child: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SizedBox(height: 28),
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 24),
-              child: InitialsMark(size: 36),
-            ),
-            const SizedBox(height: 16),
-            for (final section in SiteSection.values)
-              ListTile(
-                title: Text(
-                  navLabel(lang, section),
-                  style: displayStyle(
-                    size: 30,
-                    color: palette.ink,
-                    weight: FontWeight.w700,
-                    height: 1.1,
-                  ).copyWith(letterSpacing: 0.5),
-                ),
-                onTap: () {
-                  Navigator.of(context).pop();
-                  onSelected(section);
-                },
+        child: MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 1.4,
+          child: ListView(
+            padding: const EdgeInsets.symmetric(vertical: 24),
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Text('MENU', style: pixelStyle(size: 11, color: p.coin)),
               ),
-          ],
+              const SizedBox(height: 12),
+              for (final section in SiteSection.values)
+                ListTile(
+                  leading: Container(
+                    width: 14,
+                    height: 14,
+                    color: worldOf(section) == null
+                        ? p.pink
+                        : p.world(worldOf(section)!),
+                  ),
+                  minLeadingWidth: 14,
+                  title: Text(
+                    navLabel(lang, section),
+                    style: bodyStyle(size: 22, color: p.ink, weight: FontWeight.w700),
+                  ),
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    onSelected(section);
+                  },
+                ),
+            ],
+          ),
         ),
       ),
     );

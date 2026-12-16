@@ -1,11 +1,11 @@
 {
-    "name": "Samuel Rosengarten",
-    "short_name": "Samuel",
+    "name": "Samuel Rosengarten — Portfolio",
+    "short_name": "Samuel Rosengarten",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0a0c10",
-    "theme_color": "#0a0c10",
-    "description": "Portfolio of Samuel Rosengarten: Code Coach, Synapse OS and more.",
+    "background_color": "#0D0A1F",
+    "theme_color": "#FF4F8B",
+    "description": "Samuel Rosengarten's portfolio — a computer programming student at Cégep Édouard-Montpetit, building software after a background in welding and mechanics.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
