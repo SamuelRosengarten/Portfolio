@@ -33,6 +33,10 @@ class ReturnToDungeon extends InheritedWidget {
   bool updateShouldNotify(ReturnToDungeon oldWidget) => false;
 }
 
+/// The dungeon is always lit like night, so its HUD always uses the Night
+/// colours, whatever the page theme.
+const _hud = AppPalette(dark: true);
+
 class _Frame extends ChangeNotifier {
   void ping() => notifyListeners();
 }
@@ -284,7 +288,7 @@ class DungeonSectionState extends State<DungeonSection>
   }
 
   void _use(Prop prop) {
-    final p = paletteOf(context);
+    final p = _hud;
     final s = stringsOf(context);
     switch (prop.kind) {
       case PropKind.portal:
@@ -470,7 +474,7 @@ class DungeonSectionState extends State<DungeonSection>
 
   @override
   Widget build(BuildContext context) {
-    final p = paletteOf(context);
+    final p = _hud;
     final s = stringsOf(context);
     final game = GameScope.of(context);
     final phone = isPhone(context);
@@ -508,7 +512,7 @@ class DungeonSectionState extends State<DungeonSection>
                             painter: DungeonPainter(
                               engine: engine,
                               art: _art,
-                              palette: p,
+                              palette: paletteOf(context),
                               tile: _tile,
                               visited: {...game.visited},
                               repaint: _frame,
@@ -644,7 +648,7 @@ class DungeonSectionState extends State<DungeonSection>
     if (_talk != null || engine.player.moving || _flash != null) return null;
     final prop = engine.nearby;
     if (prop == null) return null;
-    final p = paletteOf(context);
+    final p = _hud;
     final s = stringsOf(context);
     final (
       String name,
@@ -712,7 +716,7 @@ class DungeonSectionState extends State<DungeonSection>
     final age = engine.time - _roomAt;
     if (age > 2.6 || age < 0) return null;
     final a = age < 0.4 ? age / 0.4 : (age > 1.9 ? (2.6 - age) / 0.7 : 1.0);
-    final p = paletteOf(context);
+    final p = _hud;
     final s = stringsOf(context);
     final w = worldOfRoom(_room);
     final name = w != null ? s.worldName(w) : s.roomName(_room.name);
@@ -766,7 +770,7 @@ class DungeonSectionState extends State<DungeonSection>
   }
 
   Widget _dialogue(BuildContext context, _Talk talk) {
-    final p = paletteOf(context);
+    final p = _hud;
     final s = stringsOf(context);
     final phone = isPhone(context);
     final last = talk.page == talk.lines.length - 1;
@@ -948,7 +952,7 @@ class _QuestCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = paletteOf(context);
+    final p = _hud;
     final s = stringsOf(context);
     final w = worldOfRoom(room);
     final color = w != null ? p.world(w) : p.coin;
@@ -1038,7 +1042,7 @@ class _Minimap extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = paletteOf(context);
+    final p = _hud;
     final height = width * DungeonMap.height / DungeonMap.width;
     return ExcludeSemantics(
       child: Container(
@@ -1078,7 +1082,7 @@ class _PromptCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = paletteOf(context);
+    final p = _hud;
     return GestureDetector(
       onTap: onTap,
       child: MouseRegion(
@@ -1218,7 +1222,7 @@ class _PadKeyState extends State<_PadKey> {
 
   @override
   Widget build(BuildContext context) {
-    final p = paletteOf(context);
+    final p = _hud;
     return Semantics(
       button: true,
       label: widget.label,
@@ -1256,7 +1260,7 @@ class _ActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = paletteOf(context);
+    final p = _hud;
     return Semantics(
       button: true,
       label: label,
