@@ -20,22 +20,21 @@ Uri? _focusedLink() {
   return found;
 }
 
-Future<void> _openSection(WidgetTester tester, String label) async {
+Future<void> _open(WidgetTester tester, Finder target) async {
   tester.view.physicalSize = const Size(1400, 1000);
   tester.view.devicePixelRatio = 1.0;
-  addTearDown(tester.view.resetPhysicalSize);
-  addTearDown(tester.view.resetDevicePixelRatio);
+  addTearDown(tester.view.reset);
   await tester.pumpWidget(const MyApp());
   await tester.pump(const Duration(milliseconds: 700));
-  await tester.tap(find.text(label).first);
+  await tester.tap(target);
   await tester.pump();
-  await tester.pump(const Duration(milliseconds: 700));
+  await tester.pump(const Duration(milliseconds: 800));
 }
 
 /// Tabs through the page and returns every distinct link that got focus.
-Future<List<Uri>> _tabThroughLinks(WidgetTester tester) async {
+Future<List<Uri>> _tabThroughLinks(WidgetTester tester, {int presses = 120}) async {
   final seen = <Uri>[];
-  for (var i = 0; i < 40; i++) {
+  for (var i = 0; i < presses; i++) {
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pump();
     final link = _focusedLink();
@@ -58,26 +57,21 @@ void main() {
   });
   tearDown(() => openUrl = original);
 
-  testWidgets('contact cards can be reached with Tab and opened with Enter', (
-    tester,
-  ) async {
-    await _openSection(tester, 'Contact');
+  final contactLinks = [
+    Uri(scheme: 'mailto', path: 'samrosengarten1@gmail.com'),
+    Uri.parse('https://github.com/SamuelRosengarten'),
+    Uri.parse('https://linkedin.com/in/samuel-rosengarten'),
+  ];
 
-    // The whole page is one scroll, so the project buttons come first in tab
-    // order; the contact cards are the mailto link and the two profiles.
-    final contactLinks = {
-      Uri(scheme: 'mailto', path: 'samrosengarten1@gmail.com'),
-      Uri.parse('https://github.com/SamuelRosengarten'),
-      Uri.parse('https://linkedin.com/in/samuel-rosengarten'),
-    };
+  testWidgets('contact entries can be reached with Tab and opened with Enter', (tester) async {
+    await _open(tester, find.text('Contact').first);
+
     final links = (await _tabThroughLinks(tester))
         .where(contactLinks.contains)
         .toList();
-    expect(links, contactLinks.toList());
+    expect(links, contactLinks);
 
-    // Tabbing ended on or past the last card; walk back to the first one and
-    // open it from the keyboard.
-    for (var i = 0; i < 40 && _focusedLink() != links.first; i++) {
+    for (var i = 0; i < 120 && _focusedLink() != links.first; i++) {
       await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
@@ -92,18 +86,16 @@ void main() {
     expect(opened, [links.first, links.first]);
   });
 
-  testWidgets('tapping a contact card opens its link', (tester) async {
-    await _openSection(tester, 'Contact');
+  testWidgets('tapping a contact entry opens its link', (tester) async {
+    await _open(tester, find.text('Contact').first);
     await tester.tap(find.text('github.com/SamuelRosengarten'));
     await tester.pump();
     expect(opened, [Uri.parse('https://github.com/SamuelRosengarten')]);
   });
 
-  testWidgets('contact cards are announced as links with their value', (
-    tester,
-  ) async {
+  testWidgets('contact entries are announced as links with their value', (tester) async {
     final handle = tester.ensureSemantics();
-    await _openSection(tester, 'Contact');
+    await _open(tester, find.text('Contact').first);
     for (final label in [
       'Email: samrosengarten1@gmail.com',
       'GitHub: github.com/SamuelRosengarten',
@@ -124,15 +116,23 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets('the project buttons are keyboard links too', (tester) async {
-    await _openSection(tester, 'Synapse OS');
-    final links = await _tabThroughLinks(tester);
-    expect(
-      links,
-      containsAll([
-        Uri.parse('https://synapse-os.ca'),
-        Uri.parse('https://github.com/SamuelRosengarten/Synapse-OS'),
-      ]),
-    );
+  testWidgets('the public project sites are links; private repos are not linked', (tester) async {
+    await _open(tester, find.text('Worlds').first);
+    for (final label in ['Visit synapse-os.ca', 'Visit sharedcenturies.ca']) {
+      await tester.ensureVisible(find.text(label));
+      await tester.pump();
+      await tester.tap(find.text(label));
+      await tester.pump();
+    }
+    expect(opened, [
+      Uri.parse('https://synapse-os.ca'),
+      Uri.parse('https://sharedcenturies.ca'),
+    ]);
+    final links = tester
+        .widgetList<LinkTarget>(find.byType(LinkTarget, skipOffstage: false))
+        .map((l) => l.uri.toString());
+    for (final link in links) {
+      expect(link, isNot(contains('github.com/SamuelRosengarten/')), reason: link);
+    }
   });
 }

@@ -1,417 +1,458 @@
 import 'package:flutter/material.dart';
 
+import '../game/game_state.dart';
 import '../i18n/strings.dart';
 import '../theme/palette.dart';
-import '../widgets/section_layout.dart';
-import '../widgets/site_header.dart';
+import '../widgets/arcade.dart';
 
-/// Chapter 01, the hero: an oversized serif greeting, a short bio beside an
-/// index of languages and tools, and the four-step path along the bottom.
-class AboutSection extends StatelessWidget {
-  const AboutSection({super.key, required this.onSelected});
+/// The player sprite: a welder with goggles pushed up and a leather apron.
+final List<String> kPlayerSprite = mirrored(const [
+  '...kkk',
+  '..khhh',
+  '.khhhh',
+  '.kgggg',
+  '.kgwgk',
+  '.kssss',
+  '.ksess',
+  '.kssss',
+  '..kssm',
+  '...kss',
+  '..kbbb',
+  '.kbbbo',
+  'kssboo',
+  '.kkooo',
+  '..kook',
+  '..kkk.',
+]);
 
-  /// Scrolls to another section — the hero's two buttons use it.
-  final ValueChanged<SiteSection> onSelected;
+Map<String, Color> playerColors(AppPalette p) => {
+  'k': const Color(0xFF0D0A1F),
+  'h': const Color(0xFF4A3222),
+  'g': p.dark ? const Color(0xFF43C6FF) : const Color(0xFF1C8FD0),
+  'w': Colors.white,
+  's': const Color(0xFFF2C29B),
+  'e': const Color(0xFF0D0A1F),
+  'm': const Color(0xFFC97B63),
+  'b': p.dark ? const Color(0xFFFF4F8B) : const Color(0xFFD6246A),
+  'o': const Color(0xFF8A5A2B),
+};
+
+/// The title screen (one window tall) followed by the player card.
+class AboutSection extends StatefulWidget {
+  const AboutSection({super.key, this.startSignal});
+
+  /// Bumped by `Home` when Enter is pressed on the title screen.
+  final Listenable? startSignal;
+
+  @override
+  State<AboutSection> createState() => _AboutSectionState();
+}
+
+class _AboutSectionState extends State<AboutSection> {
+  final _playerKey = GlobalKey();
+
+  @override
+  void initState() {
+    super.initState();
+    widget.startSignal?.addListener(_start);
+  }
+
+  @override
+  void dispose() {
+    widget.startSignal?.removeListener(_start);
+    super.dispose();
+  }
+
+  void _start() {
+    GameScope.read(context).unlock(Achievement.pressStart);
+    final target = _playerKey.currentContext;
+    if (target == null) return;
+    Scrollable.ensureVisible(
+      target,
+      duration: reduceMotion(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 650),
+      curve: Curves.easeOutCubic,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final phone = isPhone(context);
-    return PageSection(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const _Masthead(),
-          SizedBox(height: phone ? 28 : 40),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final intro = _Intro(onSelected: onSelected);
-              const tools = _ToolIndex();
-              if (constraints.maxWidth >= 880) {
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(flex: 5, child: intro),
-                    const SizedBox(width: 72),
-                    const Expanded(flex: 4, child: tools),
-                  ],
-                );
-              }
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  intro,
-                  SizedBox(height: phone ? 32 : 48),
-                  tools,
-                ],
-              );
-            },
-          ),
-          SizedBox(height: phone ? 36 : 64),
-          const _Path(),
-        ],
-      ),
+    return Column(
+      children: [
+        _TitleScreen(onStart: _start),
+        KeyedSubtree(key: _playerKey, child: const _PlayerCard()),
+      ],
     );
   }
 }
 
-/// Chapter mark, availability, greeting and tagline.
-class _Masthead extends StatelessWidget {
-  const _Masthead();
+class _TitleScreen extends StatelessWidget {
+  const _TitleScreen({required this.onStart});
+
+  final VoidCallback onStart;
 
   @override
   Widget build(BuildContext context) {
-    final palette = paletteOf(context);
+    final p = paletteOf(context);
     final s = stringsOf(context);
     final phone = isPhone(context);
+    final viewport = ViewportHeight.maybeOf(context) ?? 700;
     final width = MediaQuery.sizeOf(context).width;
-    final greeting = phone ? 60.0 : (width * 0.1).clamp(72.0, 148.0);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
+    // Short windows (a laptop with the browser chrome, a phone on its side)
+    // get a tighter title so PRESS START stays above the fold.
+    final short = viewport < 720;
+    final ground = viewport * (short ? 0.16 : 0.28);
+    final big = phone ? 44.0 : (short ? 64.0 : 96.0);
+    final mid = phone ? 26.0 : (short ? 38.0 : 54.0);
+    final gap = short ? 0.6 : 1.0;
+
+    return ConstrainedBox(
+      constraints: BoxConstraints(minHeight: viewport),
+      child: Container(
+        color: p.bg,
+        width: double.infinity,
+        child: Stack(
           children: [
-            MonoLabel('01', size: phone ? 11 : 12),
-            const SizedBox(width: 14),
-            SizedBox(
-              width: phone ? 28 : 56,
-              child: Divider(height: 1, thickness: 1, color: palette.accent),
-            ),
-            const SizedBox(width: 14),
-            Container(
-              width: 7,
-              height: 7,
-              decoration: BoxDecoration(
-                color: const Color(0xFF7FA779),
-                shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFF7FA779).withValues(alpha: 0.5),
-                    blurRadius: 8,
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 10),
-            Flexible(
-              child: Text(
-                s.openToInternships.toUpperCase(),
-                style: monoStyle(
-                  size: phone ? 11 : 12,
-                  color: palette.tertiary,
-                  letterSpacing: 1.2,
+            Positioned.fill(
+              child: Ticking(
+                builder: (context, t) => CustomPaint(
+                  painter: SkyPainter(t: t, palette: p),
                 ),
               ),
             ),
-          ],
-        ),
-        SizedBox(height: phone ? 20 : 28),
-        Text(
-          '${s.heroGreeting}.',
-          style: displayStyle(
-            size: greeting,
-            color: palette.ink,
-            height: 0.95,
-            letterSpacing: phone ? -1.2 : -3,
-          ),
-        ),
-        SizedBox(height: phone ? 6 : 10),
-        Text(
-          s.heroTagline,
-          style: displayStyle(
-            size: (greeting * 0.42).roundToDouble(),
-            color: palette.accentText,
-            height: 1.15,
-            italic: true,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _Intro extends StatelessWidget {
-  const _Intro({required this.onSelected});
-
-  final ValueChanged<SiteSection> onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = paletteOf(context);
-    final s = stringsOf(context);
-    final phone = isPhone(context);
-    final width = MediaQuery.sizeOf(context).width;
-    final buttons = phone
-        ? Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              PillButton(
-                label: s.seeMyWork,
-                filled: true,
-                expand: true,
-                onPressed: () => onSelected(SiteSection.synapseOs),
-              ),
-              const SizedBox(height: 10),
-              PillButton(
-                label: s.getInTouch,
-                expand: true,
-                onPressed: () => onSelected(SiteSection.contact),
-              ),
-            ],
-          )
-        : Wrap(
-            spacing: 12,
-            runSpacing: 12,
-            children: [
-              PillButton(
-                label: s.seeMyWork,
-                filled: true,
-                icon: Icons.arrow_downward_rounded,
-                onPressed: () => onSelected(SiteSection.synapseOs),
-              ),
-              PillButton(
-                label: s.getInTouch,
-                onPressed: () => onSelected(SiteSection.contact),
-              ),
-            ],
-          );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 560),
-          child: Text(
-            s.aboutBio,
-            style: interStyle(
-              size: phone ? 16 : (width * 0.014).clamp(16.0, 19.0),
-              color: palette.secondary,
-              height: 1.65,
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: ground,
+              child: CustomPaint(painter: MountainsPainter(palette: p)),
             ),
-          ),
-        ),
-        SizedBox(height: phone ? 24 : 32),
-        buttons,
-      ],
-    );
-  }
-}
-
-const _tools = [
-  'TypeScript',
-  'Next.js',
-  'SQLite',
-  'Ollama',
-  'Flutter',
-  'Dart',
-  'C#',
-  'Node.js',
-];
-
-/// The languages and tools as a numbered two-column index, ruled like the
-/// contents page of a book.
-class _ToolIndex extends StatelessWidget {
-  const _ToolIndex();
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = paletteOf(context);
-    final s = stringsOf(context);
-    final phone = isPhone(context);
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        MonoLabel(
-          s.languagesAndTools.toUpperCase(),
-          size: phone ? 11 : 12,
-          color: palette.tertiary,
-        ),
-        const SizedBox(height: 14),
-        const Hairline(alpha: 0.2),
-        AutoFitGrid(
-          minItemWidth: 150,
-          spacing: 28,
-          runSpacing: 0,
-          children: [
-            for (var i = 0; i < _tools.length; i++)
-              _ToolEntry(number: i + 1, name: _tools[i]),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-class _ToolEntry extends StatelessWidget {
-  const _ToolEntry({required this.number, required this.name});
-
-  final int number;
-  final String name;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = paletteOf(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 11),
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: palette.surface(0.1))),
-      ),
-      child: Row(
-        children: [
-          Text(
-            number.toString().padLeft(2, '0'),
-            style: monoStyle(size: 11, color: palette.accent),
-          ),
-          const SizedBox(width: 14),
-          Flexible(
-            child: Text(
-              name,
-              overflow: TextOverflow.ellipsis,
-              style: displayStyle(size: 22, color: palette.ink, height: 1.2),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Before / now / next / after: a horizontal timeline on desktop, a vertical
-/// rail on a phone.
-class _Path extends StatelessWidget {
-  const _Path();
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = paletteOf(context);
-    final s = stringsOf(context);
-    final phone = isPhone(context);
-
-    final steps = [
-      (s.pathBefore, s.pathBeforeTitle, s.pathBeforeBody, false),
-      (
-        s.pathNow,
-        phone ? s.pathNowShort : s.pathNowTitle,
-        phone ? null : s.pathNowBody,
-        true,
-      ),
-      (s.pathNext, s.pathNextTitle, s.pathNextBody, false),
-      (s.pathAfter, s.pathAfterTitle, s.pathAfterBody, false),
-    ];
-
-    if (phone) {
-      return Container(
-        padding: const EdgeInsets.only(left: 20),
-        decoration: BoxDecoration(
-          border: Border(left: BorderSide(color: palette.surface(0.16))),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (var i = 0; i < steps.length; i++) ...[
-              if (i > 0) const SizedBox(height: 22),
-              _PathStep(
-                label: '0${i + 1} · ${steps[i].$1}',
-                title: steps[i].$2,
-                body: steps[i].$3,
-                current: steps[i].$4,
-                rail: false,
-              ),
-            ],
-          ],
-        ),
-      );
-    }
-    return AutoFitGrid(
-      minItemWidth: 200,
-      spacing: 0,
-      runSpacing: 28,
-      children: [
-        for (var i = 0; i < steps.length; i++)
-          _PathStep(
-            label: '0${i + 1} · ${steps[i].$1}',
-            title: steps[i].$2,
-            body: steps[i].$3,
-            current: steps[i].$4,
-            rail: true,
-          ),
-      ],
-    );
-  }
-}
-
-class _PathStep extends StatelessWidget {
-  const _PathStep({
-    required this.label,
-    required this.title,
-    required this.body,
-    required this.current,
-    required this.rail,
-  });
-
-  final String label;
-  final String title;
-  final String? body;
-  final bool current;
-
-  /// Draw the dot-and-line timeline above the step (desktop only).
-  final bool rail;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = paletteOf(context);
-    final phone = isPhone(context);
-    return Padding(
-      padding: EdgeInsets.only(right: rail ? 28 : 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (rail) ...[
-            Row(
-              children: [
-                Container(
-                  width: 11,
-                  height: 11,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: current ? palette.accent : palette.bg,
-                    border: Border.all(
-                      color: current ? palette.accent : palette.surface(0.35),
-                      width: 1.5,
+            Positioned(
+              left: pageGutter(width),
+              bottom: ground * 6 / 16,
+              width: phone ? 44 : 64,
+              height: phone ? 58 : 85,
+              child: ExcludeSemantics(
+                child: Ticking(
+                  builder: (context, t) => Transform.translate(
+                    offset: Offset(0, (t * 2).floor().isEven ? 0 : -3),
+                    child: CustomPaint(
+                      painter: SpritePainter(kPlayerSprite, playerColors(p)),
                     ),
                   ),
                 ),
+              ),
+            ),
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                pageGutter(width),
+                (phone ? 48 : 72) * gap,
+                pageGutter(width),
+                ground + 24 * gap,
+              ),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 980),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        s.titleKicker,
+                        textAlign: TextAlign.center,
+                        style: pixelStyle(size: phone ? 8 : 12, color: p.cyan),
+                      ),
+                      SizedBox(height: (phone ? 22 : 32) * gap),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          'SAMUEL',
+                          style: pixelStyle(
+                            size: big,
+                            color: p.ink,
+                            height: 1.1,
+                            shadows: [
+                              Shadow(color: p.pink, offset: Offset(phone ? 4 : 8, phone ? 4 : 8)),
+                            ],
+                          ),
+                        ),
+                      ),
+                      SizedBox(height: (phone ? 10 : 16) * gap),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          'ROSENGARTEN',
+                          style: pixelStyle(
+                            size: mid,
+                            color: p.coin,
+                            height: 1.1,
+                            shadows: [
+                              Shadow(color: p.shadow, offset: Offset(phone ? 3 : 6, phone ? 3 : 6)),
+                            ],
+                          ),
+                        ),
+                      ),
+                      SizedBox(height: (phone ? 28 : 40) * gap),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 620),
+                        child: PixelPanel(
+                          shadow: 6,
+                          padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '▶ ${s.heroGreeting}',
+                                style: bodyStyle(
+                                  size: phone ? 18 : 20,
+                                  color: p.ink,
+                                  weight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                s.heroTagline,
+                                style: bodyStyle(
+                                  size: phone ? 15.5 : 17,
+                                  color: p.dim,
+                                  height: 1.5,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      SizedBox(height: (phone ? 28 : 36) * gap),
+                      PixelButton(
+                        label: s.pressStart,
+                        icon: Icons.play_arrow_rounded,
+                        onPressed: onStart,
+                      ),
+                      const SizedBox(height: 14),
+                      Blink(
+                        child: Text(
+                          s.pressStartHint,
+                          style: pixelStyle(size: 10, color: p.dim),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PlayerCard extends StatelessWidget {
+  const _PlayerCard();
+
+  static const _tools = [
+    'TypeScript',
+    'React',
+    'Next.js',
+    'Flutter',
+    'Dart',
+    'Swift',
+    'SwiftUI',
+    'PostgreSQL',
+    'Supabase',
+    'SQLite',
+    'Tauri',
+    'Ollama',
+    'Three.js',
+    'MapLibre',
+    'Vitest',
+    'Git',
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final p = paletteOf(context);
+    final s = stringsOf(context);
+    final phone = isPhone(context);
+
+    final character = PixelPanel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Eyebrow(s.playerEyebrow, color: p.pink),
+          const SizedBox(height: 16),
+          Center(
+            child: Container(
+              width: 150,
+              height: 150,
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: p.inset,
+                border: Border.all(color: p.edge, width: 3),
+              ),
+              child: ExcludeSemantics(
+                child: CustomPaint(
+                  painter: SpritePainter(kPlayerSprite, playerColors(p)),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 18),
+          Text(
+            'Samuel Rosengarten',
+            style: bodyStyle(size: 22, color: p.ink, weight: FontWeight.w700),
+          ),
+          const SizedBox(height: 6),
+          Text(s.playerClass, style: bodyStyle(size: 15, color: p.dim, height: 1.4)),
+          Text(s.homeBase, style: bodyStyle(size: 15, color: p.dim, height: 1.4)),
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            color: p.mint,
+            child: Text(
+              s.openToInternships,
+              style: pixelStyle(size: 8, color: p.onFill(p.mint), height: 1.6),
+            ),
+          ),
+          const SizedBox(height: 22),
+          Text(s.statsLabel, style: pixelStyle(size: 10, color: p.coin)),
+          const SizedBox(height: 12),
+          for (final (label, value, color) in [
+            (s.statWeb, 0.9, p.pink),
+            (s.statMobile, 0.8, p.cyan),
+            (s.statAi, 0.7, p.world(World.synapse)),
+            (s.statCraft, 1.0, p.coin),
+          ]) ...[
+            Text(label, style: bodyStyle(size: 14, color: p.ink, weight: FontWeight.w500)),
+            const SizedBox(height: 6),
+            SegmentMeter(value: value, color: color),
+            const SizedBox(height: 12),
+          ],
+        ],
+      ),
+    );
+
+    final bio = PixelPanel(
+      child: Text(s.aboutBio, style: bodyStyle(size: phone ? 16 : 17.5, color: p.ink, height: 1.6)),
+    );
+
+    final inventory = PixelPanel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Eyebrow(s.inventoryLabel, color: p.cyan),
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [for (final t in _tools) ItemSlot(t)],
+          ),
+        ],
+      ),
+    );
+
+    final quests = PixelPanel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Eyebrow(s.questLog, color: p.mint),
+          const SizedBox(height: 14),
+          _Quest(status: s.questCleared, color: p.mint, done: true, title: s.pathBeforeTitle, body: s.pathBeforeBody),
+          _Quest(status: s.questActive, color: p.coin, title: s.pathNowTitle, body: s.pathNowBody),
+          _Quest(status: s.questNext, color: p.pink, title: s.pathNextTitle, body: s.pathNextBody),
+          _Quest(status: s.questLocked, color: p.dim, title: s.pathAfterTitle, body: s.pathAfterBody, last: true),
+        ],
+      ),
+    );
+
+    return SectionFrame(
+      background: p.deep,
+      child: phone || MediaQuery.sizeOf(context).width < 980
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                character,
+                const SizedBox(height: 16),
+                bio,
+                const SizedBox(height: 16),
+                inventory,
+                const SizedBox(height: 16),
+                quests,
+              ],
+            )
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(width: 360, child: character),
+                const SizedBox(width: 24),
                 Expanded(
-                  child: Container(height: 1, color: palette.surface(0.14)),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      bio,
+                      const SizedBox(height: 16),
+                      inventory,
+                      const SizedBox(height: 16),
+                      quests,
+                    ],
+                  ),
                 ),
               ],
             ),
-            const SizedBox(height: 18),
-          ],
-          Text(
-            label.toUpperCase(),
-            style: monoStyle(
-              size: phone ? 11 : 11.5,
-              color: current ? palette.accent : palette.tertiary,
-              letterSpacing: 1,
+    );
+  }
+}
+
+class _Quest extends StatelessWidget {
+  const _Quest({
+    required this.status,
+    required this.color,
+    required this.title,
+    required this.body,
+    this.done = false,
+    this.last = false,
+  });
+
+  final String status;
+  final Color color;
+  final String title;
+  final String body;
+  final bool done;
+  final bool last;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = paletteOf(context);
+    return Padding(
+      padding: EdgeInsets.only(bottom: last ? 0 : 14),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 22,
+            height: 22,
+            margin: const EdgeInsets.only(top: 2),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: done ? color : Colors.transparent,
+              border: Border.all(color: color, width: 3),
+            ),
+            child: done
+                ? Text('✓', style: bodyStyle(size: 12, color: p.onFill(color), weight: FontWeight.w900))
+                : null,
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(status, style: pixelStyle(size: 8, color: color)),
+                const SizedBox(height: 4),
+                Text(title, style: bodyStyle(size: 16, color: p.ink, weight: FontWeight.w700)),
+                Text(body, style: bodyStyle(size: 14.5, color: p.dim, height: 1.45)),
+              ],
             ),
           ),
-          SizedBox(height: phone ? 4 : 8),
-          Text(
-            title,
-            style: displayStyle(
-              size: phone ? 22 : 26,
-              color: palette.ink,
-              height: 1.1,
-            ),
-          ),
-          if (body != null) ...[
-            const SizedBox(height: 8),
-            Text(
-              body!,
-              style: interStyle(size: 14, color: palette.tertiary, height: 1.55),
-            ),
-          ],
         ],
       ),
     );

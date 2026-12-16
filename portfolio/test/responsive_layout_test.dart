@@ -57,9 +57,11 @@ void main() {
     await tester.pump();
 
     await tester.tap(find.byIcon(Icons.menu));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 800));
     await tester.tap(find.text('Contact').last);
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 800));
 
     expect(tester.takeException(), isNull);
     expect(find.text("Let's talk."), findsOneWidget);

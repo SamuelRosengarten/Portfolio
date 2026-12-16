@@ -2,77 +2,66 @@ import 'package:flutter/material.dart';
 
 import 'theme_controller.dart';
 
-/// The shared palette every section paints from.
+/// The four projects on the world map, each with its own colour.
+enum World { synapse, centuries, canada, alef }
+
+/// The site's colours, in two modes: Night (dark theme, the default) and Day
+/// (light theme). The same tokens live as variables in the Figma file
+/// "Portfolio — Arcade Redesign", so the design and the code stay in step.
 ///
-/// An editorial, gallery-like scheme: warm near-black in dark mode, parchment
-/// in light mode, and a single brass accent. Keeping these in one place
-/// (instead of each section hardcoding its own hex values) is what keeps the
-/// site consistent.
-const Color kLightBg = Color(0xFFF4EFE6);
-const Color kDarkBg = Color(0xFF0E0D0B);
-const Color kDarkPanelBg = Color(0xFF1A1815);
-const Color kPanelBg = Color(0xFFEBE4D6);
-const Color kInk = Color(0xFF1C1915);
-const Color kGray = Color(0xFF8C8374);
-
-/// Brass — the one accent colour on the site. (Kept under its old name so
-/// existing references keep compiling.)
-const Color kBlue = Color(0xFFD4A24C);
-
-/// Bundles the handful of colours that flip between the site's light and
-/// dark modes, so a section only has to ask "what's my background/ink/
-/// surface right now" instead of branching on [ThemeController.isDark]
-/// everywhere itself.
+/// Every accent has a Day variant that is darker, so text in that colour still
+/// reads on a white panel.
 class AppPalette {
   const AppPalette({required this.dark});
 
   final bool dark;
 
-  /// The page background.
-  Color get bg => dark ? kDarkBg : kLightBg;
+  /// The page background behind everything.
+  Color get bg => dark ? const Color(0xFF0D0A1F) : const Color(0xFFBEE3FF);
 
-  Color get panelBg => dark ? kDarkPanelBg : kPanelBg;
+  /// The background of alternating bands, a step lighter than [bg].
+  Color get deep => dark ? const Color(0xFF18123A) : const Color(0xFFE4F3FF);
 
-  /// Primary text colour: bone on a dark surface, warm near-black on a light one.
-  Color get ink => dark ? const Color(0xFFF1EBDF) : kInk;
+  /// The fill of a [PixelPanel].
+  Color get panel => dark ? const Color(0xFF221A4D) : const Color(0xFFFFFFFF);
 
-  Color get gray => kGray;
+  /// A panel sunk into another panel (inventory slots, the question card).
+  Color get inset => dark ? const Color(0xFF16103A) : const Color(0xFFEFF6FF);
 
-  Color get blue => accent;
+  /// The thick outline around panels and buttons.
+  Color get edge => dark ? const Color(0xFFF5F0FF) : const Color(0xFF1B1340);
 
-  /// The slightly offset band behind alternating chapters.
-  Color get altBg => dark ? const Color(0xFF141210) : const Color(0xFFEFE9DD);
+  /// The hard drop shadow under panels and buttons.
+  Color get shadow => dark ? const Color(0xFF000000) : const Color(0xFF1B1340);
 
-  /// Raised card fill.
-  Color get card => dark ? kDarkPanelBg : const Color(0xFFFBF8F2);
+  /// Primary text.
+  Color get ink => dark ? const Color(0xFFF7F3FF) : const Color(0xFF1B1340);
 
-  /// A step below [card] so cards can sit on it.
-  Color get panel => dark ? const Color(0xFF171512) : const Color(0xFFFBF8F2);
+  /// Secondary text under a heading.
+  Color get dim => dark ? const Color(0xFFB4A9DA) : const Color(0xFF4A3F78);
 
-  /// Body copy under a headline.
-  Color get secondary =>
-      dark ? const Color(0xFFB8AF9F) : const Color(0xFF4D463C);
+  /// Hairlines and empty meter cells.
+  Color get faint => dark ? const Color(0xFF3B3170) : const Color(0xFFC9D8EE);
 
-  /// Small labels and captions.
-  Color get tertiary =>
-      dark ? const Color(0xFF978E7F) : const Color(0xFF6C6356);
+  Color get pink => dark ? const Color(0xFFFF4F8B) : const Color(0xFFD6246A);
+  Color get coin => dark ? const Color(0xFFFFD23F) : const Color(0xFFB7860B);
+  Color get mint => dark ? const Color(0xFF36F1B5) : const Color(0xFF0B8A63);
+  Color get cyan => dark ? const Color(0xFF43C6FF) : const Color(0xFF0A78B0);
+  Color get danger => dark ? const Color(0xFFFF5A5A) : const Color(0xFFC21F1F);
 
-  /// Decorative, lowest-emphasis text.
-  Color get muted => dark ? const Color(0xFF6B6458) : kGray;
+  /// Text drawn on top of a bright accent fill (buttons, world discs).
+  Color get onAccent => const Color(0xFF0D0A1F);
 
-  /// Brand accent. Light mode uses a deeper brass so light text on it passes.
-  Color get accent => dark ? kBlue : const Color(0xFF94661C);
+  /// Text drawn on top of a Day-mode accent fill, which is darker.
+  Color onFill(Color fill) =>
+      fill.computeLuminance() > 0.3 ? const Color(0xFF0D0A1F) : Colors.white;
 
-  /// Text/icon colour that sits on top of [accent].
-  Color get onAccent => dark ? const Color(0xFF14110C) : const Color(0xFFFBF8F2);
-
-  /// Tinted accent text.
-  Color get accentText =>
-      dark ? const Color(0xFFE7C27C) : const Color(0xFF7E5615);
-
-  /// A translucent card/chip fill, bone-on-dark or ink-on-light.
-  Color surface(double alpha) =>
-      (dark ? const Color(0xFFF1EBDF) : kInk).withValues(alpha: alpha);
+  Color world(World w) => switch (w) {
+    World.synapse => dark ? const Color(0xFF9B7BFF) : const Color(0xFF6A45E0),
+    World.centuries => cyan,
+    World.canada => dark ? const Color(0xFFFF4757) : const Color(0xFFC8102E),
+    World.alef => dark ? const Color(0xFFFF9F43) : const Color(0xFFB85C00),
+  };
 }
 
 AppPalette paletteOf(BuildContext context) =>
