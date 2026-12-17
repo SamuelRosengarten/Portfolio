@@ -803,6 +803,78 @@ void main() {
     });
   });
 
+  group('elites', () {
+    DungeonEngine realm() =>
+        DungeonEngine(level: Levels.realm(World.synapse), motion: false);
+
+    test('a volatile elite bursts when it dies and hurts the knight', () {
+      final e = realm();
+      place(e, 5.5, 11.5);
+      final b = inkblotAt(e, 6.2, 11.5)
+        ..affix = Affix.volatile
+        ..hp = 1
+        ..chamber = 0
+        ..cooldown = 99;
+      e.active = 0;
+      e.aimAt(Offset(b.x, b.y));
+      final hp = e.player.hp;
+      e.attack();
+      run(e, 0.3);
+      expect(b.alive, isFalse);
+      // The blast is lit, and warns before it goes off.
+      expect(e.blasts, hasLength(1));
+      expect(e.player.hp, hp);
+      place(e, 5.5, 11.5);
+      run(e, Blast.fuse + 0.1);
+      expect(e.blasts, isEmpty);
+      expect(e.player.hp, hp - 1);
+      expect(e.fx.any((f) => f.kind == FxKind.slam), isTrue);
+    });
+
+    test('the blast misses a knight who steps clear', () {
+      final e = realm();
+      place(e, 5.5, 11.5);
+      final b = inkblotAt(e, 6.2, 11.5)
+        ..affix = Affix.volatile
+        ..hp = 1
+        ..chamber = 0
+        ..cooldown = 99;
+      e.active = 0;
+      e.aimAt(Offset(b.x, b.y));
+      final hp = e.player.hp;
+      e.attack();
+      run(e, 0.3);
+      place(e, 5.5, 11.5 + 3.5);
+      run(e, Blast.fuse + 0.1);
+      expect(e.player.hp, hp);
+    });
+
+    test('a swift elite closes in faster than a plain foot soldier', () {
+      double gap(Affix affix) {
+        final e = realm();
+        place(e, 5.5, 11.5);
+        final b = inkblotAt(e, 11.5, 11.5)
+          ..affix = affix
+          ..chamber = 0
+          ..cooldown = 99;
+        e.active = 0;
+        run(e, 0.5);
+        return (b.x - e.player.x).abs();
+      }
+
+      expect(gap(Affix.swift), lessThan(gap(Affix.none)));
+    });
+
+    test('every chamber after the first holds exactly one elite', () {
+      final e = realm();
+      e.skipToChamber(1);
+      run(e, 2.5);
+      final elites = e.enemies.where((x) => x.elite).toList();
+      expect(elites, hasLength(1));
+      expect(elites.single.kind, EnemyKind.inkblot);
+    });
+  });
+
   test('reduced motion keeps the fight running without effects', () {
     final e = DungeonEngine(level: Levels.realm(World.canada), motion: false);
     run(e, 1.5);

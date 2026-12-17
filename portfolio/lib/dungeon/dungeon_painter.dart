@@ -944,6 +944,7 @@ class DungeonPainter extends CustomPainter {
     }
     _telegraphs(canvas);
     _burning(canvas);
+    _auras(canvas);
     _orbs(canvas);
     _fx(canvas);
     _projectiles(canvas);
@@ -1174,6 +1175,40 @@ class DungeonPainter extends CustomPainter {
   /// What an enemy is about to do, drawn on the floor so it can be dodged.
   void _telegraphs(Canvas canvas) {
     final T = tile;
+    for (final b in engine.blasts) {
+      final r = T * Blast.radius;
+      final c = Offset(b.x * T, b.y * T);
+      const orange = Color(0xFFFF8A3C);
+      final k = b.progress;
+      art.vfx.stamp(
+        canvas,
+        'glow',
+        c,
+        r * 2 * k,
+        r * 1.3 * k,
+        orange,
+        alpha: 0.5 * k,
+      );
+      art.vfx.stamp(
+        canvas,
+        'rune',
+        c,
+        r * 1.9,
+        r * 1.24,
+        orange,
+        alpha: 0.3 + 0.5 * k,
+        turn: t * 1.2,
+      );
+      art.vfx.stamp(
+        canvas,
+        'ring',
+        c,
+        r * 2,
+        r * 1.3,
+        orange,
+        alpha: 0.6 + 0.4 * k,
+      );
+    }
     for (final e in engine.enemies) {
       if (!e.hostile) continue;
       final feet = Offset(e.x * T, e.y * T);
@@ -1283,6 +1318,27 @@ class DungeonPainter extends CustomPainter {
     final alpha = 0.35 + 0.5 * k;
     vfx.beam(canvas, a + n, b + n, width * 0.22, danger, alpha: alpha);
     vfx.beam(canvas, a - n, b - n, width * 0.22, danger, alpha: alpha);
+  }
+
+  /// A coloured ring on the floor under every elite.
+  void _auras(Canvas canvas) {
+    final T = tile;
+    for (final e in engine.enemies) {
+      if (!e.elite || !e.alive || e.state == EnemyState.spawning) continue;
+      final c = Offset(e.x * T, e.y * T);
+      final color = _affixColor(e.affix);
+      art.vfx.stamp(canvas, 'glow', c, T * 1.5, T * 0.8, color, alpha: 0.45);
+      art.vfx.stamp(
+        canvas,
+        'ring',
+        c,
+        T * 1.15,
+        T * 0.6,
+        color,
+        alpha: 0.85,
+        turn: t * (e.affix == Affix.swift ? 2.4 : 0.8),
+      );
+    }
   }
 
   /// Flames licking at every enemy that has been set alight.
@@ -2782,7 +2838,8 @@ class DungeonPainter extends CustomPainter {
   void _bars(Canvas canvas, Offset origin) {
     final T = tile;
     for (final e in engine.enemies) {
-      if (!e.alive || e.passive || e.boss || e.hp >= e.maxHp) continue;
+      if (!e.alive || e.passive || e.boss) continue;
+      if (e.hp >= e.maxHp && !e.elite) continue;
       if (e.state == EnemyState.spawning) continue;
       final top = e.kind == EnemyKind.wisp || e.kind == EnemyKind.sentinel
           ? 1.75
@@ -2799,9 +2856,50 @@ class DungeonPainter extends CustomPainter {
           Rect.fromLTWH(r.left, r.top, w * e.hp / e.maxHp, r.height),
           Radius.circular(T * 0.03),
         ),
-        Paint()..color = const Color(0xFFFF5470),
+        Paint()
+          ..color = e.elite ? _affixColor(e.affix) : const Color(0xFFFF5470),
       );
+      if (e.elite) _tag(canvas, _affixGlyph(e.affix), _affixColor(e.affix), c);
     }
+  }
+
+  static Color _affixColor(Affix a) => switch (a) {
+    Affix.swift => const Color(0xFF7FE8FF),
+    Affix.armoured => const Color(0xFFC9D3E0),
+    Affix.volatile => const Color(0xFFFF9A3C),
+    Affix.none => const Color(0xFFFF5470),
+  };
+
+  static String _affixGlyph(Affix a) => switch (a) {
+    Affix.swift => '»  ELITE',
+    Affix.armoured => '◆  ELITE',
+    Affix.volatile => '✸  ELITE',
+    Affix.none => '',
+  };
+
+  /// A small line of text just above [at], kept so it is laid out once.
+  void _tag(Canvas canvas, String text, Color color, Offset at) {
+    final fs = (tile * 0.17).roundToDouble();
+    final key = 'tag:$text:${color.toARGB32()}:$fs';
+    var tp = _popTextCache[key];
+    if (tp == null) {
+      if (_popTextCache.length > 96) _popTextCache.clear();
+      tp = TextPainter(
+        text: TextSpan(
+          text: text,
+          style: TextStyle(
+            fontSize: fs,
+            fontWeight: FontWeight.w800,
+            color: color,
+            letterSpacing: 1.2,
+            shadows: const [Shadow(color: Colors.black, blurRadius: 4)],
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      _popTextCache[key] = tp;
+    }
+    tp.paint(canvas, at - Offset(tp.width / 2, tp.height + tile * 0.06));
   }
 
   /// Floating damage numbers and combat callouts (`SLAM!`, `REFLECT!`).

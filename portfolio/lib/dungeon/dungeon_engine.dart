@@ -31,6 +31,35 @@ enum Boon {
   static const int maxStacks = 3;
 }
 
+/// What sets an elite foot soldier apart from the rest of its chamber.
+enum Affix {
+  none,
+
+  /// Moves and strikes faster.
+  swift,
+
+  /// Tougher, and not knocked about.
+  armoured,
+
+  /// Bursts when it dies, hurting anyone close.
+  volatile,
+}
+
+/// A volatile elite's last gasp: a circle that goes off after [fuse] seconds.
+class Blast {
+  Blast(this.x, this.y);
+
+  static const double fuse = 0.7;
+  static const double radius = 1.8;
+
+  final double x;
+  final double y;
+  double timer = fuse;
+
+  /// 0 when it is lit, 1 when it goes off.
+  double get progress => (1 - timer / fuse).clamp(0.0, 1.0);
+}
+
 class Hero {
   static const int baseHp = 5;
   static const double radius = 0.28;
@@ -169,6 +198,10 @@ class Enemy {
   /// Remaining time during which hitting a wall from a shield bash causes a
   /// wall-slam.
   double bashKnock = 0;
+
+  /// Elites carry one of these; everything else is [Affix.none].
+  Affix affix = Affix.none;
+  bool get elite => affix != Affix.none;
 
   /// Seconds of burning left, and the time to its next scorch.
   double burn = 0;
@@ -433,6 +466,7 @@ class DungeonEngine {
   final List<Projectile> projectiles = [];
   final List<Pickup> pickups = [];
   final List<Fx> fx = [];
+  final List<Blast> blasts = [];
   final List<Particle> particles = [];
   final List<PopText> pops = [];
   final math.Random _rnd;
@@ -1590,6 +1624,28 @@ class DungeonEngine {
       _updateEnemy(e, dt);
     }
     _updateOrbs(dt);
+    for (final b in blasts) {
+      b.timer -= dt;
+      if (b.timer > 0) continue;
+      fx.add(
+        Fx(
+          FxKind.slam,
+          b.x,
+          b.y,
+          size: Blast.radius,
+          life: 0.45,
+          color: const Color(0xFFFF8A3C),
+        ),
+      );
+      _burst(b.x, b.y - 0.3, ParticleKind.spark, const Color(0xFFFFB05A), 18);
+      if (motion) shake = math.max(shake, 0.12);
+      final dx = player.x - b.x;
+      final dy = player.y - b.y;
+      if (dx * dx + dy * dy < Blast.radius * Blast.radius) {
+        _hurtPlayer(1, b.x, b.y);
+      }
+    }
+    blasts.removeWhere((b) => b.timer <= 0);
     _updateProjectiles(dt);
     _updatePickups(dt);
 
@@ -1828,9 +1884,24 @@ class DungeonEngine {
     gateChamber = i;
     final ch = map.chambers[i];
     final index = map.realm?.index ?? 0;
+    var eliteMade = false;
     for (final s in ch.spawns) {
+      // One foot soldier in every chamber after the first is an elite.
+      final affix = !eliteMade && i >= 1 && s.kind == EnemyKind.inkblot
+          ? Affix.values[1 + (index + i) % 3]
+          : Affix.none;
+      if (affix != Affix.none) eliteMade = true;
       final e = switch (s.kind) {
-        EnemyKind.inkblot => Enemy(s.kind, s.x, s.y, maxHp: 3),
+        EnemyKind.inkblot => Enemy(
+          s.kind,
+          s.x,
+          s.y,
+          maxHp: switch (affix) {
+            Affix.none => 3,
+            Affix.armoured => 7,
+            _ => 5,
+          },
+        ),
         EnemyKind.wisp => Enemy(s.kind, s.x, s.y, maxHp: 2),
         EnemyKind.sentinel => Enemy(
           s.kind,
@@ -1841,6 +1912,7 @@ class DungeonEngine {
         EnemyKind.boss => Enemy(s.kind, s.x, s.y, maxHp: 22 + index * 4),
       };
       e
+        ..affix = affix
         ..chamber = i
         ..timer = 0.7 + _rnd.nextDouble() * 0.5
         ..phase = _rnd.nextDouble() * 6
@@ -1961,11 +2033,14 @@ class DungeonEngine {
     e.hp -= dmg;
     e.flash = 0.14;
     if (e.dummy) e.wobble = (dx.abs() > 0.1 ? dx.sign : 1.0) * 0.45;
-    final k = e.boss ? knock * 0.2 : (e.dummy ? knock * 0.35 : knock);
+    final k = e.boss
+        ? knock * 0.2
+        : (e.dummy || e.affix == Affix.armoured ? knock * 0.35 : knock);
     e.vx += dx * k;
     e.vy += dy * k;
     e.stun = math.max(e.stun, e.boss ? math.min(stun, 0.6) : stun);
     if (interrupt &&
+        e.affix != Affix.armoured &&
         (e.state == EnemyState.windup || e.state == EnemyState.charge)) {
       e.state = EnemyState.recover;
       e.timer = 0.4;
@@ -2050,6 +2125,7 @@ class DungeonEngine {
       shake = math.max(shake, e.boss ? 0.3 : 0.07);
       hitStop = math.max(hitStop, e.boss ? 0.16 : 0.04);
     }
+    if (e.affix == Affix.volatile) blasts.add(Blast(e.x, e.y));
     if (!_chaining) _chainLightning(e);
     onKill?.call(e);
   }
@@ -2318,7 +2394,7 @@ class DungeonEngine {
       case EnemyState.chase:
         if (d < 1.15 && e.cooldown <= 0) {
           e.state = EnemyState.windup;
-          e.timer = 0.5;
+          e.timer = e.affix == Affix.swift ? 0.34 : 0.5;
           e.dur = e.timer;
           e.aimX = dx / d;
           e.aimY = dy / d;
@@ -2329,7 +2405,8 @@ class DungeonEngine {
         final w = math.sin(e.age * 2.4 + e.phase) * 0.45;
         final sx = dx / d + (-dy / d) * w;
         final sy = dy / d + (dx / d) * w;
-        return (sx * (2.5 + index), sy * (2.5 + index));
+        final run = e.affix == Affix.swift ? 1.5 : 1.0;
+        return (sx * (2.5 + index) * run, sy * (2.5 + index) * run);
       case EnemyState.windup:
         e.timer -= dt;
         if (e.timer <= 0) {
