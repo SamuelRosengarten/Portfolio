@@ -611,6 +611,10 @@ class DungeonSectionState extends State<DungeonSection>
   Future<void> _offerBoons() async {
     final run = engine;
     await Future<void>.delayed(const Duration(milliseconds: 1100));
+    // Wait out the pause menu or a dialogue rather than open over them.
+    while (mounted && engine == run && (_paused || _talk != null)) {
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    }
     if (!mounted || engine != run || run.dead || _results != null) return;
     final choices = run.rollBoons();
     if (choices.isEmpty) return;
