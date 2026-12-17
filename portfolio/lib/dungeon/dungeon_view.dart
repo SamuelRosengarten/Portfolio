@@ -113,8 +113,13 @@ class DungeonSection extends StatefulWidget {
   });
 
   final FocusNode focusNode;
-  final ValueChanged<World> onEnterWorld;
-  final VoidCallback onSave;
+
+  /// Opens a realm's project in a window over the game. The game stays
+  /// paused until the returned future completes.
+  final Future<void> Function(World world) onEnterWorld;
+
+  /// Opens the contact window, the same way.
+  final Future<void> Function() onSave;
 
   @override
   State<DungeonSection> createState() => DungeonSectionState();
@@ -124,7 +129,11 @@ class DungeonSectionState extends State<DungeonSection>
     with SingleTickerProviderStateMixin {
   final Set<World> _cleared = {};
   final Set<World> _announcedUnlocks = {};
-  late final DungeonEngine _hub = _attach(DungeonEngine(cleared: _cleared));
+  /// The one knight, handed to every level so boons stay on the character.
+  final Hero _hero = Hero();
+  late final DungeonEngine _hub = _attach(
+    DungeonEngine(cleared: _cleared, hero: _hero),
+  );
   late DungeonEngine engine = _hub;
 
   final DungeonArt _art = DungeonArt();
@@ -140,6 +149,9 @@ class DungeonSectionState extends State<DungeonSection>
   bool _touch = false;
   bool _menuDisabled = false;
   bool _paused = false;
+
+  /// A project window is open over the game.
+  bool _popupOpen = false;
   HeroClass _heroClass = HeroClass.vanguard;
 
   _Talk? _talk;
@@ -287,6 +299,8 @@ class DungeonSectionState extends State<DungeonSection>
     ..onChamberStart = _onChamberStart
     ..onChamberClear = _onChamberClear
     ..onRealmClear = _onRealmClear
+    ..onBossHalf = _onBossHalf
+    ..onLevelUp = _onLevelUp
     ..onKill = _onKill
     ..onCoin = _onCoin
     ..onHurt = _onStateEvent
@@ -479,7 +493,11 @@ class DungeonSectionState extends State<DungeonSection>
 
   void _syncPaused() {
     final p =
-        _talk != null || _paused || _results != null || _boonChoice != null;
+        _talk != null ||
+        _paused ||
+        _popupOpen ||
+        _results != null ||
+        _boonChoice != null;
     engine.paused = p;
     if (p) engine.releaseAll();
   }
@@ -591,6 +609,7 @@ class DungeonSectionState extends State<DungeonSection>
             level: Levels.realm(w),
             motion: _motion,
             cleared: _cleared,
+            hero: _hero,
           )..setHeroClass(_heroClass),
         );
         _syncView();
@@ -641,7 +660,7 @@ class DungeonSectionState extends State<DungeonSection>
     _flashThen(color, () {
       if (!mounted) return;
       _returnToHub(near: w);
-      if (goToProject) widget.onEnterWorld(w);
+      if (goToProject) _showPopup(() => widget.onEnterWorld(w));
     });
   }
 
@@ -691,7 +710,9 @@ class DungeonSectionState extends State<DungeonSection>
     final run = engine;
     await Future<void>.delayed(const Duration(milliseconds: 1100));
     // Wait out the pause menu or a dialogue rather than open over them.
-    while (mounted && engine == run && (_paused || _talk != null)) {
+    while (mounted &&
+        engine == run &&
+        (_paused || _talk != null || _popupOpen)) {
       await Future<void>.delayed(const Duration(milliseconds: 200));
     }
     if (!mounted || engine != run || run.dead || _results != null) return;
@@ -712,6 +733,52 @@ class DungeonSectionState extends State<DungeonSection>
     });
     widget.focusNode.requestFocus();
     _wake();
+  }
+
+  /// Opens a window over the game and keeps the fight frozen until it is
+  /// closed. [open] shows the window and completes when it is dismissed.
+  Future<void> _showPopup(Future<void> Function() open) async {
+    if (_popupOpen) return;
+    setState(() {
+      _popupOpen = true;
+      _syncPaused();
+    });
+    try {
+      await open();
+    } finally {
+      if (mounted) {
+        setState(() {
+          _popupOpen = false;
+          _syncPaused();
+        });
+        widget.focusNode.requestFocus();
+        _wake();
+      }
+    }
+  }
+
+  /// The boss is at half health: stop the fight and put the realm's project
+  /// in a window over the game.
+  void _onBossHalf(Enemy boss) {
+    final w = engine.map.realm;
+    if (!mounted || w == null) return;
+    if (_results != null) return;
+    engine.releaseAll();
+    _showPopup(() => widget.onEnterWorld(w));
+  }
+
+  void _onLevelUp(int level) {
+    if (!mounted) return;
+    final s = stringsOf(context);
+    setState(() {
+      _showBanner(
+        kicker: s.levelUpHint,
+        title: s.levelUpTitle(level),
+        color: _hud.coin,
+        duration: 2.2,
+      );
+    });
+    HapticFeedback.mediumImpact();
   }
 
   void _onRealmClear() {
@@ -786,7 +853,7 @@ class DungeonSectionState extends State<DungeonSection>
         }
       case PropKind.crystal:
         engine.celebrate(prop.at, p.pink);
-        _flashThen(p.pink, widget.onSave);
+        _flashThen(p.pink, () => _showPopup(widget.onSave));
       case PropKind.sage:
         _openTalk(
           _Talk(
@@ -1032,7 +1099,7 @@ class DungeonSectionState extends State<DungeonSection>
                 defaultTargetPlatform == TargetPlatform.android));
     _touch = touch;
     final viewport = ViewportHeight.maybeOf(context) ?? 760;
-    final height = viewport.clamp(460.0, 1000.0);
+    final height = viewport.clamp(420.0, 2000.0);
 
     final playfield = SizedBox(
       height: height,
@@ -1047,6 +1114,7 @@ class DungeonSectionState extends State<DungeonSection>
           final overlayOpen =
               _talk != null ||
               _paused ||
+              _popupOpen ||
               _results != null ||
               _boonChoice != null;
           return Focus(
@@ -1359,16 +1427,7 @@ class DungeonSectionState extends State<DungeonSection>
       ),
     );
 
-    return Column(
-      children: [
-        Semantics(container: true, label: s.dungeonLabel, child: playfield),
-        _SkipBar(
-          cleared: _cleared,
-          onWorld: widget.onEnterWorld,
-          onSave: widget.onSave,
-        ),
-      ],
-    );
+    return Semantics(container: true, label: s.dungeonLabel, child: playfield);
   }
 
   Widget? _prompt(BuildContext context) {
@@ -1843,6 +1902,34 @@ class _QuestCard extends StatelessWidget {
                     color: i < engine.player.hp ? p.pink : p.dim,
                   ),
                 ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                s.levelLabel(engine.player.level),
+                style: hudStyle(size: 11, color: p.coin, letterSpacing: 1),
+              ),
+              const SizedBox(width: 8),
+              SizedBox(
+                width: 84,
+                height: 6,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF241F2E),
+                    border: Border.all(color: p.coin.withValues(alpha: 0.5)),
+                  ),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: FractionallySizedBox(
+                      widthFactor: engine.player.xpFraction,
+                      child: ColoredBox(color: p.coin),
+                    ),
+                  ),
+                ),
+              ),
             ],
           ),
           if (engine.player.boons.isNotEmpty) ...[
@@ -2427,73 +2514,6 @@ class _PromptCard extends StatelessWidget {
                     ),
                   ),
                 ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Plain buttons under the dungeon for anyone who would rather not play.
-class _SkipBar extends StatelessWidget {
-  const _SkipBar({
-    required this.cleared,
-    required this.onWorld,
-    required this.onSave,
-  });
-
-  final Set<World> cleared;
-  final ValueChanged<World> onWorld;
-  final VoidCallback onSave;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = paletteOf(context);
-    final s = stringsOf(context);
-    final width = MediaQuery.sizeOf(context).width;
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: p.deep,
-        border: Border(
-          top: BorderSide(color: p.edge.withValues(alpha: 0.35)),
-          bottom: BorderSide(color: p.edge.withValues(alpha: 0.35)),
-        ),
-      ),
-      padding: EdgeInsets.symmetric(
-        horizontal: pageGutter(width),
-        vertical: 18,
-      ),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: kMaxContentWidth),
-          child: Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(right: 6),
-                child: Text(
-                  s.dungeonSkip,
-                  style: bodyStyle(size: 14.5, color: p.dim),
-                ),
-              ),
-              for (final w in World.values)
-                GameButton(
-                  label: s.worldName(w),
-                  icon: cleared.contains(w) ? Icons.check_circle_outline : null,
-                  compact: true,
-                  color: p.world(w),
-                  onPressed: () => onWorld(w),
-                ),
-              GameButton(
-                label: 'Contact',
-                compact: true,
-                color: p.pink,
-                onPressed: onSave,
               ),
             ],
           ),

@@ -133,26 +133,53 @@ void _drawBloomPicture(
   canvas.restore();
 }
 
-ui.Picture? _shadowPicture;
+final Map<int, ui.Picture> _shadowPictures = {};
 
-ui.Picture _getShadowPicture() {
-  if (_shadowPicture != null) return _shadowPicture!;
+/// A unit-radius soft shadow, darkest [level] eighths at its heart.
+ui.Picture _getShadowPicture(int level) {
+  final cached = _shadowPictures[level];
+  if (cached != null) return cached;
   final rec = ui.PictureRecorder();
   final c = Canvas(rec);
   const r = 100.0;
+  final a = (level / 8).clamp(0.0, 1.0);
   c.drawCircle(
     Offset.zero,
     r,
     Paint()
       ..shader = RadialGradient(
-        colors: [Colors.black, Colors.black.withValues(alpha: 0)],
+        colors: [
+          const Color(0xFF020104).withValues(alpha: a),
+          const Color(0xFF020104).withValues(alpha: a * 0.55),
+          const Color(0xFF020104).withValues(alpha: 0),
+        ],
+        stops: const [0, 0.55, 1],
       ).createShader(Rect.fromCircle(center: Offset.zero, radius: r)),
   );
-  return _shadowPicture = rec.endRecording();
+  return _shadowPictures[level] = rec.endRecording();
 }
 
 final Map<String, ui.Picture> _vignetteCache = {};
 final Map<String, TextPainter> _popTextCache = {};
+
+/// The full-screen atmosphere shader (fog, grain, edge glow). It loads once
+/// in the background; until it has, and wherever shaders are unavailable,
+/// the frame is simply drawn without it.
+class Atmosphere {
+  static ui.FragmentShader? _shader;
+  static bool _tried = false;
+
+  static ui.FragmentShader? get shader {
+    if (!_tried) {
+      _tried = true;
+      ui.FragmentProgram.fromAsset('shaders/atmosphere.frag').then(
+        (p) => _shader = p.fragmentShader(),
+        onError: (Object _) {},
+      );
+    }
+    return _shader;
+  }
+}
 
 /// Paints one frame of the dungeon: the stone, everything standing on it,
 /// the particles, and then the darkness with the lights cut out of it.
@@ -182,6 +209,13 @@ class DungeonPainter extends CustomPainter {
     canvas.clipRect(full);
     canvas.drawRect(full, Paint()..color = const Color(0xFF050409));
 
+    // Heavy blows push the camera in a touch, then let it settle.
+    final zoom = 1 + engine.punch * 0.045;
+    canvas.save();
+    canvas.translate(size.width / 2, size.height / 2);
+    canvas.scale(zoom);
+    canvas.translate(-size.width / 2, -size.height / 2);
+
     var shake = Offset.zero;
     if (engine.shake > 0) {
       final r = math.Random((t * 1000).floor());
@@ -207,7 +241,40 @@ class DungeonPainter extends CustomPainter {
     _bars(canvas, origin);
     _pops(canvas, origin);
     _reticle(canvas, origin);
+    _grade(canvas, size);
+    _atmosphere(canvas, size, origin);
     _vignette(canvas, size);
+    canvas.restore();
+  }
+
+  /// Fog drifting over the floor, film grain and a flash at the edges when
+  /// the knight is hit, from the atmosphere shader.
+  void _atmosphere(Canvas canvas, Size size, Offset origin) {
+    if (!engine.motion) return;
+    final sh = Atmosphere.shader;
+    if (sh == null) return;
+    final tint = map.realm != null
+        ? Color.lerp(palette.world(map.realm!), const Color(0xFFFFFFFF), 0.2)!
+        : const Color(0xFF9C8CFF);
+    final boss = engine.boss;
+    final enraged = boss != null && boss.hp <= boss.maxHp / 2;
+    final c = enraged ? const Color(0xFFFF5A3C) : tint;
+    sh
+      ..setFloat(0, size.width)
+      ..setFloat(1, size.height)
+      ..setFloat(2, t)
+      ..setFloat(3, c.r)
+      ..setFloat(4, c.g)
+      ..setFloat(5, c.b)
+      ..setFloat(6, -origin.dx)
+      ..setFloat(7, -origin.dy)
+      ..setFloat(8, (engine.player.hurt / 0.3).clamp(0.0, 1.0));
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()
+        ..blendMode = BlendMode.screen
+        ..shader = sh,
+    );
   }
 
   // Static layer ---------------------------------------------------------------
@@ -952,31 +1019,83 @@ class DungeonPainter extends CustomPainter {
     _wisp(canvas);
   }
 
+  /// The lights that cast shadows: the lamp wisp, and the braziers of the
+  /// level, in tile units with a strength each.
+  List<(Offset, double)> get _casters {
+    final list = <(Offset, double)>[(engine.wisp, 1.0)];
+    for (final p in map.props) {
+      if (p.kind == PropKind.brazier) {
+        list.add((Offset(p.at.x + 0.5, p.at.y + 0.2), 1.3));
+      }
+    }
+    return list;
+  }
+
+  List<(Offset, double)>? _casterCache;
+  Offset _wispWas = Offset.zero;
+
+  /// A contact shadow right under [feet] and a longer one thrown away from
+  /// the nearby lights, so everything standing on the floor sits in it.
   void _shadow(Canvas canvas, Offset feet, double w, [double a = 0.5]) {
     final T = tile;
-    final lightAt = Offset(engine.wisp.dx * T, engine.wisp.dy * T);
-    final diff = feet - lightAt;
-    final shift = diff.distance > 1.0
-        ? Offset(
-            (diff.dx / diff.distance * 0.1 * T).clamp(-0.12 * T, 0.12 * T),
-            (diff.dy / diff.distance * 0.04 * T).clamp(-0.05 * T, 0.05 * T),
-          )
-        : Offset.zero;
-    final rx = (w * T) / 2;
-    canvas.save();
-    canvas.translate(feet.dx + shift.dx, feet.dy + shift.dy);
-    canvas.scale(rx / 100.0, (rx * 0.34) / 100.0);
-    if (a < 0.99) {
-      canvas.saveLayer(
-        const Rect.fromLTRB(-100, -100, 100, 100),
-        Paint()..color = Color.fromRGBO(0, 0, 0, a.clamp(0.0, 1.0)),
-      );
-      canvas.drawPicture(_getShadowPicture());
-      canvas.restore();
-    } else {
-      canvas.drawPicture(_getShadowPicture());
+    if (_casterCache == null || _wispWas != engine.wisp) {
+      _casterCache = _casters;
+      _wispWas = engine.wisp;
     }
-    canvas.restore();
+    // Sum each light's push away from it, nearer and stronger ones counting
+    // for more.
+    var push = Offset.zero;
+    var strength = 0.0;
+    for (final (at, k) in _casterCache!) {
+      final d = Offset(feet.dx / T - at.dx, feet.dy / T - at.dy);
+      final dist = d.distance;
+      if (dist > 7 || dist < 0.05) continue;
+      final wgt = k / (1 + dist * dist * 0.35);
+      push += d / dist * wgt;
+      strength += wgt;
+    }
+    final rx = (w * T) / 2;
+
+    void ellipse(Offset at, double radiusX, double radiusY, double angle,
+        double alpha) {
+      final level = (alpha.clamp(0.0, 1.0) * 8).round();
+      if (level <= 0) return;
+      canvas.save();
+      canvas.translate(at.dx, at.dy);
+      if (angle != 0) canvas.rotate(angle);
+      canvas.scale(radiusX / 100.0, radiusY / 100.0);
+      canvas.drawPicture(_getShadowPicture(level));
+      canvas.restore();
+    }
+
+    // Cast shadow: stretched along the push, fainter the more lights fight.
+    if (push.distance > 0.02) {
+      final dir = push / push.distance;
+      final len = (0.18 + 0.32 * strength.clamp(0.0, 1.2)) * T;
+      final center = feet + Offset(dir.dx * len * 0.55, dir.dy * len * 0.3);
+      final angle = math.atan2(dir.dy * 0.5, dir.dx);
+      ellipse(center, rx + len * 0.55, rx * 0.4, angle, a * 0.7);
+    } else {
+      ellipse(feet, rx * 1.1, rx * 0.38, 0, a * 0.7);
+    }
+    // Contact shadow: tight and dark where the foot meets the stone.
+    ellipse(feet, rx * 0.62, rx * 0.2, 0, a * 1.5);
+  }
+
+  /// The rim lights on a model standing at [feet]: the warm lamp wisp, and a
+  /// cool wash of the realm's colour from the far side.
+  List<Rim> _rims(Offset feet, {double scale = 1}) {
+    final T = tile;
+    final w = Offset(engine.wisp.dx * T, engine.wisp.dy * T);
+    final d = w - (feet - Offset(0, T * 0.5 * scale));
+    final dist = d.distance;
+    if (dist < 1) return const [];
+    final dir = d / dist;
+    final near = (1 - dist / (T * 7)).clamp(0.0, 1.0);
+    return [
+      Rim(dir, const Color(0xFFFFC77A), 0.55 * near + 0.1),
+      Rim(-dir, _realmColor, 0.28),
+    ];
   }
 
   Color get _realmColor =>
@@ -989,6 +1108,18 @@ class DungeonPainter extends CustomPainter {
     final dead = engine.dead;
     final fall = dead ? (engine.deadT / 0.5).clamp(0.0, 1.0) : 0.0;
 
+    if (!dead) {
+      // The lamp's warmth pooled on the stone around the knight's feet.
+      art.vfx.stamp(
+        canvas,
+        'glow',
+        feet,
+        T * 3.0,
+        T * 1.5,
+        const Color(0xFFFFB45A),
+        alpha: 0.16,
+      );
+    }
     _shadow(canvas, feet, 0.85, dead ? 0.5 * (1 - fall * 0.4) : 0.5);
 
     var opacity = 1.0;
@@ -1009,6 +1140,7 @@ class DungeonPainter extends CustomPainter {
         opacity: opacity,
         flash: const Color(0xFFFF5A5A),
         flashAmount: dead ? 0 : (p.hurt / 0.3) * 0.55,
+        rims: dead ? const [] : _rims(feet),
       );
     } else {
       DungeonModels.drawHero(
@@ -1146,6 +1278,7 @@ class DungeonPainter extends CustomPainter {
         opacity: fade.clamp(0.0, 1.0),
         flash: const Color(0xFFFFFFFF),
         flashAmount: e.alive ? (e.flash / 0.14).clamp(0.0, 1.0) * 0.34 : 0,
+        rims: e.alive && fade > 0.9 ? _rims(feet, scale: _enemyScale(e)) : const [],
       );
       return;
     }
@@ -2571,6 +2704,20 @@ class DungeonPainter extends CustomPainter {
             ..style = PaintingStyle.fill
             ..color = Colors.white.withValues(alpha: a * 0.7);
           canvas.drawCircle(o, p.size * T * 0.45, paint);
+        case ParticleKind.dust:
+          // A soft puff that swells as it thins out.
+          final grow = 1 + (1 - a) * 1.6;
+          art.vfx.stamp(
+            canvas,
+            'smoke',
+            o,
+            p.size * T * 3.2 * grow,
+            p.size * T * 2.2 * grow,
+            p.color,
+            alpha: a * 0.42,
+            turn: p.x * 3,
+            blend: BlendMode.srcOver,
+          );
         case ParticleKind.mote:
           paint
             ..blendMode = BlendMode.plus
@@ -2793,6 +2940,67 @@ class DungeonPainter extends CustomPainter {
     }
   }
 
+  /// A colour grade over the finished frame: the realm's colour washed in
+  /// from one corner and a warm lamp-light from the other, so each realm
+  /// reads as its own place. Recorded once per size and biome.
+  void _grade(Canvas canvas, Size size) {
+    final full = Offset.zero & size;
+    final key =
+        'grade:$_biome:${palette.dark}:${size.width.toInt()}x${size.height.toInt()}';
+    var pic = _vignetteCache[key];
+    if (pic == null) {
+      if (_vignetteCache.length > 8) _vignetteCache.clear();
+      final realm = map.realm;
+      final tint = realm != null
+          ? Color.lerp(palette.world(realm), const Color(0xFF6A7CFF), 0.25)!
+          : const Color(0xFF7A6CFF);
+      final rec = ui.PictureRecorder();
+      final c = Canvas(rec);
+      c.drawRect(
+        full,
+        Paint()
+          ..blendMode = BlendMode.softLight
+          ..shader = LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              tint.withValues(alpha: 0.5),
+              const Color(0x00000000),
+              const Color(0xFFFFB45A).withValues(alpha: 0.4),
+            ],
+            stops: const [0.0, 0.5, 1.0],
+          ).createShader(full),
+      );
+      // Lift the middle a touch so the lit floor glows against the dark.
+      c.drawRect(
+        full,
+        Paint()
+          ..blendMode = BlendMode.plus
+          ..shader = RadialGradient(
+            radius: 0.65,
+            colors: [
+              tint.withValues(alpha: 0.07),
+              const Color(0x00000000),
+            ],
+          ).createShader(full),
+      );
+      pic = _vignetteCache[key] = rec.endRecording();
+    }
+    canvas.drawPicture(pic);
+    // A bloodied boss colours the whole room.
+    final boss = engine.boss;
+    if (engine.motion && boss != null && boss.hp <= boss.maxHp / 2) {
+      canvas.drawRect(
+        full,
+        Paint()
+          ..blendMode = BlendMode.softLight
+          ..color = const Color(0xFFFF2A3A).withValues(
+            alpha: 0.16 + 0.05 * math.sin(t * 3),
+          ),
+      );
+    }
+  }
+
   void _vignette(Canvas canvas, Size size) {
     final full = Offset.zero & size;
     final vKey = '${size.width.toInt()}x${size.height.toInt()}';
@@ -2806,8 +3014,12 @@ class DungeonPainter extends CustomPainter {
         Paint()
           ..shader = RadialGradient(
             radius: 0.9,
-            colors: [Colors.transparent, Colors.black.withValues(alpha: 0.55)],
-            stops: const [0.6, 1],
+            colors: [
+              Colors.transparent,
+              Colors.black.withValues(alpha: 0.28),
+              Colors.black.withValues(alpha: 0.68),
+            ],
+            stops: const [0.5, 0.78, 1],
           ).createShader(full),
       );
       vPic = _vignetteCache[vKey] = rec.endRecording();

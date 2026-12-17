@@ -126,8 +126,19 @@ void main() {
   testWidgets(
     'the public project sites are links; private repos are not linked',
     (tester) async {
-      await _open(tester, find.text('Dungeon').first);
-      for (final label in ['Visit synapse-os.ca', 'Visit sharedcenturies.ca']) {
+      for (final (project, label) in [
+        ('Synapse OS', 'Visit synapse-os.ca'),
+        ('Shared Centuries', 'Visit sharedcenturies.ca'),
+      ]) {
+        if (project == 'Synapse OS') {
+          await _open(tester, find.byTooltip(project));
+        } else {
+          await tester.tap(find.byTooltip('Close').last);
+          await tester.pump(const Duration(milliseconds: 500));
+          await tester.tap(find.byTooltip(project));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 500));
+        }
         await tester.ensureVisible(find.text(label));
         await tester.pump();
         await tester.tap(find.text(label));

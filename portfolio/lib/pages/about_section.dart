@@ -412,6 +412,14 @@ class _ArchPainter extends CustomPainter {
   bool shouldRepaint(_ArchPainter old) => old.dark != dark;
 }
 
+/// The player card on its own, for the About window.
+class PlayerCardWindow extends StatelessWidget {
+  const PlayerCardWindow({super.key});
+
+  @override
+  Widget build(BuildContext context) => const _PlayerCard();
+}
+
 class _PlayerCard extends StatelessWidget {
   const _PlayerCard();
 

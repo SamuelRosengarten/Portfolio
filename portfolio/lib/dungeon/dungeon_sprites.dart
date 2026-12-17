@@ -133,6 +133,7 @@ class SpriteSheet {
     double shade = 1,
     Color? flash,
     double flashAmount = 0,
+    List<Rim> rims = const [],
   }) {
     final c = clips[anim] ?? clips['idle'];
     if (c == null || opacity <= 0) return;
@@ -165,6 +166,43 @@ class SpriteSheet {
       );
     }
     canvas.drawImageRect(c.image, src, dst, paint);
+    // Rim light: the model's edge that faces each light, as a thin crescent.
+    // A flat tint of the silhouette, minus the silhouette nudged away from
+    // the light, leaves just the lit edge.
+    final k = 0.045 * tile / s;
+    for (final r in rims) {
+      if (r.amount <= 0.02) continue;
+      final lx = flip ? -r.toward.dx : r.toward.dx;
+      final ly = r.toward.dy;
+      canvas.saveLayer(
+        dst.inflate(k + 2),
+        Paint()
+          ..blendMode = BlendMode.plus
+          ..color = Color.fromRGBO(
+            255,
+            255,
+            255,
+            (r.amount * opacity).clamp(0.0, 1.0),
+          ),
+      );
+      canvas.drawImageRect(
+        c.image,
+        src,
+        dst,
+        Paint()
+          ..filterQuality = FilterQuality.medium
+          ..colorFilter = ColorFilter.mode(r.color, BlendMode.srcIn),
+      );
+      canvas.drawImageRect(
+        c.image,
+        src,
+        dst.shift(Offset(-lx * k, -ly * k)),
+        Paint()
+          ..filterQuality = FilterQuality.medium
+          ..blendMode = BlendMode.dstOut,
+      );
+      canvas.restore();
+    }
     if (flash != null && flashAmount > 0) {
       canvas.drawImageRect(
         c.image,
@@ -180,6 +218,16 @@ class SpriteSheet {
     }
     canvas.restore();
   }
+}
+
+/// A light catching the edge of a model: which way the light is (a unit
+/// vector on screen), its colour, and how strongly it shows.
+class Rim {
+  const Rim(this.toward, this.color, this.amount);
+
+  final Offset toward;
+  final Color color;
+  final double amount;
 }
 
 /// Loads sheets on first use and keeps them. Until a sheet has arrived,
