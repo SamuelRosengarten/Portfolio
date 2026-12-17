@@ -324,24 +324,33 @@ class DungeonPainter extends CustomPainter {
     canvas.drawPath(floor, stone);
     canvas.save();
     canvas.clipPath(floor);
-    final r = math.Random(map.id.hashCode);
-    final grime = Paint();
-    for (var i = 0; i < map.width * map.height / 18; i++) {
-      final c = Offset(
-        r.nextDouble() * map.width * T,
-        r.nextDouble() * map.height * T,
-      );
-      final rad = T * (1.2 + r.nextDouble() * 2.8);
-      final dark = r.nextDouble() < 0.7;
-      grime.shader = RadialGradient(
-        colors: [
-          (dark ? Colors.black : const Color(0xFFB8A58A)).withValues(
-            alpha: dark ? 0.14 : 0.05,
-          ),
-          Colors.transparent,
-        ],
-      ).createShader(Rect.fromCircle(center: c, radius: rad));
-      canvas.drawCircle(c, rad, grime);
+    // Two broad brightness maps at unrelated scales and angles, so the
+    // stone's own repeat never lines up with anything.
+    final macro = art.vfx.images['macro'];
+    if (macro != null) {
+      final bounds = Rect.fromLTWH(0, 0, map.width * T, map.height * T);
+      for (final (tiles, turn, strength) in const [
+        (17.0, 0.0, 1.0),
+        (6.3, 0.62, 0.8),
+      ]) {
+        final k = T * tiles / macro.width;
+        final m = Matrix4.identity()
+          ..rotateZ(turn)
+          ..scaleByDouble(k, k, 1, 1);
+        canvas.drawRect(
+          bounds,
+          Paint()
+            ..blendMode = BlendMode.modulate
+            ..shader = ImageShader(
+              macro,
+              TileMode.repeated,
+              TileMode.repeated,
+              m.storage,
+              filterQuality: FilterQuality.medium,
+            )
+            ..color = Colors.white.withValues(alpha: strength),
+        );
+      }
     }
     final realm = map.realm;
     if (realm != null) {
