@@ -214,7 +214,8 @@ class DungeonPainter extends CustomPainter {
 
   _StaticLayer _staticLayer(double T) {
     final key =
-        '${map.id}:${T.toStringAsFixed(2)}:${palette.dark}:${art.env.length}';
+        '${map.id}:${T.toStringAsFixed(2)}:${palette.dark}:${art.env.length}:'
+        '${art.vfx.images.containsKey('macro')}';
     final cached = _staticCache[key];
     if (cached != null) return cached;
     if (_staticCache.length >= 6) {
@@ -2871,9 +2872,9 @@ class DungeonPainter extends CustomPainter {
   };
 
   static String _affixGlyph(Affix a) => switch (a) {
-    Affix.swift => '»  ELITE',
-    Affix.armoured => '◆  ELITE',
-    Affix.volatile => '✸  ELITE',
+    Affix.swift => 'SWIFT',
+    Affix.armoured => 'ARMOURED',
+    Affix.volatile => 'VOLATILE',
     Affix.none => '',
   };
 
@@ -2899,7 +2900,9 @@ class DungeonPainter extends CustomPainter {
       )..layout();
       _popTextCache[key] = tp;
     }
-    tp.paint(canvas, at - Offset(tp.width / 2, tp.height + tile * 0.06));
+    // Keep the line under the top of the screen.
+    final y = math.max(at.dy - tp.height - tile * 0.06, 2.0);
+    tp.paint(canvas, Offset(at.dx - tp.width / 2, y));
   }
 
   /// Floating damage numbers and combat callouts (`SLAM!`, `REFLECT!`).
