@@ -17,6 +17,7 @@ import 'dungeon_engine.dart';
 import 'dungeon_map.dart';
 import 'dungeon_painter.dart';
 import 'dungeon_sprites.dart';
+import 'realm_reward_card.dart';
 
 /// Lets a world section send the visitor back into the dungeon. `Home`
 /// provides it.
@@ -173,6 +174,36 @@ class DungeonSectionState extends State<DungeonSection>
         WidgetsBinding.instance.addPostFrameCallback((_) => _enterRealm(w));
       }
     }
+    // --dart-define=DUNGEON_RESULTS=canada opens that realm and shows its
+    // reward card a moment later.
+    const results = String.fromEnvironment('DUNGEON_RESULTS');
+    _devResults = World.values.where((w) => w.name == results).firstOrNull;
+    if (_devResults != null) {
+      final w = _devResults!;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _enterRealm(w));
+    }
+  }
+
+  World? _devResults;
+
+  Future<void> _showDevResults() async {
+    final w = _devResults;
+    if (w == null) return;
+    _devResults = null;
+    await Future<void>.delayed(const Duration(milliseconds: 1500));
+    if (!mounted) return;
+    setState(() {
+      _results = _Results(
+        world: w,
+        elapsed: 142.6,
+        kills: 31,
+        hits: 4,
+        unlockedNext: w.index + 1 < World.values.length
+            ? World.values[w.index + 1]
+            : null,
+      );
+      _syncPaused();
+    });
   }
 
   DungeonEngine _attach(DungeonEngine e) => e
@@ -486,6 +517,7 @@ class DungeonSectionState extends State<DungeonSection>
         );
       });
       _wake();
+      if (_devResults == w) _showDevResults();
     });
   }
 
@@ -1139,8 +1171,12 @@ class DungeonSectionState extends State<DungeonSection>
                     ),
                   if (_results != null)
                     Positioned.fill(
-                      child: _ResultsOverlay(
-                        results: _results!,
+                      child: RealmRewardCard(
+                        world: _results!.world,
+                        elapsed: _results!.elapsed,
+                        kills: _results!.kills,
+                        hits: _results!.hits,
+                        unlockedNext: _results!.unlockedNext,
                         onViewProject: () =>
                             _finishRealm(_results!.world, goToProject: true),
                         onReturnHub: () =>
@@ -2125,133 +2161,6 @@ class _PauseOverlay extends StatelessWidget {
                 icon: Icons.fast_forward_rounded,
                 color: p.coin,
                 onPressed: onSkip,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ResultsOverlay extends StatelessWidget {
-  const _ResultsOverlay({
-    required this.results,
-    required this.onViewProject,
-    required this.onReturnHub,
-  });
-
-  final _Results results;
-  final VoidCallback onViewProject;
-  final VoidCallback onReturnHub;
-
-  String _formatTime(double seconds) {
-    final total = math.max(0, seconds);
-    final mins = total ~/ 60;
-    final secs = (total % 60).toStringAsFixed(1).padLeft(4, '0');
-    return '$mins:$secs';
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final p = _hud;
-    final s = stringsOf(context);
-    final w = results.world;
-    final c = p.world(w);
-
-    Widget stat(String label, String value) => Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-        decoration: BoxDecoration(
-          color: const Color(0xFF110E16),
-          border: Border.all(color: p.edge.withValues(alpha: 0.35)),
-        ),
-        child: Column(
-          children: [
-            Text(
-              label.toUpperCase(),
-              style: hudStyle(size: 10, color: p.dim, letterSpacing: 1.4),
-            ),
-            const SizedBox(height: 4),
-            Text(value, style: displayStyle(size: 20, color: Colors.white)),
-          ],
-        ),
-      ),
-    );
-
-    return Container(
-      color: const Color(0xB3050409),
-      alignment: Alignment.center,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 440),
-        child: GamePanel(
-          glow: c,
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Eyebrow(
-                '${s.worldNumber(w.index + 1)} · ${s.worldName(w)}',
-                color: c,
-              ),
-              const SizedBox(height: 6),
-              Text(
-                s.realmClearedTitle,
-                style: displayStyle(size: 28, color: Colors.white),
-              ),
-              const SizedBox(height: 18),
-              Row(
-                children: [
-                  stat(s.statTime, _formatTime(results.elapsed)),
-                  const SizedBox(width: 8),
-                  stat(s.statDefeated, '${results.kills}'),
-                  const SizedBox(width: 8),
-                  stat(s.statHits, '${results.hits}'),
-                ],
-              ),
-              if (results.unlockedNext != null) ...[
-                const SizedBox(height: 14),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 10,
-                  ),
-                  decoration: BoxDecoration(
-                    color: p.mint.withValues(alpha: 0.1),
-                    border: Border.all(color: p.mint.withValues(alpha: 0.5)),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(Icons.lock_open_rounded, size: 16, color: p.mint),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          '${s.dungeonUnlocked}: ${s.worldName(results.unlockedNext!)}',
-                          style: bodyStyle(
-                            size: 13.5,
-                            color: p.mint,
-                            weight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-              const SizedBox(height: 20),
-              GameButton(
-                label: s.viewProject,
-                icon: Icons.arrow_forward_rounded,
-                color: c,
-                onPressed: onViewProject,
-              ),
-              const SizedBox(height: 10),
-              GameButton(
-                label: s.pauseLeave,
-                icon: Icons.door_back_door_outlined,
-                color: p.dim,
-                onPressed: onReturnHub,
               ),
             ],
           ),

@@ -266,7 +266,7 @@ void main() {
       desktop(tester);
       final dungeon = await start(tester);
       expect(dungeon.engine.player.heroClass, HeroClass.vanguard);
-      expect(find.text('Spear'), findsOneWidget);
+      expect(find.text('Blade'), findsOneWidget);
       expect(find.text('RMB/F'), findsOneWidget);
 
       await tester.sendKeyEvent(LogicalKeyboardKey.digit2);
@@ -284,7 +284,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('class-vanguard')));
       await tester.pump();
       expect(dungeon.engine.player.heroClass, HeroClass.vanguard);
-      expect(find.text('Spear'), findsOneWidget);
+      expect(find.text('Blade'), findsOneWidget);
 
       await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
       await _frames(tester, 2);

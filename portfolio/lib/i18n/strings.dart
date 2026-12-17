@@ -226,7 +226,7 @@ class Strings {
   String get dungeonFellHint => _fr
       ? 'Retour à la dernière porte, la salle est remise à zéro.'
       : 'Back to the last doorway. The room resets.';
-  String get abilitySpear => _fr ? 'Lance' : 'Spear';
+  String get abilityBlade => _fr ? 'Lame' : 'Blade';
   String get abilityDash => _fr ? 'Esquive' : 'Dash';
   String get abilityBash => _fr ? 'Bouclier' : 'Shield bash';
   String get abilityNova => _fr ? "Éclat d'aube" : 'Dawn burst';
@@ -239,7 +239,7 @@ class Strings {
   };
 
   String primaryAbility(HeroClass c) => switch (c) {
-    HeroClass.vanguard => abilitySpear,
+    HeroClass.vanguard => abilityBlade,
     HeroClass.arcanist => _fr ? 'Trait astral' : 'Astral bolt',
     HeroClass.shadow => _fr ? 'Lames jumelles' : 'Twin blades',
   };
@@ -301,6 +301,41 @@ class Strings {
     World.alef => _fr
         ? "Un jeu de donjon où chaque combat est une question de lecture en hébreu."
         : 'A dungeon game where every fight is a Hebrew reading question.',
+  };
+
+  // The relic each realm drops when it is cleared ----------------------------
+
+  String get uniqueDrop => _fr ? 'BUTIN UNIQUE' : 'UNIQUE DROP';
+
+  String relicName(World w) => switch (w) {
+    World.synapse => _fr ? 'La Lanterne du foyer' : 'The Hearthbound Lantern',
+    World.centuries => _fr ? 'Les Chroniques jumelles' : 'The Twin Chronicles',
+    World.canada =>
+      _fr ? 'La Boussole des dix provinces' : 'Compass of the Ten Provinces',
+    World.alef => _fr ? 'Le Chandelier du repos' : 'The Candelabra of Rest',
+  };
+
+  String relicFlavour(World w) => switch (w) {
+    World.synapse => _fr
+        ? "Sa lumière ne quitte jamais la pièce où on l'a allumée."
+        : 'Its light never leaves the room it was lit in.',
+    World.centuries => _fr
+        ? 'Aucune affirmation ne quitte ces pages sans sa preuve.'
+        : 'No claim leaves these pages without its evidence.',
+    World.canada => _fr
+        ? 'Elle se souvient de chaque kilomètre et de chaque réparation.'
+        : 'It remembers every kilometre, and every repair along the way.',
+    World.alef => _fr
+        ? 'Même la série observe le septième jour.'
+        : 'Even the streak keeps the seventh day.',
+  };
+
+  /// What each project offers, the same lines its page lists as loot.
+  List<String> worldLoot(World w) => switch (w) {
+    World.synapse => synLoot,
+    World.centuries => scLoot,
+    World.canada => acLoot,
+    World.alef => adLoot,
   };
 
   // Shared world labels -------------------------------------------------------

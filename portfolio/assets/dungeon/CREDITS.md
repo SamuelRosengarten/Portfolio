@@ -1,6 +1,6 @@
 # Dungeon art credits
 
-Everything in `sprites/`, `props/` and `env/` was rendered in Blender from
+Everything in `sprites/`, `props/`, `relics/` and `env/` was rendered in Blender from
 the sources below with the scripts in `tools/`. Only the rendered pictures
 are kept here, not the source models.
 
@@ -29,6 +29,13 @@ Treasure Chest (Rico Cilliers), Wine Barrel 01 and Wooden Crate 01
 (Kless Gyzen). The pillar, brazier and training dummy were modelled in
 Blender for this project; the pillar wears Poly Haven's Large Sandstone
 Blocks.
+
+## Relics (`relics/`)
+
+The item each realm drops, from [Poly Haven](https://polyhaven.com),
+released under CC0: Brass Diya Lantern (Bhargav Kubal), Book Encyclopedia
+Set 01 (John Malcolm), Seadog's Compass (Benny Weimer) and Brass
+Candleholders (Tina).
 
 ## Stone (`env/`)
 
