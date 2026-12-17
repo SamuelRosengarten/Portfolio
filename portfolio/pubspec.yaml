@@ -64,7 +64,8 @@ flutter:
   uses-material-design: true
 
   shaders:
-    - shaders/atmosphere.frag
+    - shaders/scene.frag
+    - shaders/sprite.frag
 
   assets:
     - assets/shared_centuries/

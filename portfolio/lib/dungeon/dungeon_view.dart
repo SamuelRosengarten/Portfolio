@@ -199,6 +199,10 @@ class DungeonSectionState extends State<DungeonSection>
 
   void _openLabScene() {
     final q = Uri.base.queryParameters;
+    // `&off=rims,light` leaves those passes out, to time what each costs;
+    // `&perf=1` prints frame build and raster times every few seconds.
+    DungeonPainter.labOff = (q['off'] ?? '').split(',').toSet();
+    if (q['perf'] == '1') _reportTimings();
     _labWorld = World.values.where((w) => w.name == q['start']).firstOrNull;
     final w = _labWorld;
     final at = (q['at'] ?? '').split(',').map(double.tryParse).toList();
@@ -214,6 +218,33 @@ class DungeonSectionState extends State<DungeonSection>
         HeroClass.values.where((c) => c.name == q['class']).firstOrNull ??
         _heroClass;
     WidgetsBinding.instance.addPostFrameCallback((_) => _enterRealm(w));
+  }
+
+  void _reportTimings() {
+    final build = <int>[];
+    final raster = <int>[];
+    var since = DateTime.now();
+    SchedulerBinding.instance.addTimingsCallback((timings) {
+      for (final t in timings) {
+        build.add(t.buildDuration.inMicroseconds);
+        raster.add(t.rasterDuration.inMicroseconds);
+      }
+      if (DateTime.now().difference(since).inMilliseconds < 3000) return;
+      since = DateTime.now();
+      String stats(List<int> v) {
+        v.sort();
+        final mean = v.reduce((a, b) => a + b) / v.length / 1000;
+        final p95 = v[(v.length * 0.95).floor().clamp(0, v.length - 1)] / 1000;
+        return 'mean ${mean.toStringAsFixed(2)} p95 ${p95.toStringAsFixed(2)}';
+      }
+      if (build.isNotEmpty) {
+        debugPrint(
+          'PERF n=${build.length} build ${stats(build)} raster ${stats(raster)}',
+        );
+      }
+      build.clear();
+      raster.clear();
+    });
   }
 
   Future<void> _playLabScene() async {
