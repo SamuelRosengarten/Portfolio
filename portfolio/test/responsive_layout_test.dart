@@ -4,8 +4,7 @@ import 'package:portfolio/main.dart';
 
 /// Widths from a small phone to a wide desktop. Layout overflow shows up as a
 /// FlutterError, which the test binding records and [takeException] returns —
-/// the whole page is laid out inside one scroll view, so a single pump covers
-/// every section.
+/// the whole page is the game, so a single pump covers it.
 const _sizes = <String, Size>{
   'small phone': Size(360, 740),
   'phone': Size(390, 844),
@@ -48,7 +47,7 @@ void main() {
     }
   }
 
-  testWidgets('phone: the menu drawer scrolls to a section', (tester) async {
+  testWidgets('phone: the menu drawer opens a window', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);

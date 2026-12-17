@@ -8,12 +8,18 @@ import 'package:portfolio/pages/world_alef.dart';
 GameState _game(WidgetTester tester) =>
     GameScope.read(tester.element(find.byType(Scaffold).first));
 
-Future<void> _start(WidgetTester tester) async {
+/// Starts the app and, given a project's name, opens its window over the game.
+Future<void> _start(WidgetTester tester, [String? project]) async {
   tester.view.physicalSize = const Size(1440, 900);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(const MyApp());
   await tester.pump();
+  if (project != null) {
+    await tester.tap(find.byTooltip(project));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+  }
 }
 
 Future<void> _tapVisible(WidgetTester tester, Finder f) async {
@@ -27,7 +33,7 @@ void main() {
   testWidgets('dispatch: clearing every warning opens the season', (
     tester,
   ) async {
-    await _start(tester);
+    await _start(tester, 'Synapse OS');
     expect(find.text('⚠ 3 warnings'), findsOneWidget);
     expect(
       find.text('⚠ Léa is already on another departure'),
@@ -49,7 +55,7 @@ void main() {
   testWidgets('time warp: seeing all eight eras unlocks the achievement', (
     tester,
   ) async {
-    await _start(tester);
+    await _start(tester, 'Shared Centuries');
     final next = find.bySemanticsLabel('Next era');
     for (var i = 0; i < 7; i++) {
       await _tapVisible(tester, next);
@@ -61,7 +67,7 @@ void main() {
   });
 
   testWidgets('road trip: tapping GAS drives coast to coast', (tester) async {
-    await _start(tester);
+    await _start(tester, 'Across Canada');
     final gas = find.byKey(const ValueKey('gas'));
     await tester.ensureVisible(gas);
     await tester.pump();
@@ -81,7 +87,7 @@ void main() {
   });
 
   testWidgets('road trip: holding the right arrow drives', (tester) async {
-    await _start(tester);
+    await _start(tester, 'Across Canada');
     final gas = find.byKey(const ValueKey('gas'));
     await _tapVisible(tester, gas); // focuses the game
     await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowRight);
@@ -93,7 +99,7 @@ void main() {
   });
 
   testWidgets('letter battle: right answers defeat the Shade', (tester) async {
-    await _start(tester);
+    await _start(tester, 'Alef Delve');
     for (
       var i = 0;
       i < 6 && find.text('SHADE DEFEATED!').evaluate().isEmpty;
@@ -111,7 +117,7 @@ void main() {
   testWidgets('letter battle: three wrong answers lose and name the letter', (
     tester,
   ) async {
-    await _start(tester);
+    await _start(tester, 'Alef Delve');
     for (var i = 0; i < 3; i++) {
       final wrong = find.byWidgetPredicate((w) {
         final key = w.key;
@@ -153,7 +159,7 @@ void main() {
     await tester.pump(const Duration(seconds: 4));
   });
 
-  testWidgets('scrolling through all four worlds unlocks World tour', (
+  testWidgets('opening all four projects unlocks World tour', (
     tester,
   ) async {
     await _start(tester);
@@ -165,7 +171,10 @@ void main() {
     ]) {
       await tester.tap(find.byTooltip(name));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 800));
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.byTooltip('Close').last);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
     }
     expect(_game(tester).visited, hasLength(4));
     expect(_game(tester).unlocked, contains(Achievement.explorer));

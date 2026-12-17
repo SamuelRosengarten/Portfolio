@@ -26,11 +26,6 @@ Future<void> _frames(WidgetTester tester, [int n = 12]) async {
   }
 }
 
-double _pageOffset(WidgetTester tester) => tester
-    .state<ScrollableState>(find.byType(Scrollable).first)
-    .position
-    .pixels;
-
 void main() {
   void desktop(WidgetTester tester) {
     tester.view.physicalSize = const Size(1440, 900);
@@ -41,18 +36,17 @@ void main() {
   Future<DungeonSectionState> start(WidgetTester tester) async {
     await tester.pumpWidget(const MyApp());
     await tester.pump();
-    await tester.tap(find.text('PRESS START'));
-    await tester.pump();
     await tester.pump(const Duration(milliseconds: 800));
     return tester.state<DungeonSectionState>(find.byType(DungeonSection));
   }
 
-  testWidgets('PRESS START hands the keyboard to the dungeon', (tester) async {
+  testWidgets('the game is the whole page and has the keyboard', (tester) async {
     desktop(tester);
     final dungeon = await start(tester);
     expect(FocusManager.instance.primaryFocus?.debugLabel, 'dungeon');
     final y0 = dungeon.engine.player.y;
-    final scroll = _pageOffset(tester);
+    // The dungeon fills the window under the HUD; nothing scrolls beneath it.
+    expect(find.byType(SingleChildScrollView), findsNothing);
 
     await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowDown);
     await _frames(tester, 10);
@@ -65,10 +59,8 @@ void main() {
     await tester.sendKeyUpEvent(LogicalKeyboardKey.keyA);
     expect(dungeon.engine.player.x, lessThan(x0 - 1.0));
 
-    // Arrows and Space play the game; they must not scroll the page.
     await tester.sendKeyEvent(LogicalKeyboardKey.space);
     await _frames(tester, 6);
-    expect(_pageOffset(tester), scroll);
     expect(dungeon.engine.player.dashCd, greaterThan(0));
     expect(tester.takeException(), isNull);
   });
@@ -130,13 +122,14 @@ void main() {
       for (var i = 0; i < 16; i++) {
         await tester.pump(const Duration(milliseconds: 60));
       }
-      expect(tester.getTopLeft(find.byType(SynapseWorld)).dy, lessThan(200));
+      // The project opens in a window over the game, not further down a page.
+      expect(find.byType(SynapseWorld), findsOneWidget);
 
-      // Returning goes back to the hub with the next realm unlocked.
+      // Closing it goes back to the hub with the next realm unlocked.
       await tester.tap(find.text('Back to the dungeon').first);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 800));
-      expect(tester.getTopLeft(find.byType(DungeonSection)).dy, lessThan(200));
+      expect(find.byType(SynapseWorld), findsNothing);
       expect(dungeon.engine.map.isHub, isTrue);
       expect(dungeon.engine.unlocked(World.centuries), isTrue);
       expect(FocusManager.instance.primaryFocus?.debugLabel, 'dungeon');
@@ -180,7 +173,7 @@ void main() {
     expect(find.text('THE ARCHIVIST'), findsNothing);
   });
 
-  testWidgets('the save crystal goes to the contact section', (tester) async {
+  testWidgets('the save crystal opens the contact window', (tester) async {
     desktop(tester);
     final dungeon = await start(tester);
     final crystal = dungeon.engine.map.crystal;
@@ -189,7 +182,8 @@ void main() {
     for (var i = 0; i < 16; i++) {
       await tester.pump(const Duration(milliseconds: 60));
     }
-    expect(tester.getTopLeft(find.byType(ContactSection)).dy, lessThan(400));
+    expect(find.byType(ContactSection), findsOneWidget);
+    expect(dungeon.engine.paused, isTrue);
   });
 
   testWidgets('pause menu in a realm resumes and returns to the hub', (

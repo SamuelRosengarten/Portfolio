@@ -205,6 +205,11 @@ class Strings {
     World.alef => _fr ? "L'Archiviste Creux" : 'The Hollow Archivist',
   };
   String get chamberCleared => _fr ? 'SALLE VIDÉE' : 'CHAMBER CLEARED';
+  String levelUpTitle(int n) => _fr ? 'NIVEAU $n' : 'LEVEL $n';
+  String get levelUpHint => _fr
+      ? 'Santé restaurée · plus vif, plus coriace'
+      : 'Health restored · faster and sharper';
+  String levelLabel(int n) => _fr ? 'NIV $n' : 'LV $n';
   String get realmClearedTitle => _fr ? 'ROYAUME VAINCU' : 'REALM CLEARED';
   String get realmClearedHint => _fr
       ? 'La sortie est ouverte. Franchis-la pour voir le projet.'

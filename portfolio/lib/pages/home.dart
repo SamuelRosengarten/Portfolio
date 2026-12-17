@@ -6,24 +6,27 @@ import 'package:flutter/services.dart';
 
 import '../dungeon/dungeon_view.dart';
 import '../game/game_state.dart';
+import '../i18n/app_language.dart';
 import '../i18n/strings.dart';
 import '../theme/palette.dart';
 import '../widgets/arcade.dart';
 import '../widgets/site_header.dart';
-import 'about_section.dart';
+import 'about_section.dart' show PlayerCardWindow;
 import 'contact_section.dart';
+import 'popups.dart';
 import 'world_alef.dart';
 import 'world_canada.dart';
 import 'world_centuries.dart';
 import 'world_synapse.dart';
 
-/// The whole page: a pinned HUD above one continuously scrolling column of
-/// sections. Picking a section in the HUD (or the drawer on a phone) scrolls to
-/// it, and the HUD highlights whichever section is at the top of the viewport.
+/// The whole page is the game: a pinned HUD above the dungeon, filling the
+/// window. The projects, the player card and the contact card are windows
+/// that open over it, from the HUD, the drawer, a realm's boss at half
+/// health or a cleared realm's exit.
 ///
-/// Home also runs the game layer: it marks worlds as visited as they scroll
-/// into view, shows a toast for each new achievement, and listens for the
-/// secret code.
+/// Home also runs the game layer: it marks worlds as visited as their window
+/// opens, shows a toast for each new achievement, and listens for the secret
+/// code.
 class Home extends StatefulWidget {
   const Home({super.key});
 
@@ -32,15 +35,9 @@ class Home extends StatefulWidget {
 }
 
 class _HomeState extends State<Home> {
-  final _scroll = ScrollController();
-  final _viewportKey = GlobalKey();
-  final _sectionKeys = {for (final s in SiteSection.values) s: GlobalKey()};
-  final _active = ValueNotifier(SiteSection.about);
+  final _active = ValueNotifier(SiteSection.dungeon);
   final _burst = ValueNotifier(0);
-  final _start = ValueNotifier(0);
   final _dungeonFocus = FocusNode(debugLabel: 'dungeon');
-
-  static const _activeThreshold = 140.0;
 
   static const _code = [
     LogicalKeyboardKey.arrowUp,
@@ -55,24 +52,22 @@ class _HomeState extends State<Home> {
     LogicalKeyboardKey.keyA,
   ];
   int _codeProgress = 0;
+  bool _windowOpen = false;
 
   @override
   void initState() {
     super.initState();
-    _scroll.addListener(_updateActive);
-    _active.addListener(_onActiveChanged);
     HardwareKeyboard.instance.addHandler(_onKey);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _dungeonFocus.requestFocus();
+    });
   }
 
   @override
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_onKey);
-    _scroll
-      ..removeListener(_updateActive)
-      ..dispose();
     _active.dispose();
     _burst.dispose();
-    _start.dispose();
     _dungeonFocus.dispose();
     super.dispose();
   }
@@ -80,13 +75,8 @@ class _HomeState extends State<Home> {
   bool _onKey(KeyEvent event) {
     if (event is! KeyDownEvent) return false;
     final key = event.logicalKey;
-    final focus = FocusManager.instance.primaryFocus;
-    if ((key == LogicalKeyboardKey.enter ||
-            key == LogicalKeyboardKey.numpadEnter) &&
-        _active.value == SiteSection.about &&
-        (focus == null || focus is FocusScopeNode)) {
-      _start.value++;
-    }
+    // The first key pressed is the visitor pressing start.
+    GameScope.read(context).unlock(Achievement.pressStart);
     if (key == _code[_codeProgress]) {
       _codeProgress++;
       if (_codeProgress == _code.length) {
@@ -100,58 +90,77 @@ class _HomeState extends State<Home> {
     return false;
   }
 
-  void _onActiveChanged() {
+  /// Opens a window over the game and waits for it to close. Only one at a
+  /// time, and the game takes the keyboard back afterwards.
+  Future<void> _window(
+    SiteSection section,
+    Widget child,
+    Color accent,
+    String label,
+  ) async {
+    if (_windowOpen || !mounted) return;
+    _windowOpen = true;
+    _active.value = section;
     final game = GameScope.read(context);
-    final world = worldOf(_active.value);
+    final world = worldOf(section);
     if (world != null) game.visit(world);
-    if (_active.value == SiteSection.contact) {
-      game.unlock(Achievement.savePoint);
-    }
-  }
-
-  void _updateActive() {
-    final viewport = _viewportKey.currentContext?.findRenderObject();
-    if (viewport is! RenderBox || !viewport.attached || !_scroll.hasClients) {
-      return;
-    }
-    if (_scroll.position.pixels >= _scroll.position.maxScrollExtent - 8) {
-      _active.value = SiteSection.values.last;
-      return;
-    }
-    final viewportTop = viewport.localToGlobal(Offset.zero).dy;
-    var current = SiteSection.about;
-    for (final section in SiteSection.values) {
-      final box = _sectionKeys[section]!.currentContext?.findRenderObject();
-      if (box is! RenderBox || !box.attached) continue;
-      if (box.localToGlobal(Offset.zero).dy - viewportTop <= _activeThreshold) {
-        current = section;
+    if (section == SiteSection.contact) game.unlock(Achievement.savePoint);
+    try {
+      await showGameWindow(
+        context,
+        child: child,
+        accent: accent,
+        label: label,
+      );
+    } finally {
+      _windowOpen = false;
+      if (mounted) {
+        _active.value = SiteSection.dungeon;
+        _dungeonFocus.requestFocus();
       }
     }
-    _active.value = current;
   }
 
-  Future<void> _onSelected(SiteSection section) async {
-    final context = _sectionKeys[section]!.currentContext;
-    if (context == null) return;
-    await Scrollable.ensureVisible(
-      context,
-      duration: reduceMotion(this.context)
-          ? Duration.zero
-          : const Duration(milliseconds: 550),
-      curve: Curves.easeOutCubic,
+  Future<void> _openWorld(World w) {
+    final p = paletteOf(context);
+    final s = stringsOf(context);
+    return _window(sectionOf(w), switch (w) {
+      World.synapse => const SynapseWorld(),
+      World.centuries => const CenturiesWorld(),
+      World.canada => const CanadaWorld(),
+      World.alef => const AlefWorld(),
+    }, p.world(w), s.worldName(w));
+  }
+
+  Future<void> _openContact() {
+    final p = paletteOf(context);
+    return _window(
+      SiteSection.contact,
+      const ContactSection(),
+      p.pink,
+      'Contact',
     );
   }
 
-  /// Scrolls to the dungeon and hands it the keyboard.
-  void _enterDungeon() {
-    _dungeonFocus.requestFocus();
-    _onSelected(SiteSection.dungeon).then((_) {
-      if (mounted) _dungeonFocus.requestFocus();
-    });
+  Future<void> _onSelected(SiteSection section) {
+    final p = paletteOf(context);
+    final w = worldOf(section);
+    if (w != null) return _openWorld(w);
+    switch (section) {
+      case SiteSection.contact:
+        return _openContact();
+      case SiteSection.about:
+        return _window(
+          section,
+          const PlayerCardWindow(),
+          p.coin,
+          navLabel(languageOf(context), section),
+        );
+      default:
+        _dungeonFocus.requestFocus();
+        return Future.value();
+    }
   }
-
-  Widget _keyed(SiteSection s, Widget child) =>
-      KeyedSubtree(key: _sectionKeys[s], child: child);
 
   @override
   Widget build(BuildContext context) {
@@ -167,40 +176,10 @@ class _HomeState extends State<Home> {
                 child: LayoutBuilder(
                   builder: (context, constraints) => ViewportHeight(
                     height: constraints.maxHeight,
-                    child: ReturnToDungeon(
-                      onReturn: _enterDungeon,
-                      child: SingleChildScrollView(
-                        key: _viewportKey,
-                        controller: _scroll,
-                        child: Column(
-                          children: [
-                            _keyed(
-                              SiteSection.about,
-                              AboutSection(
-                                startSignal: _start,
-                                onStart: _enterDungeon,
-                                onSkip: () => _onSelected(SiteSection.synapse),
-                              ),
-                            ),
-                            _keyed(
-                              SiteSection.dungeon,
-                              DungeonSection(
-                                focusNode: _dungeonFocus,
-                                onEnterWorld: (w) => _onSelected(sectionOf(w)),
-                                onSave: () => _onSelected(SiteSection.contact),
-                              ),
-                            ),
-                            _keyed(SiteSection.synapse, const SynapseWorld()),
-                            _keyed(
-                              SiteSection.centuries,
-                              const CenturiesWorld(),
-                            ),
-                            _keyed(SiteSection.canada, const CanadaWorld()),
-                            _keyed(SiteSection.alef, const AlefWorld()),
-                            _keyed(SiteSection.contact, const ContactSection()),
-                          ],
-                        ),
-                      ),
+                    child: DungeonSection(
+                      focusNode: _dungeonFocus,
+                      onEnterWorld: _openWorld,
+                      onSave: _openContact,
                     ),
                   ),
                 ),

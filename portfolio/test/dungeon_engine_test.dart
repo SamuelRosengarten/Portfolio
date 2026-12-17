@@ -886,4 +886,171 @@ void main() {
     expect(e.busy, isTrue);
     expect(math.max(0, e.enemiesLeft), greaterThan(0));
   });
+
+  group('a character that carries over', () {
+    test('boons stay on the hero from one realm to the next and the hub', () {
+      final hero = Hero();
+      final first = DungeonEngine(level: Levels.realm(World.synapse), hero: hero)
+        ..takeBoon(Boon.vitality)
+        ..takeBoon(Boon.keenEdge)
+        ..takeBoon(Boon.keenEdge);
+      first.player.hp = 1;
+
+      final second = DungeonEngine(
+        level: Levels.realm(World.centuries),
+        hero: hero,
+      );
+      expect(identical(second.player, first.player), isTrue);
+      expect(second.player.stacks(Boon.vitality), 1);
+      expect(second.player.stacks(Boon.keenEdge), 2);
+      // Healed and standing at the new spawn, not mid-swing.
+      expect(second.player.hp, second.player.maxHp);
+      expect(second.player.maxHp, Hero.baseHp + 1);
+      expect(second.player.x, second.map.spawn.dx);
+
+      final hub = DungeonEngine(hero: hero);
+      expect(hub.player.stacks(Boon.keenEdge), 2);
+      expect(hub.critChance, closeTo(0.4, 1e-9));
+    });
+
+    test('dying and respawning keeps the boons', () {
+      final e = DungeonEngine(level: Levels.realm(World.synapse), motion: false)
+        ..takeBoon(Boon.fury);
+      e.player.hp = 0;
+      run(e, 4);
+      expect(e.dead, isFalse);
+      expect(e.player.stacks(Boon.fury), 1);
+    });
+
+    test('there are enough chambers for a boon at every step, never empty', () {
+      var offers = 0;
+      for (final w in World.values) {
+        offers += Levels.realm(w).chambers.length - 1;
+      }
+      expect(offers, lessThan(Boon.values.length * Boon.maxStacks));
+    });
+
+    test('enemies grow tougher with each realm', () {
+      expect(DungeonEngine.tierHp(3, 0), 3);
+      var last = 0;
+      for (var tier = 0; tier < World.values.length; tier++) {
+        final hp = DungeonEngine.tierHp(5, tier);
+        expect(hp, greaterThan(last == 0 ? 0 : last));
+        last = hp;
+      }
+      expect(DungeonEngine.tierHp(5, 3), greaterThan(DungeonEngine.tierHp(5, 0)));
+      expect(DungeonEngine.bossHp(1), greaterThan(DungeonEngine.bossHp(0)));
+
+      for (final w in World.values) {
+        final e = DungeonEngine(level: Levels.realm(w), motion: false)
+          ..skipToChamber(Levels.realm(w).chambers.length - 1);
+        run(e, 2);
+        final boss = e.boss;
+        expect(boss, isNotNull, reason: '$w');
+        expect(boss!.maxHp, DungeonEngine.bossHp(w.index), reason: '$w');
+      }
+    });
+  });
+
+  group('the boss at half health', () {
+    DungeonEngine bossFight() {
+      final w = World.synapse;
+      final e = DungeonEngine(level: Levels.realm(w), motion: false)
+        ..skipToChamber(Levels.realm(w).chambers.length - 1);
+      run(e, 2);
+      return e;
+    }
+
+    test('stops the fight once, when it falls to half', () {
+      final e = bossFight();
+      var calls = 0;
+      e.onBossHalf = (_) => calls++;
+      final boss = e.boss!;
+      boss.hp = boss.maxHp ~/ 2 + 2;
+      // One blow lands above half: nothing yet.
+      e.damageForTest(boss, 1);
+      expect(calls, 0);
+      e.damageForTest(boss, 2);
+      expect(boss.hp, lessThanOrEqualTo(boss.maxHp / 2));
+      expect(calls, 1);
+      // Further blows, above or below, never ask again.
+      e.damageForTest(boss, 1);
+      e.damageForTest(boss, 1);
+      expect(calls, 1);
+    });
+
+    test('does not fire for a blow that kills it outright', () {
+      final e = bossFight();
+      var calls = 0;
+      e.onBossHalf = (_) => calls++;
+      final boss = e.boss!..hp = 1;
+      e.damageForTest(boss, 5);
+      expect(boss.alive, isFalse);
+      expect(calls, 0);
+    });
+  });
+
+  group('experience and levels', () {
+    test('kills fill the bar, a full bar is a level, and it heals', () {
+      final e = DungeonEngine(level: Levels.realm(World.synapse), motion: false);
+      final p = e.player;
+      expect(p.level, 1);
+      final levels = <int>[];
+      e.onLevelUp = levels.add;
+      p.hp = 1;
+      final foe = inkblotAt(e, p.x + 1, p.y);
+      e.damageForTest(foe, 99);
+      expect(p.xp, 2);
+      expect(levels, isEmpty);
+      for (var i = 0; i < 4; i++) {
+        e.damageForTest(inkblotAt(e, p.x + 1, p.y), 99);
+      }
+      expect(p.level, 2);
+      expect(levels, [2]);
+      expect(p.hp, p.maxHp);
+      expect(p.xp, lessThan(p.xpNeeded));
+    });
+
+    test('levels carry through realms and make the hero stronger', () {
+      final hero = Hero();
+      final a = DungeonEngine(level: Levels.realm(World.synapse), hero: hero);
+      final base = a.moveSpeed;
+      hero.level = 5;
+      expect(hero.maxHp, Hero.baseHp + 2);
+      expect(a.moveSpeed, greaterThan(base));
+      expect(a.critChance, greaterThan(0));
+      final b = DungeonEngine(level: Levels.realm(World.alef), hero: hero);
+      expect(b.player.level, 5);
+      expect(b.player.hp, b.player.maxHp);
+    });
+
+    test('the level caps and the bar stays full', () {
+      final e = DungeonEngine(motion: false);
+      e.player.level = Hero.maxLevel;
+      e.damageForTest(inkblotAt(e, e.player.x + 1, e.player.y), 99);
+      expect(e.player.level, Hero.maxLevel);
+      expect(e.player.xpFraction, 1.0);
+    });
+  });
+
+  group('combat feel', () {
+    test('a boss kill punches the camera in and slows time, then recovers', () {
+      final w = World.synapse;
+      final e = DungeonEngine(level: Levels.realm(w))
+        ..skipToChamber(Levels.realm(w).chambers.length - 1);
+      run(e, 2);
+      final boss = e.boss!..hp = 1;
+      e.damageForTest(boss, 5);
+      expect(e.punch, greaterThan(0.5));
+      expect(e.slow, greaterThan(0));
+      final t0 = e.time;
+      e.hitStop = 0;
+      run(e, 0.5);
+      // Slowed: less than half a second of game time passed in half a second.
+      expect(e.time - t0, lessThan(0.4));
+      run(e, 3);
+      expect(e.slow, lessThanOrEqualTo(0));
+      expect(e.punch, 0);
+    });
+  });
 }

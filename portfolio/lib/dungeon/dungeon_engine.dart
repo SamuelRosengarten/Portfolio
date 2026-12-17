@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
+
 import '../theme/palette.dart';
 import 'dungeon_map.dart';
 
@@ -77,12 +79,27 @@ class Hero {
 
   int hp = baseHp;
 
-  /// Boons taken in this realm, and how many times each.
+  /// Boons taken so far, and how many times each. They stay with the hero
+  /// through every realm and the hub.
   final Map<Boon, int> boons = {};
 
   int stacks(Boon b) => boons[b] ?? 0;
 
-  int get maxHp => baseHp + stacks(Boon.vitality);
+  /// Experience from the fallen. The level, like the boons, stays with the
+  /// hero through every realm.
+  int level = 1;
+  int xp = 0;
+  static const int maxLevel = 12;
+
+  /// Experience needed to go from [level] to the next.
+  int get xpNeeded => 6 + level * 4;
+
+  /// How full the experience bar is, 0 to 1.
+  double get xpFraction =>
+      level >= maxLevel ? 1.0 : (xp / xpNeeded).clamp(0.0, 1.0);
+
+  /// A heart for every second level.
+  int get maxHp => baseHp + stacks(Boon.vitality) + (level - 1) ~/ 2;
 
   /// Seconds of invulnerability left, and the red flash after a hit.
   double invuln = 0;
@@ -120,6 +137,25 @@ class Hero {
 
   /// Walk cycle, advanced by distance travelled.
   double walk = 0;
+
+  /// Clears what belongs to a single moment (a swing, a dash, a hit) and
+  /// heals, for stepping into a new level. Boons and class are kept.
+  void settle() {
+    hp = maxHp;
+    vx = 0;
+    vy = 0;
+    invuln = 0;
+    hurt = 0;
+    dashT = 0;
+    dashCd = 0;
+    bashT = 99;
+    bashCd = 0;
+    attackT = 99;
+    combo = -1;
+    comboWindow = 0;
+    hitDone = true;
+    ultT = 99;
+  }
 
   bool get dashing => dashT > 0;
   bool get attacking => attackT < attackDur;
@@ -198,6 +234,9 @@ class Enemy {
   /// Remaining time during which hitting a wall from a shield bash causes a
   /// wall-slam.
   double bashKnock = 0;
+
+  /// Whether the boss has already been stopped at half health.
+  bool halfShown = false;
 
   /// Elites carry one of these; everything else is [Affix.none].
   Affix affix = Affix.none;
@@ -356,7 +395,7 @@ class Decal {
   double age = 0;
 }
 
-enum ParticleKind { ember, spark, ink, sparkle, mote, swirl }
+enum ParticleKind { ember, spark, ink, sparkle, mote, swirl, dust }
 
 class Particle {
   Particle({
@@ -420,10 +459,13 @@ class DungeonEngine {
     this.motion = true,
     Set<World>? cleared,
     int seed = 5,
+    Hero? hero,
   }) : map = level ?? Levels.hub,
        cleared = cleared ?? {},
+       player = hero ?? Hero(),
        _rnd = math.Random(seed) {
     player
+      ..settle()
       ..x = map.spawn.dx
       ..y = map.spawn.dy;
     for (final c in map.coins) {
@@ -461,7 +503,9 @@ class DungeonEngine {
   /// The realms beaten so far. Shared with whoever owns the run.
   final Set<World> cleared;
 
-  final Hero player = Hero();
+  /// The knight. One [Hero] can be handed from level to level, so the boons
+  /// taken in one realm stay on the character in the next.
+  final Hero player;
   final List<Enemy> enemies = [];
   final List<Projectile> projectiles = [];
   final List<Pickup> pickups = [];
@@ -485,6 +529,13 @@ class DungeonEngine {
     decals.add(Decal(x, y, size, scorch: scorch, variant: _rnd.nextInt(4)));
     if (decals.length > Decal.cap) decals.removeAt(0);
   }
+
+  /// A short camera punch-in after a heavy blow, 0 to 1, for the painter.
+  double punch = 0;
+
+  /// Seconds of slow motion left and how fast time runs during it.
+  double slow = 0;
+  double slowScale = 1;
 
   /// The hero shrugs off every blow. Only the screenshot lab sets this.
   bool immortal = false;
@@ -535,7 +586,7 @@ class DungeonEngine {
       };
 
   double get moveSpeed =>
-      (1 + 0.1 * player.stacks(Boon.swiftness)) *
+      (1 + 0.1 * player.stacks(Boon.swiftness) + 0.012 * (player.level - 1)) *
       switch (player.heroClass) {
         HeroClass.vanguard => 5.0,
         HeroClass.arcanist => 4.85,
@@ -546,7 +597,8 @@ class DungeonEngine {
   double get heartChance => 0.14 + 0.12 * player.stacks(Boon.bloodthirst);
 
   /// The chance one of the hero's blows lands a critical, adding one damage.
-  double get critChance => 0.2 * player.stacks(Boon.keenEdge);
+  double get critChance =>
+      0.2 * player.stacks(Boon.keenEdge) + 0.015 * (player.level - 1);
 
   /// How far the circling stones have turned, in radians.
   double orbitAngle = 0;
@@ -710,7 +762,13 @@ class DungeonEngine {
   void Function(int chamber)? onChamberStart;
   void Function(int chamber)? onChamberClear;
   void Function()? onRealmClear;
+
+  /// The realm's boss has just dropped to half health, once per boss.
+  void Function(Enemy boss)? onBossHalf;
   void Function(Enemy e)? onKill;
+
+  /// The hero has just reached [level].
+  void Function(int level)? onLevelUp;
   void Function()? onCoin;
   void Function()? onHurt;
   void Function()? onDeath;
@@ -1604,9 +1662,14 @@ class DungeonEngine {
   /// units, so ambient particles are only made where someone can see them.
   void tick(double dt, [Rect? view]) {
     if (paused) return;
+    punch = math.max(0, punch - dt * 5);
     if (hitStop > 0) {
       hitStop -= dt;
       return;
+    }
+    if (slow > 0) {
+      slow -= dt;
+      dt *= slowScale;
     }
     time += dt;
     if (!map.isHub && !realmCleared) elapsed += dt;
@@ -1691,6 +1754,10 @@ class DungeonEngine {
       p.y += p.vy * dt;
       if (p.kind == ParticleKind.ink || p.kind == ParticleKind.spark) {
         p.vx *= 1 - dt * 2;
+      } else if (p.kind == ParticleKind.dust) {
+        final drag = math.exp(-dt * 3.5);
+        p.vx *= drag;
+        p.vy *= drag;
       }
     }
     particles.removeWhere((p) => p.life <= 0);
@@ -1781,6 +1848,7 @@ class DungeonEngine {
     if ((o.dx - from.dx - p.vx * dt).abs() > 1e-4) p.vx *= 0.3;
     if ((o.dy - from.dy - p.vy * dt).abs() > 1e-4) p.vy *= 0.3;
     p.walk += p.speed * dt;
+    _kickUpDust(dt);
     if (p.attacking || p.bashing || p.ultT < 0.5) {
       p.face = p.aim;
     } else if (p.dashing && (p.dashDx != 0 || p.dashDy != 0)) {
@@ -1792,6 +1860,45 @@ class DungeonEngine {
     _touchProps(i);
     _collect();
   }
+
+  double _dustT = 0;
+
+  /// Puffs of dust off the knight's heels while running, thicker in a dash.
+  void _kickUpDust(double dt) {
+    final p = player;
+    if (!motion || dead || p.speed < 2.0) {
+      _dustT = 0;
+      return;
+    }
+    _dustT -= dt;
+    if (_dustT > 0) return;
+    _dustT = p.dashing ? 0.025 : 0.13;
+    final away = math.atan2(p.vy, p.vx) + math.pi;
+    final spread = (_rnd.nextDouble() - 0.5) * 1.2;
+    particles.add(
+      Particle(
+        kind: ParticleKind.dust,
+        x: p.x + (_rnd.nextDouble() - 0.5) * 0.18,
+        y: p.y - 0.03,
+        vx: math.cos(away + spread) * (0.3 + _rnd.nextDouble() * 0.5),
+        vy: math.sin(away + spread) * 0.2 - 0.25,
+        life: 0.45 + _rnd.nextDouble() * 0.3,
+        size: p.dashing ? 0.14 : 0.1,
+        color: map.realm == null
+            ? const Color(0xFFB8AEC4)
+            : Color.lerp(const Color(0xFFB8AEC4), _dustTint, 0.35)!,
+      ),
+    );
+    if (particles.length > 400) particles.removeAt(0);
+  }
+
+  Color get _dustTint => switch (map.realm) {
+    World.synapse => const Color(0xFF8C7AD6),
+    World.centuries => const Color(0xFF7AA0D6),
+    World.canada => const Color(0xFFA9D2E8),
+    World.alef => const Color(0xFFD6A46A),
+    null => const Color(0xFFB8AEC4),
+  };
 
   /// Walking into a portal or the crystal uses it, like a doorway.
   void _touchProps(Offset input) {
@@ -1859,6 +1966,14 @@ class DungeonEngine {
 
   // Chambers --------------------------------------------------------------------
 
+  /// Boons carry from realm to realm, so the enemies grow with the realm:
+  /// [base] health gains 30% for every realm already behind the knight.
+  static int tierHp(int base, int tier) => (base * (1 + 0.3 * tier)).round();
+
+  /// A realm's boss: tougher than the chambers before it, and than the
+  /// previous realm's.
+  static int bossHp(int tier) => 28 + tier * 8;
+
   void _updateChambers() {
     if (map.chambers.isEmpty) return;
     if (active < 0 && !dead && time > 1.0) {
@@ -1884,32 +1999,34 @@ class DungeonEngine {
     gateChamber = i;
     final ch = map.chambers[i];
     final index = map.realm?.index ?? 0;
-    var eliteMade = false;
+    var elites = 0;
+    // One foot soldier in every chamber after the first is an elite, and the
+    // last two realms field a second.
+    final eliteCap = index >= 2 ? 2 : 1;
     for (final s in ch.spawns) {
-      // One foot soldier in every chamber after the first is an elite.
-      final affix = !eliteMade && i >= 1 && s.kind == EnemyKind.inkblot
-          ? Affix.values[1 + (index + i) % 3]
+      final affix = elites < eliteCap && i >= 1 && s.kind == EnemyKind.inkblot
+          ? Affix.values[1 + (index + i + elites) % 3]
           : Affix.none;
-      if (affix != Affix.none) eliteMade = true;
+      if (affix != Affix.none) elites++;
       final e = switch (s.kind) {
         EnemyKind.inkblot => Enemy(
           s.kind,
           s.x,
           s.y,
-          maxHp: switch (affix) {
+          maxHp: tierHp(switch (affix) {
             Affix.none => 3,
             Affix.armoured => 7,
             _ => 5,
-          },
+          }, index),
         ),
-        EnemyKind.wisp => Enemy(s.kind, s.x, s.y, maxHp: 2),
+        EnemyKind.wisp => Enemy(s.kind, s.x, s.y, maxHp: tierHp(2, index)),
         EnemyKind.sentinel => Enemy(
           s.kind,
           s.x,
           s.y,
-          maxHp: 5 + (index > 1 ? 1 : 0),
+          maxHp: tierHp(5, index),
         ),
-        EnemyKind.boss => Enemy(s.kind, s.x, s.y, maxHp: 22 + index * 4),
+        EnemyKind.boss => Enemy(s.kind, s.x, s.y, maxHp: bossHp(index)),
       };
       e
         ..affix = affix
@@ -1996,6 +2113,11 @@ class DungeonEngine {
 
   // Enemies ---------------------------------------------------------------------
 
+  /// For tests: one plain blow on [e].
+  @visibleForTesting
+  void damageForTest(Enemy e, int dmg) =>
+      _damageEnemy(e, dmg, 0, 0, 0, charge: false, piercing: true);
+
   void _damageEnemy(
     Enemy e,
     int dmg,
@@ -2032,6 +2154,9 @@ class DungeonEngine {
     }
     e.hp -= dmg;
     e.flash = 0.14;
+    if (motion && !e.dummy && !e.passive) {
+      punch = math.max(punch, crit ? 0.55 : (e.boss ? 0.3 : 0.16));
+    }
     if (e.dummy) e.wobble = (dx.abs() > 0.1 ? dx.sign : 1.0) * 0.45;
     final k = e.boss
         ? knock * 0.2
@@ -2082,7 +2207,17 @@ class DungeonEngine {
         player.charge + ((e.hp <= 0 ? 16 : 9) + bonus) * fury,
       );
     }
-    if (e.hp <= 0) _kill(e);
+    if (e.hp <= 0) {
+      _kill(e);
+    } else if (e.boss && !e.halfShown && e.hp <= e.maxHp / 2) {
+      e.halfShown = true;
+      _pop('HALF WAY!', e.x, e.y - 2.2, const Color(0xFFFFD55A), scale: 1.3);
+      if (motion) {
+        shake = math.max(shake, 0.35);
+        punch = math.max(punch, 0.8);
+      }
+      onBossHalf?.call(e);
+    }
   }
 
   void _kill(Enemy e) {
@@ -2124,10 +2259,68 @@ class DungeonEngine {
     if (motion) {
       shake = math.max(shake, e.boss ? 0.3 : 0.07);
       hitStop = math.max(hitStop, e.boss ? 0.16 : 0.04);
+      punch = math.max(punch, e.boss ? 0.9 : 0.3);
+      if (e.boss) _slowMo(0.9, 0.22);
     }
+    if (!e.passive) _gainXp(_xpFor(e));
     if (e.affix == Affix.volatile) blasts.add(Blast(e.x, e.y));
     if (!_chaining) _chainLightning(e);
     onKill?.call(e);
+  }
+
+  /// Time runs at [scale] for [seconds], for a moment worth savouring.
+  void _slowMo(double seconds, double scale) {
+    if (!motion) return;
+    slow = math.max(slow, seconds);
+    slowScale = scale;
+  }
+
+  /// What a fallen enemy is worth, and a little more deeper in.
+  int _xpFor(Enemy e) {
+    final base = switch (e.kind) {
+      EnemyKind.boss => 24,
+      EnemyKind.sentinel => 4,
+      EnemyKind.wisp => 2,
+      EnemyKind.inkblot => e.elite ? 5 : 2,
+    };
+    return base + (map.realm?.index ?? 0) ~/ 2 * (e.boss ? 0 : 1);
+  }
+
+  /// Adds experience, with a level-up (or several) when the bar fills.
+  void _gainXp(int n) {
+    final p = player;
+    if (p.level >= Hero.maxLevel || n <= 0) return;
+    p.xp += n;
+    while (p.level < Hero.maxLevel && p.xp >= p.xpNeeded) {
+      p.xp -= p.xpNeeded;
+      p.level++;
+      p.hp = p.maxHp;
+      _pop('LEVEL UP!', p.x, p.y - 1.6, const Color(0xFFFFD55A), scale: 1.5);
+      _burst(p.x, p.y - 0.5, ParticleKind.sparkle, const Color(0xFFFFE08A), 36);
+      fx.add(
+        Fx(
+          FxKind.ring,
+          p.x,
+          p.y,
+          life: 0.7,
+          size: 2.8,
+          color: const Color(0xFFFFD55A),
+        ),
+      );
+      fx.add(
+        Fx(
+          FxKind.nova,
+          p.x,
+          p.y,
+          life: 0.5,
+          size: 2.0,
+          color: const Color(0xFFFFD55A),
+        ),
+      );
+      if (motion) punch = math.max(punch, 0.5);
+      onLevelUp?.call(p.level);
+    }
+    if (p.level >= Hero.maxLevel) p.xp = 0;
   }
 
   /// Stormcall: the dead enemy's last spark leaps to the nearest living ones.
@@ -2244,6 +2437,7 @@ class DungeonEngine {
     if (motion) {
       shake = math.max(shake, 0.18);
       hitStop = math.max(hitStop, 0.06);
+      punch = math.max(punch, 0.6);
     }
     _burst(p.x, p.y - 0.5, ParticleKind.spark, const Color(0xFFFF7A9A), 12);
     onHurt?.call();
@@ -2781,7 +2975,7 @@ class DungeonEngine {
         if (_solid(x.floor(), y.floor())) continue;
         if ((x - player.x).abs() + (y - player.y).abs() < 4) continue;
         final kind = wisp && i == 0 ? EnemyKind.wisp : EnemyKind.inkblot;
-        final e = Enemy(kind, x, y, maxHp: kind == EnemyKind.wisp ? 2 : 3)
+        final e = Enemy(kind, x, y, maxHp: tierHp(kind == EnemyKind.wisp ? 2 : 3, map.realm?.index ?? 0))
           ..chamber = boss.chamber
           ..phase = _rnd.nextDouble() * 6;
         enemies.add(e);

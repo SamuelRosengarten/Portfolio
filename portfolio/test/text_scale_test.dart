@@ -3,8 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:portfolio/main.dart';
 
 /// People who raise their system font size must still be able to read every
-/// section without anything painting outside its box. A section is allowed to
-/// scroll (SectionShell falls back to that), but must not overflow.
+/// section without anything painting outside its box. Each window is allowed to
+/// scroll, but nothing may overflow.
 void main() {
   for (final scale in [1.3, 1.6, 2.0]) {
     for (final size in [
@@ -27,14 +27,24 @@ void main() {
           expect(tester.takeException(), isNull, reason: 'About (initial)');
 
           final mobile = size.width < 600;
-          for (final label in ['Dungeon', 'Contact', 'About']) {
+          for (final label in [
+            'Synapse OS',
+            'Shared Centuries',
+            'Across Canada',
+            'Alef Delve',
+            'Contact',
+            'About',
+          ]) {
             if (mobile) {
               await tester.tap(find.byIcon(Icons.menu));
               await tester.pump();
               await tester.pump(const Duration(milliseconds: 300));
               await tester.tap(find.text(label).last);
             } else {
-              await tester.tap(find.text(label).first);
+              final named = find.byTooltip(label);
+              await tester.tap(
+                named.evaluate().isNotEmpty ? named : find.text(label).first,
+              );
             }
             await tester.pump();
             await tester.pump(const Duration(milliseconds: 700));
@@ -43,6 +53,10 @@ void main() {
               isNull,
               reason: '$label at ${scale}x',
             );
+            // Each project opens in a window; close it before the next.
+            await tester.tap(find.byTooltip('Close').last);
+            await tester.pump();
+            await tester.pump(const Duration(milliseconds: 700));
           }
           await tester.pump(const Duration(milliseconds: 700));
         },

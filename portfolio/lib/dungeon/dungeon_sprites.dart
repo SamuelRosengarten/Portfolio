@@ -59,6 +59,7 @@ class SpriteSheet {
 
   void dispose() {
     for (final c in clips.values) {
+      SpriteShading.forget(c.image);
       c.image.dispose();
     }
   }
@@ -133,9 +134,11 @@ class SpriteSheet {
     double shade = 1,
     Color? flash,
     double flashAmount = 0,
+    List<Rim> rims = const [],
+    SpriteLook look = const SpriteLook(),
   }) {
     final c = clips[anim] ?? clips['idle'];
-    if (c == null || opacity <= 0) return;
+    if (c == null || opacity <= 0 || look.burn >= 1) return;
     final step = 2 * math.pi / dirs;
     var d = (angle / step).round() % dirs;
     if (d < 0) d += dirs;
@@ -151,6 +154,22 @@ class SpriteSheet {
     final dst = Rect.fromLTWH(-c.pivotX, -c.pivotY, c.cellW, c.cellH);
     final s = metersPerPx * tile / metersPerTile * scale;
 
+    final shader = SpriteShading.take(c.image);
+    if (shader != null) {
+      _drawShaded(shader, canvas, c, src, flip, feet, s, tile,
+          opacity: opacity,
+          shade: shade,
+          flash: flash,
+          flashAmount: flashAmount,
+          rims: rims,
+          look: look);
+      return;
+    }
+    // Until the shader has loaded, and wherever shaders are unavailable:
+    // the plain frame, its rims as tinted silhouettes, and a fade for the
+    // burn-away.
+    opacity *= 1 - look.burn;
+
     canvas.save();
     canvas.translate(feet.dx, feet.dy);
     canvas.scale(flip ? -s : s, s);
@@ -165,6 +184,43 @@ class SpriteSheet {
       );
     }
     canvas.drawImageRect(c.image, src, dst, paint);
+    // Rim light: the model's edge that faces each light, as a thin crescent.
+    // A flat tint of the silhouette, minus the silhouette nudged away from
+    // the light, leaves just the lit edge.
+    final k = 0.045 * tile / s;
+    for (final r in rims) {
+      if (r.amount <= 0.02) continue;
+      final lx = flip ? -r.toward.dx : r.toward.dx;
+      final ly = r.toward.dy;
+      canvas.saveLayer(
+        dst.inflate(k + 2),
+        Paint()
+          ..blendMode = BlendMode.plus
+          ..color = Color.fromRGBO(
+            255,
+            255,
+            255,
+            (r.amount * opacity).clamp(0.0, 1.0),
+          ),
+      );
+      canvas.drawImageRect(
+        c.image,
+        src,
+        dst,
+        Paint()
+          ..filterQuality = FilterQuality.medium
+          ..colorFilter = ColorFilter.mode(r.color, BlendMode.srcIn),
+      );
+      canvas.drawImageRect(
+        c.image,
+        src,
+        dst.shift(Offset(-lx * k, -ly * k)),
+        Paint()
+          ..filterQuality = FilterQuality.medium
+          ..blendMode = BlendMode.dstOut,
+      );
+      canvas.restore();
+    }
     if (flash != null && flashAmount > 0) {
       canvas.drawImageRect(
         c.image,
@@ -180,6 +236,191 @@ class SpriteSheet {
     }
     canvas.restore();
   }
+
+  /// One draw through the sprite shader. Local coordinates are set to atlas
+  /// pixels, so the shader reads its frame directly.
+  void _drawShaded(
+    ui.FragmentShader sh,
+    Canvas canvas,
+    SpriteClip c,
+    Rect src,
+    bool flip,
+    Offset feet,
+    double s,
+    double tile, {
+    required double opacity,
+    required double shade,
+    required Color? flash,
+    required double flashAmount,
+    required List<Rim> rims,
+    required SpriteLook look,
+  }) {
+    // Sizes on screen, in atlas pixels.
+    final rim = 0.03 * tile / s;
+    final outline = look.outlineWidth * tile / 64 / s;
+    final key = rims.isNotEmpty ? rims[0] : null;
+    final back = rims.length > 1 ? rims[1] : null;
+    var lx = key?.toward.dx ?? -0.6;
+    final ly = key?.toward.dy ?? -0.8;
+    if (flip) lx = -lx;
+    final kc = key?.color ?? const Color(0xFFFFC77A);
+    final bc = back?.color ?? const Color(0xFF6C7BD6);
+    final fc = flash ?? const Color(0xFFFFFFFF);
+    final pivot = Offset(src.left + c.pivotX, src.top + c.pivotY);
+    var i = 0;
+    void put(double v) => sh.setFloat(i++, v);
+    put(c.image.width.toDouble());
+    put(c.image.height.toDouble());
+    put(src.left + 0.5);
+    put(src.top + 0.5);
+    put(src.right - 0.5);
+    put(src.bottom - 0.5);
+    put(pivot.dx);
+    put(pivot.dy);
+    put(lx);
+    put(ly);
+    put(key?.amount ?? 0.2);
+    put(rim);
+    put(kc.r);
+    put(kc.g);
+    put(kc.b);
+    put(look.volume);
+    put(bc.r);
+    put(bc.g);
+    put(bc.b);
+    put(back?.amount ?? 0);
+    put(shade.clamp(0.0, 1.0));
+    put(opacity.clamp(0.0, 1.0));
+    put(look.knee);
+    put(outline);
+    put(fc.r);
+    put(fc.g);
+    put(fc.b);
+    put(flash == null ? 0 : flashAmount.clamp(0.0, 1.0));
+    put(look.outline.r);
+    put(look.outline.g);
+    put(look.outline.b);
+    put(look.outline.a);
+    put(look.burnColor.r);
+    put(look.burnColor.g);
+    put(look.burnColor.b);
+    put(look.burn.clamp(0.0, 1.0));
+    put(look.ambient.r);
+    put(look.ambient.g);
+    put(look.ambient.b);
+    put(look.ambient.a);
+
+    canvas.save();
+    canvas.translate(feet.dx, feet.dy);
+    canvas.scale(flip ? -s : s, s);
+    canvas.translate(-pivot.dx, -pivot.dy);
+    canvas.drawRect(src.inflate(outline + 1), Paint()..shader = sh);
+    canvas.restore();
+  }
+}
+
+/// How the sprite shader finishes a model, beyond its lights.
+class SpriteLook {
+  const SpriteLook({
+    this.outline = const Color(0x8C07040C),
+    this.outlineWidth = 1.3,
+    this.burn = 0,
+    this.burnColor = const Color(0xFFFF8A3C),
+    this.ambient = const Color(0x2E7A6CFF),
+    this.knee = 0.55,
+    this.volume = 0.32,
+  });
+
+  /// The outline's colour; its alpha is how strongly it shows.
+  final Color outline;
+
+  /// The outline's width in screen pixels at a 64 pixel tile.
+  final double outlineWidth;
+
+  /// How far the model has burned away, 0 whole to 1 gone, and the colour
+  /// of the edge that is burning.
+  final double burn;
+  final Color burnColor;
+
+  /// The room's colour, worked into the shadows; alpha is how much.
+  final Color ambient;
+
+  /// Brightness where the highlights start to roll off.
+  final double knee;
+
+  /// How much the side facing the lamp lifts and the far side falls away.
+  final double volume;
+}
+
+/// The sprite shader, and a pool of its instances per atlas.
+///
+/// Every draw in a frame needs its own [ui.FragmentShader], since draws are
+/// recorded first and rasterized later with whatever uniforms the shader
+/// then holds. Each instance stays bound to one atlas, as binding an image
+/// costs an allocation on the web. Two sets alternate by frame, so a frame
+/// still being rasterized is never written over.
+class SpriteShading {
+  static ui.FragmentProgram? _program;
+  static bool _tried = false;
+  static final Map<ui.Image, List<ui.FragmentShader>> _pool = {};
+  static final Map<ui.Image, int> _used = {};
+  static int _parity = 0;
+
+  /// For tests: draw the plain frames.
+  static bool enabled = true;
+
+  static void load() {
+    if (_tried) return;
+    _tried = true;
+    ui.FragmentProgram.fromAsset('shaders/sprite.frag').then(
+      (p) => _program = p,
+      onError: (Object _) {},
+    );
+  }
+
+  /// Starts a new frame of draws.
+  static void beginFrame() {
+    _used.clear();
+    _parity ^= 1;
+  }
+
+  /// A shader for one draw from [image], or null to draw plainly.
+  static ui.FragmentShader? take(ui.Image image) {
+    load();
+    final program = _program;
+    if (program == null || !enabled) return null;
+    final list = _pool.putIfAbsent(image, () => []);
+    final n = _used[image] ?? 0;
+    _used[image] = n + 1;
+    final at = n * 2 + _parity;
+    // A runaway frame keeps reusing its last pair rather than growing.
+    if (at >= 96) return list[list.length - 2 + _parity];
+    while (list.length <= at) {
+      list.add(
+        program.fragmentShader()
+          ..setImageSampler(0, image, filterQuality: FilterQuality.medium),
+      );
+    }
+    return list[at];
+  }
+
+  /// Lets go of the shaders bound to [image], before it is disposed.
+  static void forget(ui.Image image) {
+    for (final sh in _pool.remove(image) ?? const <ui.FragmentShader>[]) {
+      sh.dispose();
+    }
+    _used.remove(image);
+  }
+}
+
+/// A light catching the edge of a model: which way the light is (a unit
+/// vector on screen), its colour, and how strongly it shows.
+class Rim {
+  const Rim(this.toward, this.color, this.amount);
+
+  final Offset toward;
+  final Color color;
+  final double amount;
 }
 
 /// Loads sheets on first use and keeps them. Until a sheet has arrived,

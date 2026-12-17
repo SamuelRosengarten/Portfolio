@@ -56,10 +56,35 @@ final Map<String, List<_Decor>> _decorCache = {};
 
 /// The floor and walls never change, so they are recorded once per level,
 /// tile size and theme and replayed every frame.
+///
+/// Replaying the whole level's picture each frame repaints every stone under
+/// several blended passes, so it is also cut into [chunk]-sized squares,
+/// each painted once into an image at the screen's resolution, and only the
+/// squares in view are drawn.
 class _StaticLayer {
   _StaticLayer(this.key, this.picture);
   final String key;
   final ui.Picture picture;
+
+  static const double chunk = 512;
+
+  /// Painted squares, keyed by their column and row.
+  final Map<(int, int), ui.Image> chunks = {};
+
+  /// Device pixels per logical pixel the squares were painted at.
+  double scale = 0;
+
+  void drop() {
+    for (final i in chunks.values) {
+      i.dispose();
+    }
+    chunks.clear();
+  }
+
+  void dispose() {
+    drop();
+    picture.dispose();
+  }
 }
 
 final Map<String, _StaticLayer> _staticCache = {};
@@ -133,26 +158,87 @@ void _drawBloomPicture(
   canvas.restore();
 }
 
-ui.Picture? _shadowPicture;
+final Map<int, ui.Picture> _shadowPictures = {};
 
-ui.Picture _getShadowPicture() {
-  if (_shadowPicture != null) return _shadowPicture!;
+/// A unit-radius soft shadow, darkest [level] eighths at its heart.
+ui.Picture _getShadowPicture(int level) {
+  final cached = _shadowPictures[level];
+  if (cached != null) return cached;
   final rec = ui.PictureRecorder();
   final c = Canvas(rec);
   const r = 100.0;
+  final a = (level / 8).clamp(0.0, 1.0);
   c.drawCircle(
     Offset.zero,
     r,
     Paint()
       ..shader = RadialGradient(
-        colors: [Colors.black, Colors.black.withValues(alpha: 0)],
+        colors: [
+          const Color(0xFF020104).withValues(alpha: a),
+          const Color(0xFF020104).withValues(alpha: a * 0.55),
+          const Color(0xFF020104).withValues(alpha: 0),
+        ],
+        stops: const [0, 0.55, 1],
       ).createShader(Rect.fromCircle(center: Offset.zero, radius: r)),
   );
-  return _shadowPicture = rec.endRecording();
+  return _shadowPictures[level] = rec.endRecording();
 }
 
 final Map<String, ui.Picture> _vignetteCache = {};
 final Map<String, TextPainter> _popTextCache = {};
+
+/// The full-screen pass over the scene (see shaders/scene.frag): the
+/// darkness and every light, their glow, fog, grain, the vignette and the
+/// hurt edge in one draw. It loads once in the background; until it has,
+/// and wherever shaders are unavailable, the frame is drawn the old way.
+class SceneShade {
+  static ui.FragmentShader? _shader;
+  static bool _tried = false;
+  static late ui.UniformVec2Slot size;
+  static late ui.UniformFloatSlot time;
+  static late ui.UniformVec2Slot cam;
+  static late ui.UniformVec4Slot dark;
+  static late ui.UniformFloatSlot count;
+  static late ui.UniformArray<ui.UniformVec4Slot> light;
+  static late ui.UniformArray<ui.UniformVec4Slot> tint;
+  static late ui.UniformVec4Slot fog;
+  static late ui.UniformVec4Slot lift;
+  static late ui.UniformVec4Slot hurt;
+  static ui.Image? _noise;
+
+  /// For tests: draw the old way.
+  static bool enabled = true;
+
+  static const int maxLights = 32;
+
+  /// The shader with [noise] bound, or null while it loads.
+  static ui.FragmentShader? ready(ui.Image? noise) {
+    if (!_tried) {
+      _tried = true;
+      ui.FragmentProgram.fromAsset('shaders/scene.frag').then((p) {
+        final sh = p.fragmentShader();
+        size = sh.getUniformVec2('uSize');
+        time = sh.getUniformFloat('uTime');
+        cam = sh.getUniformVec2('uCam');
+        dark = sh.getUniformVec4('uDark');
+        count = sh.getUniformFloat('uCount');
+        light = sh.getUniformVec4Array('uLight');
+        tint = sh.getUniformVec4Array('uTint');
+        fog = sh.getUniformVec4('uFog');
+        lift = sh.getUniformVec4('uLift');
+        hurt = sh.getUniformVec4('uHurt');
+        _shader = sh;
+      }, onError: (Object _) {});
+    }
+    final sh = _shader;
+    if (sh == null || noise == null || !enabled) return null;
+    if (!identical(_noise, noise)) {
+      sh.setImageSampler(0, noise, filterQuality: FilterQuality.medium);
+      _noise = noise;
+    }
+    return sh;
+  }
+}
 
 /// Paints one frame of the dungeon: the stone, everything standing on it,
 /// the particles, and then the darkness with the lights cut out of it.
@@ -182,6 +268,13 @@ class DungeonPainter extends CustomPainter {
     canvas.clipRect(full);
     canvas.drawRect(full, Paint()..color = const Color(0xFF050409));
 
+    // Heavy blows push the camera in a touch, then let it settle.
+    final zoom = 1 + engine.punch * 0.045;
+    canvas.save();
+    canvas.translate(size.width / 2, size.height / 2);
+    canvas.scale(zoom);
+    canvas.translate(-size.width / 2, -size.height / 2);
+
     var shake = Offset.zero;
     if (engine.shake > 0) {
       final r = math.Random((t * 1000).floor());
@@ -193,22 +286,43 @@ class DungeonPainter extends CustomPainter {
     final cam = engine.camera;
     final origin = Offset(-cam.dx * T, -cam.dy * T) + shake;
 
+    final off = labOff;
+    SpriteShading.beginFrame();
+    if (off.isNotEmpty) SpriteShading.enabled = !off.contains('spriteshade');
     canvas.save();
     canvas.translate(origin.dx, origin.dy);
-    canvas.drawPicture(_staticLayer(T).picture);
+    if (!off.contains('static')) _drawStatic(canvas, size, origin, T);
     _decals(canvas);
     _floorGlow(canvas);
-    _drawables(canvas, size, origin);
-    _particles(canvas);
+    if (!off.contains('drawables')) _drawables(canvas, size, origin);
+    if (!off.contains('particles')) _particles(canvas);
     canvas.restore();
 
-    _lighting(canvas, size, origin);
+    // One pass for the lights, fog and vignette where the shader runs.
+    final scene = off.contains('scene')
+        ? null
+        : SceneShade.ready(art.vfx.images['macro']);
+    if (!off.contains('light')) {
+      if (scene != null) {
+        _sceneShade(scene, canvas, size, origin);
+      } else {
+        _lighting(canvas, size, origin);
+      }
+    }
     _lightShafts(canvas, size, origin);
     _bars(canvas, origin);
     _pops(canvas, origin);
     _reticle(canvas, origin);
-    _vignette(canvas, size);
+    if (!off.contains('grade')) _grade(canvas, size, lift: scene == null);
+    if (scene == null) {
+      if (!off.contains('vignette')) _vignette(canvas, size);
+    }
+    canvas.restore();
   }
+
+  /// Passes left out of the frame, named in a lab build's page address, to
+  /// time what each one costs. Always empty in a normal build.
+  static Set<String> labOff = const {};
 
   // Static layer ---------------------------------------------------------------
 
@@ -219,7 +333,7 @@ class DungeonPainter extends CustomPainter {
     final cached = _staticCache[key];
     if (cached != null) return cached;
     if (_staticCache.length >= 6) {
-      _staticCache.remove(_staticCache.keys.first);
+      _staticCache.remove(_staticCache.keys.first)?.dispose();
     }
     final rec = ui.PictureRecorder();
     final canvas = Canvas(rec);
@@ -227,6 +341,88 @@ class DungeonPainter extends CustomPainter {
     final layer = _StaticLayer(key, rec.endRecording());
     _staticCache[key] = layer;
     return layer;
+  }
+
+  /// The floor and walls, from painted squares where they are ready. One
+  /// square is painted a frame; the rest of the view replays the
+  /// picture until its turn comes.
+  void _drawStatic(Canvas canvas, Size size, Offset origin, double T) {
+    final layer = _staticLayer(T);
+    if (labOff.contains('chunks')) {
+      canvas.drawPicture(layer.picture);
+      return;
+    }
+    final dpr =
+        (ui.PlatformDispatcher.instance.implicitView?.devicePixelRatio ?? 1)
+            .clamp(1.0, 2.0);
+    if (layer.scale != dpr) {
+      layer.drop();
+      layer.scale = dpr;
+    }
+    const c = _StaticLayer.chunk;
+    // A tile of margin for the camera's punch and shake.
+    final view = Rect.fromLTWH(
+      -origin.dx,
+      -origin.dy,
+      size.width,
+      size.height,
+    ).inflate(T);
+    final level = Rect.fromLTWH(0, 0, map.width * T, map.height * T)
+        .inflate(T * 2);
+    final area = view.intersect(level);
+    if (area.isEmpty) return;
+    final paint = Paint()
+      ..filterQuality = FilterQuality.medium
+      // Hard edges, so neighbouring squares meet without a seam.
+      ..isAntiAlias = false;
+    var painted = 0;
+    for (var cy = (area.top / c).floor(); cy * c < area.bottom; cy++) {
+      for (var cx = (area.left / c).floor(); cx * c < area.right; cx++) {
+        final rect = Rect.fromLTWH(cx * c, cy * c, c, c);
+        var img = layer.chunks[(cx, cy)];
+        // Painting a square reads it back from the GPU on the web, so one
+        // a frame at most, to keep that from showing as a hitch.
+        if (img == null && painted < 1) {
+          painted++;
+          final px = (c * dpr).round();
+          final rec = ui.PictureRecorder();
+          Canvas(rec)
+            ..scale(px / c)
+            ..translate(-rect.left, -rect.top)
+            ..drawPicture(layer.picture);
+          final pic = rec.endRecording();
+          img = layer.chunks[(cx, cy)] = pic.toImageSync(px, px);
+          pic.dispose();
+        }
+        if (img == null) {
+          canvas.save();
+          canvas.clipRect(rect);
+          canvas.drawPicture(layer.picture);
+          canvas.restore();
+          continue;
+        }
+        canvas.drawImageRect(
+          img,
+          Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
+          rect,
+          paint,
+        );
+      }
+    }
+    // Forget squares far from the view once there are many.
+    if (layer.chunks.length > 36) {
+      final mid = view.center;
+      final far = layer.chunks.keys.toList()
+        ..sort((a, b) {
+          double d((int, int) k) =>
+              (Offset((k.$1 + 0.5) * c, (k.$2 + 0.5) * c) - mid)
+                  .distanceSquared;
+          return d(b).compareTo(d(a));
+        });
+      for (final k in far.take(layer.chunks.length - 30)) {
+        layer.chunks.remove(k)?.dispose();
+      }
+    }
   }
 
   Color _roomTint(Cell c) {
@@ -952,32 +1148,88 @@ class DungeonPainter extends CustomPainter {
     _wisp(canvas);
   }
 
+  /// The lights that cast shadows: the lamp wisp, and the braziers of the
+  /// level, in tile units with a strength each.
+  List<(Offset, double)> get _casters {
+    final list = <(Offset, double)>[(engine.wisp, 1.0)];
+    for (final p in map.props) {
+      if (p.kind == PropKind.brazier) {
+        list.add((Offset(p.at.x + 0.5, p.at.y + 0.2), 1.3));
+      }
+    }
+    return list;
+  }
+
+  List<(Offset, double)>? _casterCache;
+  Offset _wispWas = Offset.zero;
+
+  /// A contact shadow right under [feet] and a longer one thrown away from
+  /// the nearby lights, so everything standing on the floor sits in it.
   void _shadow(Canvas canvas, Offset feet, double w, [double a = 0.5]) {
     final T = tile;
-    final lightAt = Offset(engine.wisp.dx * T, engine.wisp.dy * T);
-    final diff = feet - lightAt;
-    final shift = diff.distance > 1.0
-        ? Offset(
-            (diff.dx / diff.distance * 0.1 * T).clamp(-0.12 * T, 0.12 * T),
-            (diff.dy / diff.distance * 0.04 * T).clamp(-0.05 * T, 0.05 * T),
-          )
-        : Offset.zero;
-    final rx = (w * T) / 2;
-    canvas.save();
-    canvas.translate(feet.dx + shift.dx, feet.dy + shift.dy);
-    canvas.scale(rx / 100.0, (rx * 0.34) / 100.0);
-    if (a < 0.99) {
-      canvas.saveLayer(
-        const Rect.fromLTRB(-100, -100, 100, 100),
-        Paint()..color = Color.fromRGBO(0, 0, 0, a.clamp(0.0, 1.0)),
-      );
-      canvas.drawPicture(_getShadowPicture());
-      canvas.restore();
-    } else {
-      canvas.drawPicture(_getShadowPicture());
+    if (_casterCache == null || _wispWas != engine.wisp) {
+      _casterCache = _casters;
+      _wispWas = engine.wisp;
     }
-    canvas.restore();
+    // Sum each light's push away from it, nearer and stronger ones counting
+    // for more.
+    var push = Offset.zero;
+    var strength = 0.0;
+    for (final (at, k) in _casterCache!) {
+      final d = Offset(feet.dx / T - at.dx, feet.dy / T - at.dy);
+      final dist = d.distance;
+      if (dist > 7 || dist < 0.05) continue;
+      final wgt = k / (1 + dist * dist * 0.35);
+      push += d / dist * wgt;
+      strength += wgt;
+    }
+    final rx = (w * T) / 2;
+
+    void ellipse(Offset at, double radiusX, double radiusY, double angle,
+        double alpha) {
+      final level = (alpha.clamp(0.0, 1.0) * 8).round();
+      if (level <= 0) return;
+      canvas.save();
+      canvas.translate(at.dx, at.dy);
+      if (angle != 0) canvas.rotate(angle);
+      canvas.scale(radiusX / 100.0, radiusY / 100.0);
+      canvas.drawPicture(_getShadowPicture(level));
+      canvas.restore();
+    }
+
+    // Cast shadow: stretched along the push, fainter the more lights fight.
+    if (push.distance > 0.02) {
+      final dir = push / push.distance;
+      final len = (0.18 + 0.32 * strength.clamp(0.0, 1.2)) * T;
+      final center = feet + Offset(dir.dx * len * 0.55, dir.dy * len * 0.3);
+      final angle = math.atan2(dir.dy * 0.5, dir.dx);
+      ellipse(center, rx + len * 0.55, rx * 0.4, angle, a * 0.7);
+    } else {
+      ellipse(feet, rx * 1.1, rx * 0.38, 0, a * 0.7);
+    }
+    // Contact shadow: tight and dark where the foot meets the stone.
+    ellipse(feet, rx * 0.62, rx * 0.2, 0, a * 1.5);
   }
+
+  /// The rim lights on a model standing at [feet]: the warm lamp wisp, and a
+  /// cool wash of the realm's colour from the far side.
+  List<Rim> _rims(Offset feet, {double scale = 1}) {
+    if (labOff.contains('rims')) return const [];
+    final T = tile;
+    final w = Offset(engine.wisp.dx * T, engine.wisp.dy * T);
+    final d = w - (feet - Offset(0, T * 0.5 * scale));
+    final dist = d.distance;
+    if (dist < 1) return const [];
+    final dir = d / dist;
+    final near = (1 - dist / (T * 7)).clamp(0.0, 1.0);
+    return [
+      Rim(dir, const Color(0xFFFFC77A), 0.55 * near + 0.1),
+      Rim(-dir, _realmColor, 0.28),
+    ];
+  }
+
+  /// The room's colour as the sprite shader works it into shadows.
+  Color get _ambient => _realmColor.withValues(alpha: 0.2);
 
   Color get _realmColor =>
       map.realm != null ? palette.world(map.realm!) : const Color(0xFF6C7BD6);
@@ -989,6 +1241,18 @@ class DungeonPainter extends CustomPainter {
     final dead = engine.dead;
     final fall = dead ? (engine.deadT / 0.5).clamp(0.0, 1.0) : 0.0;
 
+    if (!dead) {
+      // The lamp's warmth pooled on the stone around the knight's feet.
+      art.vfx.stamp(
+        canvas,
+        'glow',
+        feet,
+        T * 3.0,
+        T * 1.5,
+        const Color(0xFFFFB45A),
+        alpha: 0.16,
+      );
+    }
     _shadow(canvas, feet, 0.85, dead ? 0.5 * (1 - fall * 0.4) : 0.5);
 
     var opacity = 1.0;
@@ -1009,6 +1273,8 @@ class DungeonPainter extends CustomPainter {
         opacity: opacity,
         flash: const Color(0xFFFF5A5A),
         flashAmount: dead ? 0 : (p.hurt / 0.3) * 0.55,
+        rims: _rims(feet),
+        look: SpriteLook(ambient: _ambient),
       );
     } else {
       DungeonModels.drawHero(
@@ -1129,11 +1395,15 @@ class DungeonPainter extends CustomPainter {
     final sheet = _enemySheet(e);
     if (sheet != null) {
       final (anim, frame) = SpriteBank.enemyPose(sheet, e, t);
-      final fade = e.alive
-          ? (e.state == EnemyState.spawning
-                ? appear.clamp(0.0, 1.0) * 1.5
-                : 1.0)
-          : 1 - ((e.dying - 1.2) / 0.4).clamp(0.0, 1.0);
+      // Arriving, the model burns in out of violet light; dead, it lies a
+      // moment and then burns away in embers of the realm's colour.
+      final spawning = e.alive && e.state == EnemyState.spawning;
+      final burn = spawning
+          ? 1 - (appear * 1.5).clamp(0.0, 1.0)
+          : e.alive
+          ? 0.0
+          : ((e.dying - 0.9) / 0.75).clamp(0.0, 1.0);
+      final enraged = e.boss && e.hp <= e.maxHp / 2;
       sheet.draw(
         canvas,
         anim,
@@ -1142,11 +1412,44 @@ class DungeonPainter extends CustomPainter {
         feet,
         T,
         scale: _enemyScale(e),
-        shade: e.kind == EnemyKind.inkblot ? 0.72 : 1.0,
-        opacity: fade.clamp(0.0, 1.0),
+        shade: e.kind == EnemyKind.inkblot ? 0.78 : 1.0,
         flash: const Color(0xFFFFFFFF),
-        flashAmount: e.alive ? (e.flash / 0.14).clamp(0.0, 1.0) * 0.34 : 0,
+        flashAmount: e.alive ? (e.flash / 0.14).clamp(0.0, 1.0) * 0.42 : 0,
+        rims: _rims(feet, scale: _enemyScale(e)),
+        look: SpriteLook(
+          ambient: _ambient,
+          burn: burn,
+          burnColor: spawning
+              ? const Color(0xFFB7A6FF)
+              : Color.lerp(_realmColor, const Color(0xFFFF8A3C), 0.55)!,
+          outline: e.elite
+              ? _affixColor(e.affix).withValues(alpha: 0.85)
+              : enraged
+              ? const Color(0xD9FF4A2A)
+              : const Color(0x8C07040C),
+          outlineWidth: e.elite || enraged ? 1.7 : 1.3,
+        ),
       );
+      if (burn > 0.02 && burn < 0.95 && !spawning && engine.motion) {
+        // Embers lifting off the burning body.
+        final k = burn * (1 - burn) * 4;
+        for (var i = 0; i < 3; i++) {
+          final ph = (t * 0.9 + i / 3 + e.phase) % 1.0;
+          art.vfx.stamp(
+            canvas,
+            'glow',
+            feet +
+                Offset(
+                  math.sin(e.phase * 7 + i * 2.1) * T * 0.3,
+                  -T * (0.3 + ph * 1.4) * _enemyScale(e),
+                ),
+            T * 0.32,
+            T * 0.32,
+            const Color(0xFFFFA45A),
+            alpha: k * (1 - ph),
+          );
+        }
+      }
       return;
     }
 
@@ -1728,6 +2031,7 @@ class DungeonPainter extends CustomPainter {
               opacity: 0.5 * a,
               flash: f.color,
               flashAmount: 0.85,
+              look: const SpriteLook(outline: Color(0x00000000)),
             );
             continue;
           }
@@ -2314,6 +2618,8 @@ class DungeonPainter extends CustomPainter {
         near ? math.atan2(dy, dx) : math.pi / 2,
         feet,
         T,
+        rims: _rims(feet),
+        look: SpriteLook(ambient: _ambient),
       );
       return;
     }
@@ -2571,6 +2877,20 @@ class DungeonPainter extends CustomPainter {
             ..style = PaintingStyle.fill
             ..color = Colors.white.withValues(alpha: a * 0.7);
           canvas.drawCircle(o, p.size * T * 0.45, paint);
+        case ParticleKind.dust:
+          // A soft puff that swells as it thins out.
+          final grow = 1 + (1 - a) * 1.6;
+          art.vfx.stamp(
+            canvas,
+            'smoke',
+            o,
+            p.size * T * 3.2 * grow,
+            p.size * T * 2.2 * grow,
+            p.color,
+            alpha: a * 0.42,
+            turn: p.x * 3,
+            blend: BlendMode.srcOver,
+          );
         case ParticleKind.mote:
           paint
             ..blendMode = BlendMode.plus
@@ -2619,7 +2939,9 @@ class DungeonPainter extends CustomPainter {
 
   // Light ------------------------------------------------------------------------
 
-  void _lighting(Canvas canvas, Size size, Offset origin) {
+  /// Every light on screen: its centre on screen, its radius in tiles and
+  /// its colour, or null for the plain white light around the hero.
+  List<(Offset, double, Color?)> _lights(Size size, Offset origin) {
     final T = tile;
     final full = Offset.zero & size;
     final lights = <(Offset, double, Color?)>[];
@@ -2723,20 +3045,85 @@ class DungeonPainter extends CustomPainter {
       ));
     }
 
-    final onScreen = lights
+    return lights
         .where((l) => full.inflate(l.$2 * T).contains(l.$1))
         .toList();
+  }
+
+  Color get _darkness =>
+      (palette.dark ? const Color(0xFF040309) : const Color(0xFF0E0B16))
+          .withValues(alpha: palette.dark ? (map.isHub ? 0.84 : 0.74) : 0.62);
+
+  /// The darkness, the lights, their glow, fog, grain, lift and vignettes in
+  /// one full-screen draw.
+  void _sceneShade(
+    ui.FragmentShader sh,
+    Canvas canvas,
+    Size size,
+    Offset origin,
+  ) {
+    final T = tile;
+    var lights = _lights(size, origin);
+    if (lights.length > SceneShade.maxLights) {
+      // Keep the ones nearest the middle of the screen.
+      final mid = size.center(Offset.zero);
+      lights.sort(
+        (a, b) => (a.$1 - mid).distanceSquared.compareTo(
+          (b.$1 - mid).distanceSquared,
+        ),
+      );
+      lights = lights.sublist(0, SceneShade.maxLights);
+    }
+    for (var i = 0; i < lights.length; i++) {
+      final (at, r, color) = lights[i];
+      final rad = math.max(1.0, r * T);
+      SceneShade.light[i].set(
+        at.dx,
+        at.dy,
+        1 / (rad * rad),
+        color == null ? 0 : 0.07,
+      );
+      final c = color ?? const Color(0xFFFFFFFF);
+      SceneShade.tint[i].set(c.r, c.g, c.b, 1);
+    }
+    final dark = _darkness;
+    final boss = engine.boss;
+    final enraged = boss != null && boss.hp <= boss.maxHp / 2;
+    final fogTint = enraged
+        ? const Color(0xFFFF5A3C)
+        : map.realm != null
+        ? Color.lerp(palette.world(map.realm!), const Color(0xFFFFFFFF), 0.2)!
+        : const Color(0xFF9C8CFF);
+    final lift = _gradeTint;
+    final p = engine.player;
+    final low = p.hp <= 1 && !engine.dead;
+    final red = engine.motion
+        ? (p.hurt / 0.3).clamp(0.0, 1.0) * 0.5 +
+              (low ? 0.12 + 0.06 * math.sin(t * 6) : 0)
+        : 0.0;
+    SceneShade.size.set(size.width, size.height);
+    SceneShade.time.set(t);
+    SceneShade.cam.set(-origin.dx, -origin.dy);
+    SceneShade.dark.set(dark.r, dark.g, dark.b, dark.a);
+    SceneShade.count.set(lights.length.toDouble());
+    SceneShade.fog.set(fogTint.r, fogTint.g, fogTint.b, engine.motion ? 1 : 0);
+    SceneShade.lift.set(lift.r, lift.g, lift.b, 1);
+    SceneShade.hurt.set(
+      red,
+      engine.motion ? (p.hurt / 0.3).clamp(0.0, 1.0) : 0,
+      labOff.contains('vignette') ? 0 : 1,
+      0,
+    );
+    canvas.drawRect(Offset.zero & size, Paint()..shader = sh);
+  }
+
+  void _lighting(Canvas canvas, Size size, Offset origin) {
+    final T = tile;
+    final full = Offset.zero & size;
+    final onScreen = _lights(size, origin);
 
     canvas.saveLayer(full, Paint());
-    canvas.drawRect(
-      full,
-      Paint()
-        ..color =
-            (palette.dark ? const Color(0xFF040309) : const Color(0xFF0E0B16))
-                .withValues(
-                  alpha: palette.dark ? (map.isHub ? 0.84 : 0.74) : 0.62,
-                ),
-    );
+    canvas.drawRect(full, Paint()..color = _darkness);
     final cutPic = _getCutPicture();
     for (final l in onScreen) {
       final r = l.$2 * T;
@@ -2793,6 +3180,72 @@ class DungeonPainter extends CustomPainter {
     }
   }
 
+  /// A colour grade over the finished frame: the realm's colour washed in
+  /// from one corner and a warm lamp-light from the other, so each realm
+  /// reads as its own place. Recorded once per size and biome.
+  Color get _gradeTint => map.realm != null
+      ? Color.lerp(palette.world(map.realm!), const Color(0xFF6A7CFF), 0.25)!
+      : const Color(0xFF7A6CFF);
+
+  /// [lift] adds the glow in the middle, which the scene shader otherwise
+  /// draws itself.
+  void _grade(Canvas canvas, Size size, {bool lift = true}) {
+    final full = Offset.zero & size;
+    final key =
+        'grade:$_biome:${palette.dark}:$lift:${size.width.toInt()}x${size.height.toInt()}';
+    var pic = _vignetteCache[key];
+    if (pic == null) {
+      if (_vignetteCache.length > 8) _vignetteCache.clear();
+      final tint = _gradeTint;
+      final rec = ui.PictureRecorder();
+      final c = Canvas(rec);
+      c.drawRect(
+        full,
+        Paint()
+          ..blendMode = BlendMode.softLight
+          ..shader = LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              tint.withValues(alpha: 0.5),
+              const Color(0x00000000),
+              const Color(0xFFFFB45A).withValues(alpha: 0.4),
+            ],
+            stops: const [0.0, 0.5, 1.0],
+          ).createShader(full),
+      );
+      // Lift the middle a touch so the lit floor glows against the dark.
+      if (lift) {
+        c.drawRect(
+          full,
+          Paint()
+            ..blendMode = BlendMode.plus
+            ..shader = RadialGradient(
+              radius: 0.65,
+              colors: [
+                tint.withValues(alpha: 0.07),
+                const Color(0x00000000),
+              ],
+            ).createShader(full),
+        );
+      }
+      pic = _vignetteCache[key] = rec.endRecording();
+    }
+    canvas.drawPicture(pic);
+    // A bloodied boss colours the whole room.
+    final boss = engine.boss;
+    if (engine.motion && boss != null && boss.hp <= boss.maxHp / 2) {
+      canvas.drawRect(
+        full,
+        Paint()
+          ..blendMode = BlendMode.softLight
+          ..color = const Color(0xFFFF2A3A).withValues(
+            alpha: 0.16 + 0.05 * math.sin(t * 3),
+          ),
+      );
+    }
+  }
+
   void _vignette(Canvas canvas, Size size) {
     final full = Offset.zero & size;
     final vKey = '${size.width.toInt()}x${size.height.toInt()}';
@@ -2806,8 +3259,12 @@ class DungeonPainter extends CustomPainter {
         Paint()
           ..shader = RadialGradient(
             radius: 0.9,
-            colors: [Colors.transparent, Colors.black.withValues(alpha: 0.55)],
-            stops: const [0.6, 1],
+            colors: [
+              Colors.transparent,
+              Colors.black.withValues(alpha: 0.28),
+              Colors.black.withValues(alpha: 0.68),
+            ],
+            stops: const [0.5, 0.78, 1],
           ).createShader(full),
       );
       vPic = _vignetteCache[vKey] = rec.endRecording();
