@@ -70,6 +70,7 @@ flutter:
     - assets/dungeon/env/
     - assets/dungeon/props/
     - assets/dungeon/relics/
+    - assets/dungeon/vfx/
     - assets/dungeon/sprites/vanguard/
     - assets/dungeon/sprites/arcanist/
     - assets/dungeon/sprites/shadow/

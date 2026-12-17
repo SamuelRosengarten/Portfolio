@@ -27,8 +27,13 @@ From [Poly Haven](https://polyhaven.com), released under CC0:
 Treasure Chest (Rico Cilliers), Wine Barrel 01 and Wooden Crate 01
 (James Ray Cock), Wooden Candlestick (Josh Dean), Rock Moss Set 01
 (Kless Gyzen). The pillar, brazier and training dummy were modelled in
-Blender for this project; the pillar wears Poly Haven's Large Sandstone
-Blocks.
+Blender for this project, as were the gate spikes; the pillar wears Poly
+Haven's Large Sandstone Blocks and the spikes its Metal Plate (Rob Tuytel).
+
+## Effects (`vfx/`)
+
+Sword streaks, rings, runes, flames, blood and soot, made from noise for
+this project by `tools/make_vfx.py`.
 
 ## Relics (`relics/`)
 

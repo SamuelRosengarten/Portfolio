@@ -275,8 +275,27 @@ class Fx {
   final Color color;
   final HeroClass ghostClass;
 
+  /// Whether this blast has already scorched the floor.
+  bool scorched = false;
+
   /// 0 when it starts, 1 when it is gone.
   double get t => (1 - life / max).clamp(0.0, 1.0);
+}
+
+/// A mark left on the floor: blood where something was hurt, soot where a
+/// blast landed. Fades away after [life] seconds.
+class Decal {
+  Decal(this.x, this.y, this.size, {this.scorch = false, this.variant = 0});
+
+  static const double life = 24;
+  static const int cap = 70;
+
+  final double x;
+  final double y;
+  final double size;
+  final bool scorch;
+  final int variant;
+  double age = 0;
 }
 
 enum ParticleKind { ember, spark, ink, sparkle, mote, swirl }
@@ -399,6 +418,34 @@ class DungeonEngine {
 
   /// Frozen while the dialogue or the pause menu is up.
   bool paused = false;
+
+  final List<Decal> decals = [];
+
+  void _mark(double x, double y, double size, {bool scorch = false}) {
+    if (!motion) return;
+    decals.add(Decal(x, y, size, scorch: scorch, variant: _rnd.nextInt(4)));
+    if (decals.length > Decal.cap) decals.removeAt(0);
+  }
+
+  /// The hero shrugs off every blow. Only the screenshot lab sets this.
+  bool immortal = false;
+
+  /// Jumps to chamber [i], counting the ones before it as cleared.
+  void skipToChamber(int i) {
+    if (i < 0 || i >= map.chambers.length) return;
+    for (var k = 0; k < i; k++) {
+      _chamberDone[k] = true;
+    }
+    enemies.removeWhere((e) => !e.dummy && !e.passive && e.chamber != i);
+    active = -1;
+    final c = map.chambers[i].area.center;
+    player
+      ..x = c.dx
+      ..y = c.dy + 1.5
+      ..vx = 0
+      ..vy = 0;
+    _camSnap = true;
+  }
 
   static const double bashDur = 0.34;
 
@@ -1503,6 +1550,17 @@ class DungeonEngine {
       f.life -= dt;
     }
     fx.removeWhere((f) => f.life <= 0);
+    for (final f in fx) {
+      if (f.scorched || (f.kind != FxKind.slam && f.kind != FxKind.nova)) {
+        continue;
+      }
+      f.scorched = true;
+      _mark(f.x, f.y, math.min(f.size, 3.2) * 0.9, scorch: true);
+    }
+    for (final d in decals) {
+      d.age += dt;
+    }
+    decals.removeWhere((d) => d.age >= Decal.life);
     shake = math.max(0, shake - dt * 0.7);
     if (streak > 0) {
       streakT -= dt;
@@ -1859,7 +1917,10 @@ class DungeonEngine {
     }
     _burst(e.x, e.y - 0.45, ParticleKind.spark, const Color(0xFFFFE6A0), 7);
     if (!e.dummy) {
-      _burst(e.x, e.y - 0.4, ParticleKind.ink, const Color(0xFF2A4BC4), 7);
+      _burst(e.x, e.y - 0.4, ParticleKind.ink, const Color(0xFF7A0A12), 5);
+      if (_rnd.nextDouble() < 0.45) {
+        _mark(e.x + dx * 0.45, e.y + dy * 0.3, 0.55);
+      }
     }
     if (brokeGuard) {
       _pop(
@@ -1906,7 +1967,8 @@ class DungeonEngine {
     e.dying = 0;
     e.state = EnemyState.dead;
     kills++;
-    _burst(e.x, e.y - 0.4, ParticleKind.ink, const Color(0xFF2A4BC4), 22);
+    _burst(e.x, e.y - 0.4, ParticleKind.ink, const Color(0xFF7A0A12), 16);
+    _mark(e.x, e.y, e.boss ? 3.0 : 1.35);
     _burst(e.x, e.y - 0.4, ParticleKind.spark, const Color(0xFFFFE6A0), 10);
     if (!e.passive) {
       final n = e.boss ? 10 : 1 + _rnd.nextInt(2);
@@ -1938,7 +2000,7 @@ class DungeonEngine {
 
   bool _hurtPlayer(int dmg, double fromX, double fromY) {
     final p = player;
-    if (dead) return false;
+    if (dead || immortal) return false;
     if (p.invuln > 0) {
       if (p.dashing && _evadeCd <= 0) {
         _evadeCd = 0.45;

@@ -5,7 +5,8 @@ characters, one picture each on a transparent background.
 
 A job either imports a glTF model (keeping the named pieces, scaled and
 moved to stand on the origin) or builds one of the shapes made here: a
-stone pillar and an iron brazier, both dressed in scanned materials. The
+stone pillar, an iron brazier and the spikes that gate a chamber, dressed in
+scanned materials. The
 output folder gets <name>.png and props.json with where each prop's base
 sits in its picture and how many metres a pixel covers.
 
@@ -206,6 +207,38 @@ def dummy(job):
     t.rotation_euler = (math.pi / 2, 0, 0)
 
 
+def spikes(job):
+    """A tile of iron spikes, the gate that shuts a chamber."""
+    import random
+    iron = pbr('iron', job['tex'], tex_m=0.6, tint=job.get('tint', (0.34, 0.36, 0.4)), metal=0.7, rough=0.34)
+    edge = plain('edge', (0.24, 0.25, 0.28), metal=0.9, rough=0.24)
+    slot = plain('slot', (0.004, 0.003, 0.003), rough=1.0)
+    rnd = random.Random(7)
+    span = job.get('span', 0.85)
+    for i in range(3):
+        for j in range(3):
+            x = (i - 1) * span / 3 + rnd.uniform(-0.025, 0.025)
+            y = (j - 1) * span / 3 + rnd.uniform(-0.025, 0.025)
+            h = rnd.uniform(0.74, 0.92)
+            lean = (math.radians(rnd.uniform(-4, 4)), math.radians(rnd.uniform(-4, 4)), 0)
+            bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=0.036, depth=h, location=(x, y, h / 2))
+            shaft = add(bpy.context.active_object, iron)
+            bpy.ops.mesh.primitive_cone_add(vertices=4, radius1=0.062, radius2=0.0, depth=0.24,
+                                            location=(x, y, h + 0.11))
+            tip = add(bpy.context.active_object, edge)
+            # The hole it rises from, and two barbs below the point.
+            bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=0.085, depth=0.006, location=(x, y, 0.003))
+            add(bpy.context.active_object, slot)
+            for k, turn in enumerate((0.6, 0.6 + math.pi)):
+                bx, by = math.cos(turn) * 0.05, math.sin(turn) * 0.05
+                bpy.ops.mesh.primitive_cone_add(vertices=4, radius1=0.022, radius2=0.0, depth=0.13,
+                                                location=(x + bx, y + by, h * (0.62 + 0.12 * k)))
+                barb = add(bpy.context.active_object, edge)
+                barb.rotation_euler = (math.sin(turn) * -2.3, math.cos(turn) * 2.3, 0)
+            for o in (shaft, tip):
+                o.rotation_euler = lean
+
+
 def gltf(job):
     before = set(bpy.data.objects)
     bpy.ops.import_scene.gltf(filepath=job['model'])
@@ -253,6 +286,8 @@ for job in cfg['jobs']:
         brazier(job)
     elif kind == 'dummy':
         dummy(job)
+    elif kind == 'spikes':
+        spikes(job)
     else:
         gltf(job)
     bpy.context.view_layer.update()

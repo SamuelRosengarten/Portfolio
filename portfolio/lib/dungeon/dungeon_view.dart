@@ -17,6 +17,7 @@ import 'dungeon_engine.dart';
 import 'dungeon_map.dart';
 import 'dungeon_painter.dart';
 import 'dungeon_sprites.dart';
+import 'dungeon_vfx.dart';
 import 'boon_picker.dart';
 import 'realm_reward_card.dart';
 
@@ -169,30 +170,55 @@ class DungeonSectionState extends State<DungeonSection>
     widget.focusNode.addListener(_onFocus);
     _loadArt();
     _syncSprites();
-    // For screenshots while developing: --dart-define=DUNGEON_START=alef
-    // opens straight into that realm, and DUNGEON_SHOW=results or boons
-    // then opens its reward card or a boon choice. Empty in real builds.
-    const start = String.fromEnvironment('DUNGEON_START');
-    _devStart = World.values.where((w) => w.name == start).firstOrNull;
-    if (_devStart != null) {
-      final w = _devStart!;
-      WidgetsBinding.instance.addPostFrameCallback((_) => _enterRealm(w));
-    }
+    if (_lab) _openLabScene();
   }
 
-  World? _devStart;
+  /// For screenshots while developing. Built with
+  /// `--dart-define=DUNGEON_LAB=true`, the page address picks the scene:
+  /// `?start=alef&chamber=2&class=shadow` opens that chamber with a hero
+  /// who cannot die, and `&show=results` or `&show=boons` opens that
+  /// screen; `&speed=0.1` slows time. None of it is compiled into a normal
+  /// build.
+  static const _lab = bool.fromEnvironment('DUNGEON_LAB');
+  World? _labWorld;
 
-  Future<void> _devShow() async {
-    final w = _devStart;
-    const show = String.fromEnvironment('DUNGEON_SHOW');
-    if (w == null || show.isEmpty) return;
-    _devStart = null;
+  /// Slows the whole game, so a screenshot can catch a swing.
+  double _labSpeed = 1;
+
+  void _openLabScene() {
+    final q = Uri.base.queryParameters;
+    _labWorld = World.values.where((w) => w.name == q['start']).firstOrNull;
+    final w = _labWorld;
+    if (w == null) return;
+    _heroClass =
+        HeroClass.values.where((c) => c.name == q['class']).firstOrNull ??
+        _heroClass;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _enterRealm(w));
+  }
+
+  Future<void> _playLabScene() async {
+    final w = _labWorld;
+    if (w == null) return;
+    _labWorld = null;
+    final q = Uri.base.queryParameters;
+    engine.immortal = true;
+    engine.player.charge = 100;
+    final chamber = int.tryParse(q['chamber'] ?? '');
+    if (chamber != null) engine.skipToChamber(chamber);
+    final speed = double.tryParse(q['speed'] ?? '');
+    if (speed != null) {
+      // Let the chamber wake at full speed first.
+      Future<void>.delayed(const Duration(milliseconds: 1800), () {
+        _labSpeed = speed;
+      });
+    }
+    final show = q['show'];
+    if (show == null) return;
     await Future<void>.delayed(const Duration(milliseconds: 1500));
     if (!mounted) return;
     setState(() {
       if (show == 'boons') {
         engine.takeBoon(Boon.vitality);
-        engine.takeBoon(Boon.keenEdge);
         engine.takeBoon(Boon.keenEdge);
         _boonChoice = engine.rollBoons();
       } else {
@@ -329,6 +355,13 @@ class DungeonSectionState extends State<DungeonSection>
     }
     _frame.ping();
 
+    // The effect pictures.
+    for (final name in Vfx.names) {
+      final img = await load('assets/dungeon/vfx/$name.webp');
+      if (!mounted) return;
+      if (img != null) _art.vfx.images[name] = img;
+    }
+
     // The rendered furniture.
     try {
       final meta = jsonDecode(
@@ -407,10 +440,11 @@ class DungeonSectionState extends State<DungeonSection>
   }
 
   void _tick(Duration elapsed) {
-    final dt = _last == null
+    var dt = _last == null
         ? 1 / 60
         : ((elapsed - _last!).inMicroseconds / 1e6).clamp(0.0, 0.05);
     _last = elapsed;
+    if (_lab) dt *= _labSpeed;
     _uiTime += dt;
 
     final vt = _viewTiles;
@@ -523,7 +557,7 @@ class DungeonSectionState extends State<DungeonSection>
         );
       });
       _wake();
-      if (_devStart == w) _devShow();
+      if (_lab && _labWorld == w) _playLabScene();
     });
   }
 
