@@ -1181,18 +1181,12 @@ class DungeonPainter extends CustomPainter {
           (e.kind == EnemyKind.inkblot || e.kind == EnemyKind.sentinel)) {
         final reach = T * (e.kind == EnemyKind.sentinel ? 1.9 : 1.5);
         final dir = Offset(e.aimX, e.aimY * 0.7);
-        final path = Path()
-          ..moveTo(feet.dx, feet.dy)
-          ..lineTo(feet.dx + dir.dx * reach, feet.dy + dir.dy * reach);
-        canvas.drawPath(
-          path,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth =
-                T * ((e.kind == EnemyKind.sentinel ? 0.42 : 0.2) + 0.12 * k)
-            ..strokeCap = StrokeCap.round
-            ..blendMode = BlendMode.plus
-            ..color = danger.withValues(alpha: 0.14 + 0.3 * k),
+        _lane(
+          canvas,
+          feet,
+          feet + dir * reach,
+          T * ((e.kind == EnemyKind.sentinel ? 0.5 : 0.28) + 0.1 * k),
+          k,
         );
       } else if (e.state == EnemyState.windup && e.boss) {
         if (map.realm == World.canada &&
@@ -1202,41 +1196,46 @@ class DungeonPainter extends CustomPainter {
           // Bull-rush lane telegraph.
           final reach = T * 4.6;
           final dir = Offset(e.aimX, e.aimY * 0.75);
-          canvas.drawLine(
-            feet,
-            feet + dir * reach,
-            Paint()
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = T * (0.45 + 0.2 * k)
-              ..strokeCap = StrokeCap.round
-              ..blendMode = BlendMode.plus
-              ..color = danger.withValues(alpha: 0.18 + 0.3 * k),
-          );
+          _lane(canvas, feet, feet + dir * reach, T * (0.7 + 0.2 * k), k);
         } else {
           final r = T * 2.4;
-          final rect = Rect.fromCenter(
-            center: feet,
-            width: r * 2,
-            height: r * 1.3,
+          final vfx = art.vfx;
+          vfx.stamp(
+            canvas,
+            'glow',
+            feet,
+            r * 2 * k,
+            r * 1.3 * k,
+            danger,
+            alpha: 0.5 * k,
           );
-          canvas.drawOval(
-            rect,
-            Paint()
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = T * 0.05
-              ..blendMode = BlendMode.plus
-              ..color = danger.withValues(alpha: 0.8),
+          vfx.stamp(
+            canvas,
+            'rune',
+            feet,
+            r * 1.9,
+            r * 1.3 * 0.95,
+            danger,
+            alpha: 0.25 + 0.5 * k,
+            turn: t * 0.6,
           );
-          final fill = Rect.fromCenter(
-            center: feet,
-            width: r * 2 * k,
-            height: r * 1.3 * k,
+          vfx.stamp(
+            canvas,
+            'ring',
+            feet,
+            r * 2,
+            r * 1.3,
+            danger,
+            alpha: 0.6 + 0.4 * k,
           );
-          canvas.drawOval(
-            fill,
-            Paint()
-              ..blendMode = BlendMode.plus
-              ..color = danger.withValues(alpha: 0.22 * k),
+          vfx.stamp(
+            canvas,
+            'ring',
+            feet,
+            r * 2 * k,
+            r * 1.3 * k,
+            const Color(0xFFFFB0A0),
+            alpha: 0.8,
           );
         }
       } else if (e.state == EnemyState.charge) {
@@ -1255,6 +1254,33 @@ class DungeonPainter extends CustomPainter {
         );
       }
     }
+  }
+
+  /// A strip of danger on the floor from [a] to [b]: a soft glowing lane
+  /// with bright edges, filling as the attack winds up.
+  void _lane(Canvas canvas, Offset a, Offset b, double width, double k) {
+    const danger = Color(0xFFFF4A52);
+    final vfx = art.vfx;
+    final d = b - a;
+    final len = d.distance;
+    if (len < 1) return;
+    final n = Offset(-d.dy, d.dx) / len * (width / 2);
+    final steps = (len / (width * 0.6)).ceil().clamp(2, 12);
+    for (var i = 0; i <= steps; i++) {
+      final p = Offset.lerp(a, b, i / steps)!;
+      vfx.stamp(
+        canvas,
+        'glow',
+        p,
+        width * 1.7,
+        width * 1.7,
+        danger,
+        alpha: (0.18 + 0.34 * k) * (1 - 0.45 * i / steps),
+      );
+    }
+    final alpha = 0.35 + 0.5 * k;
+    vfx.beam(canvas, a + n, b + n, width * 0.22, danger, alpha: alpha);
+    vfx.beam(canvas, a - n, b - n, width * 0.22, danger, alpha: alpha);
   }
 
   void _projectiles(Canvas canvas) {
@@ -1951,20 +1977,6 @@ class DungeonPainter extends CustomPainter {
           colors: [Color(0xFF5E5568), Color(0xFF2B2631)],
         ).createShader(plinth),
     );
-    // Legs of the arch down to the plinth.
-    final leg = Paint()
-      ..shader = const LinearGradient(
-        colors: [Color(0xFF5A5164), Color(0xFF2C2733)],
-      ).createShader(Rect.fromLTWH(cx - R, cy, R * 2, R));
-    canvas.drawRect(
-      Rect.fromLTRB(cx - R - T * 0.06, cy, cx - R + T * 0.14, plinth.top + 2),
-      leg,
-    );
-    canvas.drawRect(
-      Rect.fromLTRB(cx + R - T * 0.14, cy, cx + R + T * 0.06, plinth.top + 2),
-      leg,
-    );
-
     // The vortex, with the project's picture swirling inside it.
     final inner = Rect.fromCircle(center: center, radius: R - T * 0.08);
     canvas.save();
@@ -2028,27 +2040,24 @@ class DungeonPainter extends CustomPainter {
     canvas.restore();
 
     // The stone ring, its highlight and its runes.
-    canvas.drawCircle(
-      center,
-      R,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = T * 0.17
-        ..shader = const SweepGradient(
-          colors: [Color(0xFF6E6578), Color(0xFF2E2935), Color(0xFF6E6578)],
-          transform: GradientRotation(-math.pi / 4),
-        ).createShader(Rect.fromCircle(center: center, radius: R)),
-    );
-    canvas.drawArc(
-      Rect.fromCircle(center: center, radius: R + T * 0.05),
-      math.pi * 1.05,
-      math.pi * 0.6,
-      false,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = T * 0.025
-        ..color = Colors.white.withValues(alpha: 0.3),
-    );
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    canvas.scale(1, 1.07);
+    final ringDrawn = _propArt(canvas, 'arch', Offset.zero, scale: 0.8);
+    canvas.restore();
+    if (!ringDrawn) {
+      canvas.drawCircle(
+        center,
+        R,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = T * 0.17
+          ..shader = const SweepGradient(
+            colors: [Color(0xFF6E6578), Color(0xFF2E2935), Color(0xFF6E6578)],
+            transform: GradientRotation(-math.pi / 4),
+          ).createShader(Rect.fromCircle(center: center, radius: R)),
+      );
+    }
     final pulse = 0.6 + 0.4 * math.sin(t * 2.4 + prop.at.x);
     final rune = Paint()
       ..color = color.withValues(alpha: 0.85 * pulse)
@@ -2080,7 +2089,7 @@ class DungeonPainter extends CustomPainter {
       canvas.drawCircle(
         center,
         R - T * 0.08,
-        Paint()..color = Colors.black.withValues(alpha: 0.55),
+        Paint()..color = Colors.black.withValues(alpha: 0.38),
       );
       final lock = Rect.fromCenter(
         center: center + Offset(0, T * 0.06),

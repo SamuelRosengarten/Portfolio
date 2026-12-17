@@ -239,6 +239,46 @@ def spikes(job):
                 o.rotation_euler = lean
 
 
+def arch(job):
+    """A ring of dressed stone blocks, turned to face the camera, that frames a
+    portal. The opening is left clear for the swirl the game draws inside."""
+    stone = pbr('stone', job['tex'], tex_m=job.get('tex_m', 1.2), tint=job.get('tint', (0.8, 0.78, 0.82)))
+    dark = plain('gap', (0.01, 0.01, 0.012), rough=1.0)
+    holder = bpy.data.objects.new('arch', None)
+    bpy.context.scene.collection.objects.link(holder)
+    inner = job.get('inner', 0.68)
+    th = job.get('thick', 0.24)
+    dep = job.get('depth', 0.3)
+    n = job.get('blocks', 14)
+    parts = []
+    for i in range(n):
+        a = 2 * math.pi * (i + 0.5) / n
+        r = inner + th / 2
+        arc = 2 * math.pi * (inner + th / 2) / n
+        key = (i == n // 4)
+        bpy.ops.mesh.primitive_cube_add(size=1, location=(math.cos(a) * r, 0, math.sin(a) * r))
+        b = bpy.context.active_object
+        j = (i * 37 % 7) / 7.0 - 0.5
+        b.scale = (th * (1.18 if key else 1.0) * (1 + 0.12 * j), dep * (1.15 if key else 1.0) * (1 + 0.2 * j), arc * 0.93)
+        b.rotation_euler = (0, -a, 0)
+        add(b, stone)
+        mod = b.modifiers.new('bevel', 'BEVEL')
+        mod.width = 0.018
+        mod.segments = 2
+        parts.append(b)
+    # A shadowed lip just inside the ring, so the opening reads as depth.
+    bpy.ops.mesh.primitive_torus_add(major_radius=inner - 0.01, minor_radius=0.014,
+                                     major_segments=48, minor_segments=8)
+    lip = bpy.context.active_object
+    lip.rotation_euler = (math.pi / 2, 0, 0)
+    add(lip, dark)
+    parts.append(lip)
+    for o in parts:
+        o.parent = holder
+    holder.rotation_euler = (-math.radians(job.get('lean', 30)), 0, 0)
+    holder.location = (0, 0, 0.0)
+
+
 def gltf(job):
     before = set(bpy.data.objects)
     bpy.ops.import_scene.gltf(filepath=job['model'])
@@ -288,6 +328,8 @@ for job in cfg['jobs']:
         dummy(job)
     elif kind == 'spikes':
         spikes(job)
+    elif kind == 'arch':
+        arch(job)
     else:
         gltf(job)
     bpy.context.view_layer.update()

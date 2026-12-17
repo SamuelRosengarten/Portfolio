@@ -189,6 +189,14 @@ class DungeonSectionState extends State<DungeonSection>
     final q = Uri.base.queryParameters;
     _labWorld = World.values.where((w) => w.name == q['start']).firstOrNull;
     final w = _labWorld;
+    final at = (q['at'] ?? '').split(',').map(double.tryParse).toList();
+    if (w == null && at.length == 2 && at[0] != null && at[1] != null) {
+      // Stand somewhere in the hall.
+      Future<void>.delayed(const Duration(milliseconds: 2500), () {
+        _hub.player.x = at[0]!;
+        _hub.player.y = at[1]!;
+      });
+    }
     if (w == null) return;
     _heroClass =
         HeroClass.values.where((c) => c.name == q['class']).firstOrNull ??
@@ -214,6 +222,19 @@ class DungeonSectionState extends State<DungeonSection>
     }
     final show = q['show'];
     if (show == null) return;
+    if (show == 'telegraph') {
+      // Freeze every enemy mid wind-up so the warning on the floor can be
+      // photographed.
+      await Future<void>.delayed(const Duration(milliseconds: 3500));
+      for (final e in engine.enemies) {
+        if (!e.hostile) continue;
+        e.state = EnemyState.windup;
+        e.dur = 1;
+        e.timer = 0.35;
+      }
+      _labSpeed = 0;
+      return;
+    }
     await Future<void>.delayed(const Duration(milliseconds: 1500));
     if (!mounted) return;
     setState(() {
