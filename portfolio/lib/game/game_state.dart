@@ -14,6 +14,7 @@ enum Achievement {
   secretCode,
   debugger,
   treasure,
+  champion,
 }
 
 /// The visitor's run: which achievements they unlocked and which worlds they

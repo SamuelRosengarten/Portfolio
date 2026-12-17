@@ -138,12 +138,12 @@ void main() {
     await tester.tap(find.byTooltip('See achievements'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('ACHIEVEMENTS 0/10'), findsOneWidget);
-    expect(find.text('???'), findsNWidgets(10));
+    expect(find.text('ACHIEVEMENTS 0/11'), findsOneWidget);
+    expect(find.text('???'), findsNWidgets(11));
     await tester.tap(find.text('CLOSE'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.text('ACHIEVEMENTS 0/10'), findsNothing);
+    expect(find.text('ACHIEVEMENTS 0/11'), findsNothing);
   });
 
   for (final size in [

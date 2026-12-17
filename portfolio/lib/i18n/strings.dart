@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../dungeon/dungeon_engine.dart' show HeroClass;
 import '../game/game_state.dart';
 import '../theme/palette.dart';
 import 'app_language.dart';
@@ -114,13 +115,14 @@ class Strings {
 
   String get navDungeon => _fr ? 'Donjon' : 'Dungeon';
   String get dungeonLabel => _fr
-      ? 'Le donjon. Un jeu : déplace le chevalier avec les flèches ou WASD, '
-            'et fonce dans un portail pour ouvrir un projet.'
-      : 'The dungeon. A game: move the knight with the arrow keys or WASD, '
-            'and walk into a portal to open a project.';
+      ? 'Le donjon. Un jeu d\'action : déplace le chevalier avec WASD, vise '
+            'avec la souris, clique pour frapper, et vide chaque royaume pour '
+            'ouvrir le projet.'
+      : 'The dungeon. An action game: move the knight with WASD, aim with the '
+            'mouse, click to strike, and clear each realm to open its project.';
   String get dungeonControls => _fr
-      ? 'Bouger : WASD ou flèches · Agir : E · Clic : marcher jusque-là'
-      : 'Move: WASD or arrows · Use: E · Click: walk there';
+      ? 'WASD bouger · Souris viser · Clic frapper · Espace esquive · Clic droit/F talent · Q/R ultime · 1-3 classe · E agir'
+      : 'WASD move · Mouse aim · Click strike · Space dash · Right-click/F skill · Q/R ult · 1-3 class · E use';
   String get dungeonClickToPlay =>
       _fr ? 'Clique ici pour jouer' : 'Click here to play';
   String get dungeonSkip => _fr
@@ -159,11 +161,15 @@ class Strings {
           "Il a passé des années à souder et à réparer des machines avant "
               "d'écrire du code. Il travaille encore de la même façon : mesurer "
               'deux fois, bâtir pour que ça dure, tester jusqu\'à ce que ça tienne.',
-          'Quatre portails mènent aux quatre produits qu\'il a conçus et '
-              'livrés. Chaque monde cache quelque chose à jouer.',
+          'Quatre portails mènent à quatre royaumes, un par produit qu\'il a '
+              'conçu et livré. Vaincs tout ce qui vit dans un royaume et sa '
+              'sortie s\'ouvre sur le projet, puis sur le royaume suivant.',
+          'Ta lance suit la souris : clic pour frapper, Espace pour esquiver, '
+              'K pour le bouclier, Q pour un éclat d\'aube quand la jauge est '
+              'pleine.',
           'Il cherche un stage pour mars 2027. Le cristal au nord te '
-              'permettra de le joindre.',
-          'Et attention aux bogues. Fonce dans un bogue pour l\'écraser.',
+              'permettra de le joindre. Et écrase les taches d\'encre ici, '
+              'pour t\'échauffer.',
         ]
       : const [
           'Welcome, traveller. This dungeon belongs to Samuel Rosengarten, '
@@ -171,17 +177,99 @@ class Strings {
           'He spent years welding and fixing machines before he wrote code. '
               'He still works the same way: measure twice, build it to last, '
               'test it until it holds.',
-          'Four portals lead to the four products he designed and shipped. '
-              'Every world hides something to play.',
+          'Four portals lead to four realms, one for each product he designed '
+              'and shipped. Defeat everything that lives in a realm and its '
+              'exit opens onto the project, then onto the next realm.',
+          'Your spear follows the mouse: click to strike, Space to dash, K '
+              'for the shield, Q for a dawn burst once the meter is full.',
           'He is looking for an internship in March 2027. The crystal to the '
-              'north will let you reach him.',
-          'Oh, and mind the bugs. Walk into one to squash it.',
+              'north will let you reach him. And squash the inkblots out here '
+              'for practice.',
         ];
-  String get padUp => _fr ? 'Aller en haut' : 'Move up';
-  String get padDown => _fr ? 'Aller en bas' : 'Move down';
-  String get padLeft => _fr ? 'Aller à gauche' : 'Move left';
-  String get padRight => _fr ? 'Aller à droite' : 'Move right';
-  String get padAction => _fr ? 'Agir' : 'Use';
+  String dungeonRealms(int n, int total) =>
+      _fr ? 'Royaumes vaincus $n/$total' : 'Realms cleared $n/$total';
+  String chamberKicker(int i, int total) => i == total - 1
+      ? (_fr ? 'SALLE FINALE' : 'FINAL CHAMBER')
+      : (_fr ? 'SALLE ${i + 1}/$total' : 'CHAMBER ${i + 1}/$total');
+  String chamberTitle(int i, int total, World w) {
+    if (i == total - 1) return bossName(w);
+    return i == 0
+        ? (_fr ? "L'antichambre" : 'The Antechamber')
+        : (_fr ? "L'arène" : 'The Arena');
+  }
+
+  String bossName(World w) => switch (w) {
+    World.synapse => _fr ? 'Le Double-Réservation' : 'The Double-Booking',
+    World.centuries => _fr ? 'Le Spectre du Paradoxe' : 'The Paradox Wraith',
+    World.canada => _fr ? 'La Gardienne du Verglas' : 'The Black-Ice Warden',
+    World.alef => _fr ? "L'Archiviste Creux" : 'The Hollow Archivist',
+  };
+  String get chamberCleared => _fr ? 'SALLE VIDÉE' : 'CHAMBER CLEARED';
+  String get realmClearedTitle => _fr ? 'ROYAUME VAINCU' : 'REALM CLEARED';
+  String get realmClearedHint => _fr
+      ? 'La sortie est ouverte. Franchis-la pour voir le projet.'
+      : 'The exit is open. Step through to see the project.';
+  String get viewProject => _fr ? 'Voir le projet' : 'View the project';
+  String enemiesLeft(int n) => _fr
+      ? (n == 1 ? '1 ennemi restant' : '$n ennemis restants')
+      : (n == 1 ? '1 enemy left' : '$n enemies left');
+  String chambersDone(int n, int total) =>
+      _fr ? 'Salles vidées $n/$total' : 'Chambers cleared $n/$total';
+  String get statTime => _fr ? 'Temps' : 'Time';
+  String get statDefeated => _fr ? 'Vaincus' : 'Defeated';
+  String get statHits => _fr ? 'Coups reçus' : 'Hits taken';
+  String dungeonSealed(World prev) => _fr
+      ? 'Scellé : vaincs ${worldName(prev)} d\'abord'
+      : 'Sealed: clear ${worldName(prev)} first';
+  String get dungeonUnlocked => _fr ? 'ROYAUME DÉBLOQUÉ' : 'REALM UNLOCKED';
+  String get dungeonFell => _fr ? 'TU ES TOMBÉ' : 'YOU FELL';
+  String get dungeonFellHint => _fr
+      ? 'Retour à la dernière porte, la salle est remise à zéro.'
+      : 'Back to the last doorway. The room resets.';
+  String get abilitySpear => _fr ? 'Lance' : 'Spear';
+  String get abilityDash => _fr ? 'Esquive' : 'Dash';
+  String get abilityBash => _fr ? 'Bouclier' : 'Shield bash';
+  String get abilityNova => _fr ? "Éclat d'aube" : 'Dawn burst';
+  String comboStreak(int n) => _fr ? 'Série x$n' : 'Combo x$n';
+
+  String heroClassName(HeroClass c) => switch (c) {
+    HeroClass.vanguard => _fr ? 'Avant-garde' : 'Vanguard',
+    HeroClass.arcanist => _fr ? 'Arcaniste' : 'Arcanist',
+    HeroClass.shadow => _fr ? 'Ombre' : 'Shadow',
+  };
+
+  String primaryAbility(HeroClass c) => switch (c) {
+    HeroClass.vanguard => abilitySpear,
+    HeroClass.arcanist => _fr ? 'Trait astral' : 'Astral bolt',
+    HeroClass.shadow => _fr ? 'Lames jumelles' : 'Twin blades',
+  };
+
+  String secondaryAbility(HeroClass c) => switch (c) {
+    HeroClass.vanguard => abilityBash,
+    HeroClass.arcanist => _fr ? 'Onde répulsive' : 'Repulse wave',
+    HeroClass.shadow => _fr ? 'Éventail de dagues' : 'Fan of knives',
+  };
+
+  String dashAbility(HeroClass c) => switch (c) {
+    HeroClass.vanguard => abilityDash,
+    HeroClass.arcanist => _fr ? 'Téléportation' : 'Phase blink',
+    HeroClass.shadow => _fr ? "Pas de l'ombre" : 'Shadow step',
+  };
+
+  String ultAbility(HeroClass c) => switch (c) {
+    HeroClass.vanguard => abilityNova,
+    HeroClass.arcanist => _fr ? "Pluie d'étoiles" : 'Starfall',
+    HeroClass.shadow => _fr ? 'Danse tempête' : 'Tempest dance',
+  };
+  String get pausedTitle => _fr ? 'PAUSE' : 'PAUSED';
+  String get pauseResume => _fr ? 'Reprendre' : 'Resume';
+  String get pauseLeave => _fr ? 'Quitter le royaume' : 'Leave the realm';
+  String get pauseSkip => _fr ? 'Passer au projet' : 'Skip to the project';
+  String get desktopOnlyTitle =>
+      _fr ? 'Mieux sur ordinateur' : 'Best played on a computer';
+  String get desktopOnlyBody => _fr
+      ? 'Ce donjon se joue au clavier et à la souris. Ouvre cette page sur un ordinateur pour y jouer, ou va directement aux projets.'
+      : 'This dungeon needs a keyboard and a mouse. Open the page on a computer to play it, or jump straight to the projects.';
   String worldNumber(int n) => _fr ? 'MONDE $n' : 'WORLD $n';
 
   String worldName(World w) => switch (w) {
@@ -516,6 +604,7 @@ class Strings {
     Achievement.secretCode => 'Old school',
     Achievement.debugger => _fr ? 'Débogueur' : 'Debugger',
     Achievement.treasure => _fr ? 'Chasseur de trésors' : 'Treasure hunter',
+    Achievement.champion => _fr ? 'Briseur de royaumes' : 'Realm breaker',
   };
 
   String achievementBody(Achievement a) => switch (a) {
@@ -542,6 +631,9 @@ class Strings {
     Achievement.treasure => _fr
         ? 'Ramassé chaque pièce du donjon.'
         : 'Picked up every coin in the dungeon.',
+    Achievement.champion => _fr
+        ? 'Vidé les quatre royaumes.'
+        : 'Cleared all four realm dungeons.',
   };
 
   /// A hint shown in place of a locked achievement's description.

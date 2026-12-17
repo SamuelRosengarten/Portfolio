@@ -1,11 +1,12 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Hero;
 
 import '../theme/palette.dart';
 import 'dungeon_engine.dart';
 import 'dungeon_map.dart';
+import 'dungeon_models.dart';
 
 /// The pictures the dungeon draws with. Any of them may still be loading, in
 /// which case a simple shape stands in.
@@ -17,16 +18,99 @@ class DungeonArt {
   final Map<World, ui.Image> portals = {};
 }
 
-/// The floor and walls never change, so they are recorded once per tile size
-/// and theme and replayed every frame.
+/// The floor and walls never change, so they are recorded once per level,
+/// tile size and theme and replayed every frame.
 class _StaticLayer {
-  _StaticLayer(this.tile, this.dark, this.picture);
-  final double tile;
-  final bool dark;
+  _StaticLayer(this.key, this.picture);
+  final String key;
   final ui.Picture picture;
 }
 
-_StaticLayer? _cache;
+final Map<String, _StaticLayer> _staticCache = {};
+
+/// Unit-radius (100px) pre-recorded radial pictures so `_lighting`, `_flame`,
+/// and `_projectiles` do zero `RadialGradient.createShader` allocations per
+/// frame.
+ui.Picture? _cutPicture;
+final Map<int, ui.Picture> _bloomCache = {};
+
+ui.Picture _getCutPicture() {
+  if (_cutPicture != null) return _cutPicture!;
+  final rec = ui.PictureRecorder();
+  final c = Canvas(rec);
+  const r = 100.0;
+  c.drawCircle(
+    Offset.zero,
+    r,
+    Paint()
+      ..blendMode = BlendMode.dstOut
+      ..shader = RadialGradient(
+        colors: [
+          Colors.black,
+          Colors.black.withValues(alpha: 0.75),
+          Colors.black.withValues(alpha: 0),
+        ],
+        stops: const [0, 0.45, 1],
+      ).createShader(Rect.fromCircle(center: Offset.zero, radius: r)),
+  );
+  return _cutPicture = rec.endRecording();
+}
+
+ui.Picture _getBloomPicture(Color color, double peakAlpha) {
+  final key = (color.toARGB32() ^ ((peakAlpha * 255).round() << 24));
+  final existing = _bloomCache[key];
+  if (existing != null) return existing;
+  if (_bloomCache.length > 32) _bloomCache.clear();
+  final rec = ui.PictureRecorder();
+  final c = Canvas(rec);
+  const r = 100.0;
+  c.drawCircle(
+    Offset.zero,
+    r,
+    Paint()
+      ..blendMode = BlendMode.plus
+      ..shader = RadialGradient(
+        colors: [
+          color.withValues(alpha: peakAlpha),
+          color.withValues(alpha: 0),
+        ],
+      ).createShader(Rect.fromCircle(center: Offset.zero, radius: r)),
+  );
+  return _bloomCache[key] = rec.endRecording();
+}
+
+void _drawBloomPicture(Canvas canvas, Offset center, double r, Color color, [double peakAlpha = 0.16]) {
+  if (r <= 0.5) return;
+  canvas.save();
+  canvas.translate(center.dx, center.dy);
+  canvas.scale(r / 100.0);
+  canvas.drawPicture(_getBloomPicture(color, peakAlpha));
+  canvas.restore();
+}
+
+ui.Picture? _shadowPicture;
+
+ui.Picture _getShadowPicture() {
+  if (_shadowPicture != null) return _shadowPicture!;
+  final rec = ui.PictureRecorder();
+  final c = Canvas(rec);
+  const r = 100.0;
+  c.drawCircle(
+    Offset.zero,
+    r,
+    Paint()
+      ..shader = RadialGradient(
+        colors: [
+          Colors.black,
+          Colors.black.withValues(alpha: 0),
+        ],
+      ).createShader(Rect.fromCircle(center: Offset.zero, radius: r)),
+  );
+  return _shadowPicture = rec.endRecording();
+}
+
+final Map<String, ui.Picture> _vignetteCache = {};
+final Map<String, TextPainter> _popTextCache = {};
 
 /// Paints one frame of the dungeon: the stone, everything standing on it,
 /// the particles, and then the darkness with the lights cut out of it.
@@ -46,7 +130,7 @@ class DungeonPainter extends CustomPainter {
   final double tile;
   final Set<World> visited;
 
-  DungeonMap get map => engine.map;
+  LevelMap get map => engine.map;
   double get t => engine.time;
 
   @override
@@ -76,40 +160,83 @@ class DungeonPainter extends CustomPainter {
     canvas.restore();
 
     _lighting(canvas, size, origin);
+    _lightShafts(canvas, size, origin);
+    _bars(canvas, origin);
+    _pops(canvas, origin);
+    _reticle(canvas, origin);
     _vignette(canvas, size);
   }
 
   // Static layer ---------------------------------------------------------------
 
   _StaticLayer _staticLayer(double T) {
-    final c = _cache;
-    if (c != null && c.tile == T && c.dark == palette.dark) return c;
+    final key = '${map.id}:${T.toStringAsFixed(2)}:${palette.dark}';
+    final cached = _staticCache[key];
+    if (cached != null) return cached;
+    if (_staticCache.length >= 6) {
+      _staticCache.remove(_staticCache.keys.first);
+    }
     final rec = ui.PictureRecorder();
     final canvas = Canvas(rec);
     _paintStatic(canvas, T);
-    final layer = _StaticLayer(T, palette.dark, rec.endRecording());
-    _cache = layer;
+    final layer = _StaticLayer(key, rec.endRecording());
+    _staticCache[key] = layer;
     return layer;
   }
 
   Color _roomTint(Cell c) {
+    final realm = map.realm;
+    if (realm != null) return palette.world(realm);
     final w = worldOfRoom(map.roomAt(c));
     if (w == null) return const Color(0x00000000);
     return palette.world(w);
   }
 
+  (Color base, Color trim, Color brickLight, Color brickDark) _biomeColors() =>
+      switch (map.realm) {
+        null => (
+          palette.dark ? const Color(0xFF2B2632) : const Color(0xFF433C4A),
+          const Color(0xFF5B5166),
+          const Color(0xFF3E3646),
+          const Color(0xFF2E2835),
+        ),
+        World.synapse => (
+          palette.dark ? const Color(0xFF232036) : const Color(0xFF383450),
+          const Color(0xFF8C724A),
+          const Color(0xFF36314D),
+          const Color(0xFF262238),
+        ),
+        World.centuries => (
+          palette.dark ? const Color(0xFF1B2436) : const Color(0xFF2E3A52),
+          const Color(0xFF6E5D4F),
+          const Color(0xFF2F3B52),
+          const Color(0xFF212B3D),
+        ),
+        World.canada => (
+          palette.dark ? const Color(0xFF1E2834) : const Color(0xFF334152),
+          const Color(0xFF7A93AD),
+          const Color(0xFF354558),
+          const Color(0xFF253242),
+        ),
+        World.alef => (
+          palette.dark ? const Color(0xFF2F251E) : const Color(0xFF493A2E),
+          const Color(0xFF87683A),
+          const Color(0xFF4A3B30),
+          const Color(0xFF342921),
+        ),
+      };
+
   void _paintStatic(Canvas canvas, double T) {
-    final base = palette.dark
-        ? const Color(0xFF2B2632)
-        : const Color(0xFF433C4A);
+    final (base, _, _, _) = _biomeColors();
     final gap = Paint()..color = const Color(0xFF141118);
     final fill = Paint();
     final line = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = math.max(1, T * 0.022);
+    final realm = map.realm;
 
-    for (var y = 0; y < DungeonMap.height; y++) {
-      for (var x = 0; x < DungeonMap.width; x++) {
+    for (var y = 0; y < map.height; y++) {
+      for (var x = 0; x < map.width; x++) {
         final c = Cell(x, y);
         if (!map.isFloor(c)) continue;
         final r = math.Random(x * 92821 + y * 68917 + 7);
@@ -176,6 +303,40 @@ class DungeonPainter extends CustomPainter {
             line,
           );
         }
+        // Biome inlays & stone details (baked into static Picture).
+        if (realm == World.synapse && r.nextDouble() < 0.22) {
+          line.color = const Color(0xFFD6AC54).withValues(alpha: 0.14);
+          canvas.drawLine(
+            Offset(x * T + T * 0.2, y * T + T * 0.5),
+            Offset(x * T + T * 0.8, y * T + T * 0.5),
+            line,
+          );
+          canvas.drawCircle(
+            Offset(x * T + T * 0.5, y * T + T * 0.5),
+            T * 0.12,
+            line,
+          );
+        } else if (realm == World.centuries && r.nextDouble() < 0.24) {
+          line.color = const Color(0xFF5CC8FF).withValues(alpha: 0.12);
+          final p1 = Offset(x * T + T * 0.25, y * T + T * 0.3);
+          final p2 = Offset(x * T + T * 0.72, y * T + T * 0.7);
+          canvas.drawLine(p1, p2, line);
+          fill.color = const Color(0xFFFFE9B0).withValues(alpha: 0.2);
+          canvas.drawCircle(p1, T * 0.03, fill);
+          canvas.drawCircle(p2, T * 0.025, fill);
+        } else if (realm == World.canada && r.nextDouble() < 0.2) {
+          // Icy crystal veins
+          line.color = const Color(0xFF9FD8FF).withValues(alpha: 0.16);
+          canvas.drawLine(
+            Offset(x * T + r.nextDouble() * T, y * T + r.nextDouble() * T),
+            Offset(x * T + r.nextDouble() * T, y * T + r.nextDouble() * T),
+            line,
+          );
+        } else if (realm == World.alef && r.nextDouble() < 0.22) {
+          line.color = const Color(0xFFFFA552).withValues(alpha: 0.13);
+          canvas.drawRect(rect.deflate(T * 0.22), line);
+        }
+
         if (r.nextDouble() < 0.14) {
           final crack = Path()
             ..moveTo(x * T + r.nextDouble() * T, y * T + r.nextDouble() * T);
@@ -189,7 +350,10 @@ class DungeonPainter extends CustomPainter {
           canvas.drawPath(crack, line);
         }
         if (r.nextDouble() < 0.1) {
-          fill.color = const Color(0xFF4F6B3A).withValues(alpha: 0.22);
+          fill.color = (realm == World.canada
+                  ? const Color(0xFF7FAEC8)
+                  : const Color(0xFF4F6B3A))
+              .withValues(alpha: 0.22);
           for (var i = 0; i < 4; i++) {
             canvas.drawCircle(
               Offset(x * T + r.nextDouble() * T, y * T + r.nextDouble() * T),
@@ -201,12 +365,16 @@ class DungeonPainter extends CustomPainter {
       }
     }
 
-    _carpet(canvas, T);
-    _sigils(canvas, T);
+    if (map.isHub) {
+      _carpet(canvas, T);
+      _sigils(canvas, T);
+    } else {
+      _chamberSigils(canvas, T);
+    }
 
     // Walls: a dark top, and a brick face wherever the floor below shows it.
-    for (var y = 0; y < DungeonMap.height; y++) {
-      for (var x = 0; x < DungeonMap.width; x++) {
+    for (var y = 0; y < map.height; y++) {
+      for (var x = 0; x < map.width; x++) {
         final c = Cell(x, y);
         if (map.isFloor(c) || !_touchesFloor(c)) continue;
         _wall(canvas, c, T);
@@ -214,8 +382,8 @@ class DungeonPainter extends CustomPainter {
     }
 
     // Soft shadow where the floor meets a wall.
-    for (var y = 0; y < DungeonMap.height; y++) {
-      for (var x = 0; x < DungeonMap.width; x++) {
+    for (var y = 0; y < map.height; y++) {
+      for (var x = 0; x < map.width; x++) {
         final c = Cell(x, y);
         if (!map.isFloor(c)) continue;
         final rect = Rect.fromLTWH(x * T, y * T, T, T);
@@ -313,6 +481,7 @@ class DungeonPainter extends CustomPainter {
       Rect.fromLTWH(x, faceTop, T, faceH),
       Paint()..color = const Color(0xFF1A161F),
     );
+    final (_, trim, brickLight, brickDark) = _biomeColors();
     for (var row = 0; row < rows; row++) {
       final off = row.isOdd ? T / 4 : 0.0;
       for (var i = -1; i < 3; i++) {
@@ -325,11 +494,7 @@ class DungeonPainter extends CustomPainter {
         ).intersect(Rect.fromLTWH(x, faceTop, T, faceH));
         if (rect.width <= 0) continue;
         final j = r.nextDouble();
-        brick.color = Color.lerp(
-          const Color(0xFF3E3646),
-          const Color(0xFF2E2835),
-          j,
-        )!;
+        brick.color = Color.lerp(brickLight, brickDark, j)!;
         canvas.drawRect(rect, brick);
       }
     }
@@ -350,13 +515,13 @@ class DungeonPainter extends CustomPainter {
       Offset(x, faceTop),
       Offset(x + T, faceTop),
       Paint()
-        ..color = const Color(0xFF5B5166)
+        ..color = trim
         ..strokeWidth = math.max(1.5, T * 0.035),
     );
   }
 
   void _carpet(Canvas canvas, double T) {
-    final a = map.carpet;
+    final a = map.carpet!;
     final rect = Rect.fromLTRB(
       (a.left - 0.2) * T,
       (a.top) * T,
@@ -426,28 +591,32 @@ class DungeonPainter extends CustomPainter {
 
   void _floorGlow(Canvas canvas) {
     final T = tile;
-    for (final prop in map.props) {
-      if (prop.kind != PropKind.portal && prop.kind != PropKind.crystal) {
+    // Warm floor pools beneath torches and braziers.
+    for (final p in map.props) {
+      if (p.kind == PropKind.brazier) {
+        final flick = engine.motion
+            ? 0.88 + 0.12 * math.sin(t * 9 + p.at.x * 1.7 + p.at.y)
+            : 1.0;
+        _drawBloomPicture(
+          canvas,
+          Offset((p.at.x + 0.5) * T, (p.at.y + 0.6) * T),
+          T * 1.65 * flick,
+          const Color(0xFFFF8A2B),
+          0.14,
+        );
+      }
+      if (p.kind != PropKind.portal && p.kind != PropKind.crystal) {
         continue;
       }
-      final color = prop.world != null
-          ? palette.world(prop.world!)
-          : palette.pink;
-      final c = Offset((prop.at.x + 0.5) * T, (prop.at.y + 0.75) * T);
-      final pulse = 0.55 + 0.25 * math.sin(t * 2 + prop.at.x);
-      final rect = Rect.fromCenter(center: c, width: T * 2.6, height: T * 1.3);
-      canvas.drawOval(
-        rect,
-        Paint()
-          ..blendMode = BlendMode.plus
-          ..shader = RadialGradient(
-            colors: [
-              color.withValues(alpha: 0.35 * pulse),
-              color.withValues(alpha: 0),
-            ],
-          ).createShader(rect),
-      );
-      // The ring of runes lights up in the world's colour.
+      if (_sealed(propLabel(p))) continue;
+      final color = p.world != null ? palette.world(p.world!) : palette.pink;
+      final c = Offset((p.at.x + 0.5) * T, (p.at.y + 0.75) * T);
+      final pulse = 0.55 + 0.25 * math.sin(t * 2 + p.at.x);
+      canvas.save();
+      canvas.translate(c.dx, c.dy);
+      canvas.scale(1.0, 0.5);
+      _drawBloomPicture(canvas, Offset.zero, T * 1.35, color, 0.32 * pulse);
+      canvas.restore();
       final runes = Paint()
         ..color = color.withValues(alpha: 0.5 * pulse)
         ..strokeWidth = T * 0.035
@@ -458,15 +627,69 @@ class DungeonPainter extends CustomPainter {
         canvas.drawLine(o, o + Offset(0, -T * 0.06), runes);
       }
     }
+    // Cleared realm chamber floor sigils glow brightly.
+    if (!map.isHub) {
+      for (var i = 0; i < map.chambers.length; i++) {
+        if (!engine.chamberDone(i)) continue;
+        final ch = map.chambers[i];
+        final c = ch.area.center * T;
+        _drawBloomPicture(
+          canvas,
+          c,
+          T * 3.0,
+          engine.realmCleared ? const Color(0xFF4ADE9F) : _realmColor,
+          0.11,
+        );
+      }
+    }
+  }
+
+  Prop propLabel(Prop p) => p;
+
+  /// A portal is sealed until the realm before it is cleared (hub) or until
+  /// the realm's last chamber is (the exit).
+  bool _sealed(Prop prop) {
+    if (prop.kind != PropKind.portal) return false;
+    if (map.isHub) return !engine.unlocked(prop.world!);
+    return prop == map.exit && !engine.exitActive;
+  }
+
+  /// Faint rings on the floor of each chamber of a realm.
+  void _chamberSigils(Canvas canvas, double T) {
+    final color = palette.world(map.realm!);
+    final p = Paint()
+      ..style = PaintingStyle.stroke
+      ..color = color.withValues(alpha: 0.10)
+      ..strokeWidth = T * 0.04;
+    for (final ch in map.chambers) {
+      final c = ch.area.center * T;
+      final r =
+          math.min(ch.area.right - ch.area.left, ch.area.bottom - ch.area.top) *
+          0.36 *
+          T;
+      canvas.drawOval(
+        Rect.fromCenter(center: c, width: r * 2, height: r * 2),
+        p,
+      );
+      canvas.drawOval(
+        Rect.fromCenter(center: c, width: r * 1.55, height: r * 1.55),
+        p,
+      );
+      for (var i = 0; i < 16; i++) {
+        final a = i / 16 * math.pi * 2;
+        final o = c + Offset(math.cos(a), math.sin(a)) * r;
+        canvas.drawLine(o, o + Offset(math.cos(a), math.sin(a)) * T * 0.14, p);
+      }
+    }
   }
 
   void _drawables(Canvas canvas, Size size, Offset origin) {
     final T = tile;
     final view = Rect.fromLTWH(
-      -origin.dx / T - 2,
-      -origin.dy / T - 2,
-      size.width / T + 4,
-      size.height / T + 4,
+      -origin.dx / T - 3,
+      -origin.dy / T - 3,
+      size.width / T + 6,
+      size.height / T + 6,
     );
     final items = <(double, void Function())>[];
 
@@ -476,13 +699,18 @@ class DungeonPainter extends CustomPainter {
       }
       items.add((prop.at.y + 0.9, () => _prop(canvas, prop)));
     }
-    for (final c in engine.coins) {
-      if (!view.contains(Offset(c.x.toDouble(), c.y.toDouble()))) continue;
-      items.add((c.y + 0.6, () => _coin(canvas, c)));
+    if (engine.gate > 0 && engine.gateChamber >= 0) {
+      for (final c in map.chambers[engine.gateChamber].gates) {
+        items.add((c.y + 0.95, () => _gate(canvas, c)));
+      }
     }
-    for (final b in engine.bugs) {
-      if (!b.alive && b.dying > 0.5) continue;
-      items.add((b.pos.dy + 0.85, () => _bug(canvas, b)));
+    for (final c in engine.pickups) {
+      if (!view.contains(Offset(c.x, c.y))) continue;
+      items.add((c.y + 0.1, () => _pickup(canvas, c)));
+    }
+    for (final e in engine.enemies) {
+      if (!e.alive && e.dying > 0.5) continue;
+      items.add((e.y, () => _enemy(canvas, e)));
     }
     for (final torch in map.torches) {
       if (!view.contains(Offset(torch.x.toDouble(), torch.y.toDouble()))) {
@@ -490,97 +718,122 @@ class DungeonPainter extends CustomPainter {
       }
       items.add((torch.y + 0.95, () => _torch(canvas, torch)));
     }
-    items.add((engine.player.pos.dy + 0.88, () => _player(canvas)));
+    items.add((engine.player.y, () => _player(canvas)));
     items.sort((a, b) => a.$1.compareTo(b.$1));
     for (final i in items) {
       i.$2();
     }
+    _telegraphs(canvas);
+    _fx(canvas);
+    _projectiles(canvas);
     _wisp(canvas);
   }
 
   void _shadow(Canvas canvas, Offset feet, double w, [double a = 0.5]) {
     final T = tile;
-    final rect = Rect.fromCenter(
-      center: feet,
-      width: w * T,
-      height: w * T * 0.32,
-    );
-    canvas.drawOval(
-      rect,
-      Paint()
-        ..shader = RadialGradient(
-          colors: [
-            Colors.black.withValues(alpha: a),
-            Colors.black.withValues(alpha: 0),
-          ],
-        ).createShader(rect),
-    );
-  }
-
-  void _image(
-    Canvas canvas,
-    ui.Image img,
-    Offset feet,
-    double height, {
-    bool flip = false,
-    double opacity = 1,
-    double tilt = 0,
-    double scale = 1,
-  }) {
-    final T = tile;
-    final h = height * T * scale;
-    final w = h * img.width / img.height;
+    final lightAt = Offset(engine.wisp.dx * T, engine.wisp.dy * T);
+    final diff = feet - lightAt;
+    final shift = diff.distance > 1.0
+        ? Offset(
+            (diff.dx / diff.distance * 0.1 * T).clamp(-0.12 * T, 0.12 * T),
+            (diff.dy / diff.distance * 0.04 * T).clamp(-0.05 * T, 0.05 * T),
+          )
+        : Offset.zero;
+    final rx = (w * T) / 2;
     canvas.save();
-    canvas.translate(feet.dx, feet.dy);
-    if (tilt != 0) canvas.rotate(tilt);
-    if (flip) canvas.scale(-1, 1);
-    final paint = Paint()
-      ..filterQuality = FilterQuality.medium
-      ..color = Colors.white.withValues(alpha: opacity);
-    canvas.drawImageRect(
-      img,
-      Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
-      Rect.fromLTWH(-w / 2, -h, w, h),
-      paint,
-    );
+    canvas.translate(feet.dx + shift.dx, feet.dy + shift.dy);
+    canvas.scale(rx / 100.0, (rx * 0.34) / 100.0);
+    if (a < 0.99) {
+      canvas.saveLayer(
+        const Rect.fromLTRB(-100, -100, 100, 100),
+        Paint()..color = Color.fromRGBO(0, 0, 0, a.clamp(0.0, 1.0)),
+      );
+      canvas.drawPicture(_getShadowPicture());
+      canvas.restore();
+    } else {
+      canvas.drawPicture(_getShadowPicture());
+    }
     canvas.restore();
   }
+
+  Color get _realmColor =>
+      map.realm != null ? palette.world(map.realm!) : const Color(0xFF6C7BD6);
 
   void _player(Canvas canvas) {
     final T = tile;
     final p = engine.player;
-    final pos = p.pos;
-    final hop = p.moving ? math.sin(p.t * math.pi).abs() * 0.08 : 0.0;
-    final breathe = engine.motion ? math.sin(t * 2.2) * 0.012 : 0.0;
-    final lunge = engine.lunge * 0.22;
-    final feet = Offset(
-      (pos.dx + 0.5 + p.facing.dx * lunge) * T,
-      (pos.dy + 0.9 + p.facing.dy * lunge) * T,
+    final feet = Offset(p.x * T, p.y * T);
+    final dead = engine.dead;
+    final fall = dead ? (engine.deadT / 0.5).clamp(0.0, 1.0) : 0.0;
+
+    _shadow(canvas, feet, 0.85, dead ? 0.5 * (1 - fall * 0.4) : 0.5);
+
+    var opacity = 1.0;
+    if (p.invuln > 0 && !p.dashing && !p.bashing && engine.motion && !dead) {
+      opacity = (t * 18).floor().isEven ? 0.45 : 0.95;
+    }
+
+    DungeonModels.drawHero(
+      canvas,
+      hero: p,
+      feet: feet,
+      T: T,
+      time: t,
+      motion: engine.motion,
+      dead: dead,
+      deadT: engine.deadT,
+      opacity: opacity,
     );
-    _shadow(canvas, feet, 0.85);
-    final img = art.hero;
-    if (img != null) {
-      _image(
-        canvas,
-        img,
-        feet - Offset(0, hop * T),
-        1.75 + breathe,
-        flip: p.facingLeft,
-        tilt: p.moving ? math.sin(p.t * math.pi * 2) * 0.04 : 0,
+
+    // Subtle floor compass toward the next chamber or open exit in realms.
+    final goal = engine.objectiveTarget;
+    if (goal != null && !dead && engine.motion) {
+      final dx = goal.dx - p.x;
+      final dy = goal.dy - p.y;
+      if (dx * dx + dy * dy > 4.0) {
+        final ang = math.atan2(dy, dx);
+        final pulse = 0.4 + 0.25 * math.sin(t * 4);
+        final tip = feet + Offset(math.cos(ang) * T * 0.9, math.sin(ang) * T * 0.65);
+        canvas.save();
+        canvas.translate(tip.dx, tip.dy);
+        canvas.rotate(math.atan2(math.sin(ang) * 0.65, math.cos(ang)));
+        canvas.drawPath(
+          Path()
+            ..moveTo(-T * 0.07, -T * 0.07)
+            ..lineTo(T * 0.06, 0)
+            ..lineTo(-T * 0.07, T * 0.07),
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = T * 0.028
+            ..strokeCap = StrokeCap.round
+            ..color = (engine.realmCleared ? const Color(0xFF4ADE9F) : _realmColor)
+                .withValues(alpha: pulse),
+        );
+        canvas.restore();
+      }
+    }
+
+    // A small chevron on the floor showing where the next swing will go.
+    if (!dead && engine.motion && !p.attacking && !p.bashing) {
+      final dirX = math.cos(p.aim);
+      final dirY = math.sin(p.aim);
+      final tip = feet + Offset(dirX * T * 1.25, dirY * T * 0.8);
+      final ang = math.atan2(dirY * 0.8, dirX);
+      canvas.save();
+      canvas.translate(tip.dx, tip.dy);
+      canvas.rotate(ang);
+      canvas.drawPath(
+        Path()
+          ..moveTo(-T * 0.09, -T * 0.09)
+          ..lineTo(T * 0.05, 0)
+          ..lineTo(-T * 0.09, T * 0.09),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = T * 0.03
+          ..strokeCap = StrokeCap.round
+          ..color = const Color(0xFFFFE9B0).withValues(alpha: 0.45),
       );
-    } else {
-      final body = Paint()..color = const Color(0xFFB9C0CC);
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromCenter(
-            center: feet - Offset(0, T * 0.6),
-            width: T * 0.5,
-            height: T * 1.1,
-          ),
-          Radius.circular(T * 0.2),
-        ),
-        body,
-      );
+      canvas.restore();
     }
   }
 
@@ -588,78 +841,531 @@ class DungeonPainter extends CustomPainter {
     final T = tile;
     final w = engine.wisp;
     final bob = engine.motion ? math.sin(t * 2.6) * 0.08 : 0.0;
-    final c = Offset((w.dx + 0.5) * T, (w.dy + 0.5 + bob) * T);
-    final glow = Rect.fromCircle(center: c, radius: T * 0.6);
-    canvas.drawCircle(
-      c,
-      T * 0.6,
+    final c = Offset(w.dx * T, (w.dy + bob) * T);
+    DungeonModels.drawLampWisp(
+      canvas,
+      center: c,
+      T: T,
+      time: t,
+      motion: engine.motion,
+    );
+  }
+
+  void _enemy(Canvas canvas, Enemy e) {
+    final T = tile;
+    final feet = Offset(e.x * T, e.y * T);
+    final appear = e.appear;
+
+    if (e.state == EnemyState.spawning && engine.motion) {
+      // A ring of light on the floor while it arrives.
+      final r = e.radius * T * (2.2 - appear * 1.2);
+      final rect = Rect.fromCenter(center: feet, width: r * 2, height: r * 1.2);
+      canvas.drawOval(
+        rect,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = T * 0.05
+          ..blendMode = BlendMode.plus
+          ..color = const Color(0xFFB7A6FF)
+              .withValues(alpha: 0.7 * (1 - appear)),
+      );
+    }
+
+    final hover = e.kind == EnemyKind.wisp ? 0.45 : (e.boss ? 0.2 : 0.0);
+    if (e.alive) {
+      _shadow(canvas, feet, e.radius * 2.3 * (1 - hover * 0.3), 0.5 * appear);
+    }
+
+    DungeonModels.drawEnemy(
+      canvas,
+      enemy: e,
+      feet: feet,
+      T: T,
+      time: t,
+      motion: engine.motion,
+      realmColor: _realmColor,
+      realm: map.realm,
+    );
+  }
+
+  /// What an enemy is about to do, drawn on the floor so it can be dodged.
+  void _telegraphs(Canvas canvas) {
+    final T = tile;
+    for (final e in engine.enemies) {
+      if (!e.hostile) continue;
+      final feet = Offset(e.x * T, e.y * T);
+      final k = (1 - e.timer / e.dur).clamp(0.0, 1.0);
+      const danger = Color(0xFFFF4A52);
+      if (e.state == EnemyState.windup &&
+          (e.kind == EnemyKind.inkblot || e.kind == EnemyKind.sentinel)) {
+        final reach = T * (e.kind == EnemyKind.sentinel ? 1.9 : 1.5);
+        final dir = Offset(e.aimX, e.aimY * 0.7);
+        final path = Path()
+          ..moveTo(feet.dx, feet.dy)
+          ..lineTo(feet.dx + dir.dx * reach, feet.dy + dir.dy * reach);
+        canvas.drawPath(
+          path,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = T *
+                ((e.kind == EnemyKind.sentinel ? 0.42 : 0.2) + 0.12 * k)
+            ..strokeCap = StrokeCap.round
+            ..blendMode = BlendMode.plus
+            ..color = danger.withValues(alpha: 0.14 + 0.3 * k),
+        );
+      } else if (e.state == EnemyState.windup && e.boss) {
+        if (map.realm == World.canada &&
+            math.pow(e.x - engine.player.x, 2) +
+                    math.pow(e.y - engine.player.y, 2) >
+                4.0) {
+          // Bull-rush lane telegraph.
+          final reach = T * 4.6;
+          final dir = Offset(e.aimX, e.aimY * 0.75);
+          canvas.drawLine(
+            feet,
+            feet + dir * reach,
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = T * (0.45 + 0.2 * k)
+              ..strokeCap = StrokeCap.round
+              ..blendMode = BlendMode.plus
+              ..color = danger.withValues(alpha: 0.18 + 0.3 * k),
+          );
+        } else {
+          final r = T * 2.4;
+          final rect = Rect.fromCenter(
+            center: feet,
+            width: r * 2,
+            height: r * 1.3,
+          );
+          canvas.drawOval(
+            rect,
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = T * 0.05
+              ..blendMode = BlendMode.plus
+              ..color = danger.withValues(alpha: 0.8),
+          );
+          final fill = Rect.fromCenter(
+            center: feet,
+            width: r * 2 * k,
+            height: r * 1.3 * k,
+          );
+          canvas.drawOval(
+            fill,
+            Paint()
+              ..blendMode = BlendMode.plus
+              ..color = danger.withValues(alpha: 0.22 * k),
+          );
+        }
+      } else if (e.state == EnemyState.charge) {
+        final c = feet - Offset(0, T * (e.boss ? 1.7 : 1.0));
+        final r = T * (0.18 + 0.4 * k) * (e.boss ? 1.8 : 1.0);
+        final color = e.boss
+            ? const Color(0xFFFF9A6B)
+            : const Color(0xFFB7A6FF);
+        _drawBloomPicture(canvas, c, r * 2.2, color, 0.55);
+        canvas.drawCircle(
+          c,
+          r * 0.55,
+          Paint()
+            ..blendMode = BlendMode.plus
+            ..color = Colors.white.withValues(alpha: 0.85),
+        );
+      }
+    }
+  }
+
+  void _projectiles(Canvas canvas) {
+    final T = tile;
+    for (final q in engine.projectiles) {
+      final c = Offset(q.x * T, (q.y - 0.4) * T);
+      final r = T * 0.2;
+      _drawBloomPicture(canvas, c, r * 3.1, q.color, 0.55);
+
+      switch (q.style) {
+        case ProjectileStyle.orb:
+          final tail = Offset(-q.vx, -q.vy) * 0.04 * T;
+          canvas.drawLine(
+            c,
+            c + tail,
+            Paint()
+              ..blendMode = BlendMode.plus
+              ..strokeWidth = r * 1.2
+              ..strokeCap = StrokeCap.round
+              ..color = q.color.withValues(alpha: 0.55),
+          );
+          canvas.drawCircle(
+            c,
+            r,
+            Paint()
+              ..blendMode = BlendMode.plus
+              ..color = Colors.white.withValues(alpha: 0.95),
+          );
+        case ProjectileStyle.bolt:
+          // Elongated glowing diamond comet aligned to q.angle.
+          canvas.save();
+          canvas.translate(c.dx, c.dy);
+          canvas.rotate(q.angle);
+          final len = T * (q.piercing ? 0.52 : 0.38);
+          final wid = T * (q.piercing ? 0.14 : 0.1);
+          final trail = Path()
+            ..moveTo(len * 0.65, 0)
+            ..lineTo(0, wid)
+            ..lineTo(-len * 1.3, 0)
+            ..lineTo(0, -wid)
+            ..close();
+          canvas.drawPath(
+            trail,
+            Paint()
+              ..blendMode = BlendMode.plus
+              ..color = q.color.withValues(alpha: 0.85),
+          );
+          canvas.drawOval(
+            Rect.fromCenter(center: Offset.zero, width: len * 0.7, height: wid * 0.9),
+            Paint()
+              ..blendMode = BlendMode.plus
+              ..color = Colors.white.withValues(alpha: 0.95),
+          );
+          canvas.restore();
+        case ProjectileStyle.dagger:
+          // Spinning curved blade with glowing motion halo.
+          canvas.save();
+          canvas.translate(c.dx, c.dy);
+          canvas.rotate(q.angle + q.age * 18);
+          final blade = Path()
+            ..moveTo(T * 0.24, 0)
+            ..quadraticBezierTo(0, T * 0.1, -T * 0.2, 0)
+            ..quadraticBezierTo(0, -T * 0.06, T * 0.24, 0)
+            ..close();
+          canvas.drawPath(blade, Paint()..color = q.color);
+          canvas.drawPath(
+            blade,
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1.4
+              ..color = Colors.white.withValues(alpha: 0.9),
+          );
+          canvas.restore();
+      }
+    }
+  }
+
+  double _ease(double x) => 1 - math.pow(1 - x, 3).toDouble();
+
+  void _fx(Canvas canvas) {
+    final T = tile;
+    for (final f in engine.fx) {
+      final body = Offset(f.x * T, (f.y - 0.5) * T);
+      final ground = Offset(f.x * T, f.y * T);
+      final a = 1 - f.t;
+      switch (f.kind) {
+        case FxKind.slash:
+          final dir = f.flip ? -1.0 : 1.0;
+          final s0 = f.angle - f.spread * dir;
+          final s1 = f.angle + f.spread * dir;
+          final head = s0 + (s1 - s0) * _ease(math.min(1, f.t * 2.2));
+          final tail = s0 + (s1 - s0) * _ease(math.max(0, (f.t - 0.2) * 1.5));
+          final R = f.size * T * (0.78 + 0.22 * f.t);
+          final center =
+              body +
+              Offset(math.cos(f.angle), math.sin(f.angle) * 0.7) * T * 0.15;
+          _crescent(canvas, center, R, R * 0.74, tail, head, a, color: f.color);
+        case FxKind.crossSlash:
+          final R = f.size * T * (0.75 + 0.25 * _ease(f.t));
+          final center =
+              body +
+              Offset(math.cos(f.angle), math.sin(f.angle) * 0.7) * T * 0.22;
+          _crescent(
+            canvas,
+            center,
+            R,
+            R * 0.74,
+            f.angle - 1.15,
+            f.angle + 0.25,
+            a,
+            color: f.color,
+          );
+          _crescent(
+            canvas,
+            center,
+            R,
+            R * 0.74,
+            f.angle + 1.15,
+            f.angle - 0.25,
+            a,
+            color: f.color,
+          );
+        case FxKind.thrust:
+          final len = f.size * T * _ease(math.min(1, f.t * 3));
+          final dx = math.cos(f.angle);
+          final dy = math.sin(f.angle) * 0.75;
+          final from = body + Offset(dx, dy) * T * 0.3;
+          final to = body + Offset(dx, dy) * len;
+          final n = Offset(-dy, dx);
+          final w = T * 0.22 * a;
+          canvas.drawOval(
+            Rect.fromCenter(center: from, width: T * 0.36 * a, height: T * 0.22 * a),
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = T * 0.03
+              ..blendMode = BlendMode.plus
+              ..color = f.color.withValues(alpha: 0.75 * a),
+          );
+          canvas.drawPath(
+            Path()
+              ..moveTo(from.dx + n.dx * w, from.dy + n.dy * w)
+              ..lineTo(to.dx, to.dy)
+              ..lineTo(from.dx - n.dx * w, from.dy - n.dy * w)
+              ..close(),
+            Paint()
+              ..blendMode = BlendMode.plus
+              ..shader = LinearGradient(
+                colors: [
+                  f.color.withValues(alpha: 0),
+                  f.color.withValues(alpha: 0.95 * a),
+                ],
+              ).createShader(Rect.fromPoints(from, to)),
+          );
+          canvas.drawCircle(
+            to,
+            T * 0.19 * a,
+            Paint()
+              ..blendMode = BlendMode.plus
+              ..color = Colors.white.withValues(alpha: a),
+          );
+        case FxKind.bash:
+          final r = f.size * T * (0.45 + 0.55 * _ease(f.t));
+          final center =
+              body +
+              Offset(math.cos(f.angle), math.sin(f.angle) * 0.7) * T * 0.3;
+          _crescent(
+            canvas,
+            center,
+            r,
+            r * 0.82,
+            f.angle - f.spread,
+            f.angle + f.spread,
+            a,
+            color: f.color,
+          );
+        case FxKind.arcanePulse:
+          final r = f.size * T * (0.35 + 0.65 * _ease(f.t));
+          final rect = Rect.fromCenter(
+            center: ground,
+            width: r * 2,
+            height: r * 1.25,
+          );
+          canvas.drawOval(
+            rect,
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = T * 0.065 * a + 1
+              ..blendMode = BlendMode.plus
+              ..color = f.color.withValues(alpha: 0.85 * a),
+          );
+          // Rotating 6-sided arcane rune polygon inside the pulse.
+          final hex = Path();
+          for (var i = 0; i < 6; i++) {
+            final ang = f.t * 1.6 + i * math.pi / 3;
+            final pt = ground + Offset(math.cos(ang) * r * 0.78, math.sin(ang) * r * 0.48);
+            if (i == 0) {
+              hex.moveTo(pt.dx, pt.dy);
+            } else {
+              hex.lineTo(pt.dx, pt.dy);
+            }
+          }
+          hex.close();
+          canvas.drawPath(
+            hex,
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = T * 0.025
+              ..blendMode = BlendMode.plus
+              ..color = Colors.white.withValues(alpha: 0.65 * a),
+          );
+        case FxKind.nova:
+          final r = f.size * T * _ease(f.t);
+          final rect = Rect.fromCenter(
+            center: ground,
+            width: r * 2,
+            height: r * 1.3,
+          );
+          canvas.drawOval(
+            rect,
+            Paint()
+              ..blendMode = BlendMode.plus
+              ..shader = RadialGradient(
+                colors: [
+                  f.color.withValues(alpha: 0),
+                  f.color.withValues(alpha: 0.35 * a),
+                ],
+                stops: const [0.5, 1],
+              ).createShader(rect),
+          );
+          canvas.drawOval(
+            rect,
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = T * 0.09 * a + 1
+              ..blendMode = BlendMode.plus
+              ..color = Colors.white.withValues(alpha: 0.9 * a),
+          );
+        case FxKind.ring:
+          final r = f.size * T * (0.4 + 0.9 * f.t);
+          canvas.drawOval(
+            Rect.fromCenter(center: ground, width: r * 2, height: r * 1.2),
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = T * 0.04
+              ..blendMode = BlendMode.plus
+              ..color = f.color.withValues(alpha: 0.7 * a),
+          );
+        case FxKind.slam:
+          final r = f.size * T * _ease(f.t);
+          final rect = Rect.fromCenter(
+            center: ground,
+            width: r * 2,
+            height: r * 1.3,
+          );
+          canvas.drawOval(
+            rect,
+            Paint()
+              ..blendMode = BlendMode.plus
+              ..color = f.color.withValues(alpha: 0.25 * a),
+          );
+          canvas.drawOval(
+            rect,
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = T * 0.08 * a + 1
+              ..blendMode = BlendMode.plus
+              ..color = f.color.withValues(alpha: 0.9 * a),
+          );
+        case FxKind.ghost:
+          DungeonModels.drawHero(
+            canvas,
+            hero: Hero()
+              ..heroClass = f.ghostClass
+              ..x = f.x
+              ..y = f.y
+              ..facingLeft = f.flip
+              ..dashT = 1,
+            feet: ground,
+            T: T,
+            time: t,
+            motion: false,
+            dead: false,
+            deadT: 0,
+            opacity: 0.36 * a,
+            tint: f.color,
+            silhouette: true,
+          );
+      }
+    }
+  }
+
+  /// A crescent between two radii over an arc, flattened for the floor
+  /// perspective, drawn as light.
+  void _crescent(
+    Canvas canvas,
+    Offset c,
+    double outer,
+    double inner,
+    double from,
+    double to,
+    double alpha, {
+    Color color = const Color(0xFFFFF1C4),
+  }) {
+    if ((to - from).abs() < 0.02) return;
+    const squash = 0.75;
+    final steps = 18;
+    final path = Path();
+    for (var i = 0; i <= steps; i++) {
+      final a = from + (to - from) * i / steps;
+      final o = c + Offset(math.cos(a) * outer, math.sin(a) * outer * squash);
+      if (i == 0) {
+        path.moveTo(o.dx, o.dy);
+      } else {
+        path.lineTo(o.dx, o.dy);
+      }
+    }
+    for (var i = steps; i >= 0; i--) {
+      final a = from + (to - from) * i / steps;
+      path.lineTo(
+        c.dx + math.cos(a) * inner,
+        c.dy + math.sin(a) * inner * squash,
+      );
+    }
+    path.close();
+    canvas.drawPath(
+      path,
       Paint()
         ..blendMode = BlendMode.plus
-        ..shader = RadialGradient(
-          colors: [
-            const Color(0xFFFFC46B).withValues(alpha: 0.45),
-            const Color(0x00FFC46B),
-          ],
-        ).createShader(glow),
+        ..color = color.withValues(alpha: 0.85 * alpha),
     );
-    final img = art.wisp;
-    if (img != null) {
-      _image(canvas, img, c + Offset(0, T * 0.32), 0.62);
-    } else {
-      canvas.drawCircle(c, T * 0.14, Paint()..color = const Color(0xFFFFD48A));
-    }
+    canvas.drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = tile * 0.025
+        ..blendMode = BlendMode.plus
+        ..color = Colors.white.withValues(alpha: 0.9 * alpha),
+    );
   }
 
-  void _bug(Canvas canvas, Bug b) {
+  void _gate(Canvas canvas, Cell c) {
     final T = tile;
-    final pos = b.pos;
-    final hop = b.moving ? math.sin(b.t * math.pi).abs() * 0.18 : 0.0;
-    final feet = Offset((pos.dx + 0.5) * T, (pos.dy + 0.88 - hop) * T);
-    if (b.alive) _shadow(canvas, Offset(feet.dx, (pos.dy + 0.88) * T), 0.7);
-    final dying = b.alive ? 0.0 : (b.dying / 0.5).clamp(0.0, 1.0);
-    final wobble = engine.motion ? math.sin(t * 3.2 + b.phase) * 0.07 : 0.0;
-    final img = art.bug;
-    if (img != null) {
-      _image(
-        canvas,
-        img,
-        feet,
-        1.05,
-        flip: b.facingLeft,
-        tilt: wobble,
-        opacity: 1 - dying,
-        scale: 1 + dying * 0.8,
-      );
-    } else {
-      canvas.drawCircle(
-        feet - Offset(0, T * 0.35),
-        T * 0.3 * (1 + dying),
-        Paint()..color = const Color(0xFF2A4BC4).withValues(alpha: 1 - dying),
-      );
+    final g = _ease(engine.gate.clamp(0.0, 1.0));
+    final x = c.x * T;
+    final y = c.y * T;
+    final color = _realmColor;
+    final h = T * 1.0 * g;
+    final frame = Paint()..color = const Color(0xFF2B2631);
+    canvas.drawRect(Rect.fromLTWH(x, y - T * 0.02, T, T * 0.1), frame);
+    final bar = Paint()
+      ..color = const Color(0xFF8E849E)
+      ..strokeWidth = T * 0.05;
+    final glow = Paint()
+      ..blendMode = BlendMode.plus
+      ..color = color.withValues(alpha: 0.55 * g)
+      ..strokeWidth = T * 0.09;
+    for (var i = 0; i < 5; i++) {
+      final bx = x + T * (0.1 + i * 0.2);
+      canvas.drawLine(Offset(bx, y), Offset(bx, y + h), glow);
+      canvas.drawLine(Offset(bx, y), Offset(bx, y + h), bar);
     }
+    canvas.drawLine(Offset(x, y + h * 0.5), Offset(x + T, y + h * 0.5), bar);
+    canvas.drawRect(
+      Rect.fromLTWH(x, y + h - T * 0.02, T, T * 0.06),
+      Paint()
+        ..blendMode = BlendMode.plus
+        ..color = color.withValues(alpha: 0.7 * g),
+    );
   }
 
-  void _coin(Canvas canvas, Cell c) {
+  void _pickup(Canvas canvas, Pickup c) {
     final T = tile;
     final phase = c.x * 0.7 + c.y * 1.3;
     final bob = engine.motion ? math.sin(t * 2.5 + phase) * 0.06 : 0.0;
-    final center = Offset((c.x + 0.5) * T, (c.y + 0.42 + bob) * T);
-    _shadow(canvas, Offset((c.x + 0.5) * T, (c.y + 0.72) * T), 0.4, 0.4);
+    final lift = c.fixed
+        ? 0.0
+        : (c.age < 0.4 ? math.sin(c.age / 0.4 * math.pi) * 0.25 : 0.0);
+    final center = Offset(c.x * T, (c.y - 0.15 + bob - lift) * T);
+    _shadow(canvas, Offset(c.x * T, (c.y + 0.15) * T), 0.4, 0.4);
+    if (c.kind == PickupKind.heart) {
+      final s = T * 0.2;
+      _drawBloomPicture(canvas, center, T * 0.45, const Color(0xFFFF4A6A), 0.4);
+      canvas.drawPath(
+        _heart(center, s),
+        Paint()..color = const Color(0xFFFF4A6A),
+      );
+      return;
+    }
     final spin = engine.motion ? math.cos(t * 2.6 + phase) : 1.0;
     final w = T * 0.34 * spin.abs() + T * 0.04;
     final rect = Rect.fromCenter(center: center, width: w, height: T * 0.34);
-    canvas.drawCircle(
-      center,
-      T * 0.4,
-      Paint()
-        ..blendMode = BlendMode.plus
-        ..shader = RadialGradient(
-          colors: [
-            const Color(0xFFFFD55A).withValues(alpha: 0.3),
-            const Color(0x00FFD55A),
-          ],
-        ).createShader(Rect.fromCircle(center: center, radius: T * 0.4)),
-    );
+    _drawBloomPicture(canvas, center, T * 0.4, const Color(0xFFFFD55A), 0.3);
     canvas.drawOval(rect, Paint()..color = const Color(0xFF8A5A10));
     canvas.drawOval(
       rect.deflate(T * 0.025),
@@ -679,6 +1385,28 @@ class DungeonPainter extends CustomPainter {
           ..color = const Color(0xFF9A6A14).withValues(alpha: 0.7),
       );
     }
+  }
+
+  Path _heart(Offset c, double s) {
+    return Path()
+      ..moveTo(c.dx, c.dy + s)
+      ..cubicTo(
+        c.dx - s * 2,
+        c.dy - s * 0.2,
+        c.dx - s * 0.9,
+        c.dy - s * 1.6,
+        c.dx,
+        c.dy - s * 0.5,
+      )
+      ..cubicTo(
+        c.dx + s * 0.9,
+        c.dy - s * 1.6,
+        c.dx + s * 2,
+        c.dy - s * 0.2,
+        c.dx,
+        c.dy + s,
+      )
+      ..close();
   }
 
   void _torch(Canvas canvas, Cell c) {
@@ -734,23 +1462,12 @@ class DungeonPainter extends CustomPainter {
       canvas.drawPath(path, Paint()..color = color);
     }
 
-    canvas.drawCircle(
+    _drawBloomPicture(
+      canvas,
       bottom - Offset(0, T * 0.2 * scale),
       T * 0.55 * scale,
-      Paint()
-        ..blendMode = BlendMode.plus
-        ..shader =
-            RadialGradient(
-              colors: [
-                const Color(0xFFFF8A2B).withValues(alpha: 0.5),
-                const Color(0x00FF8A2B),
-              ],
-            ).createShader(
-              Rect.fromCircle(
-                center: bottom - Offset(0, T * 0.2 * scale),
-                radius: T * 0.55 * scale,
-              ),
-            ),
+      const Color(0xFFFF8A2B),
+      0.5,
     );
     tongue(0.26, 0.62, const Color(0xE6FF4A1C));
     tongue(0.18, 0.46, const Color(0xF2FF9A2E));
@@ -760,7 +1477,7 @@ class DungeonPainter extends CustomPainter {
   void _prop(Canvas canvas, Prop prop) {
     switch (prop.kind) {
       case PropKind.portal:
-        _portal(canvas, prop);
+        _portal(canvas, prop, sealed: _sealed(prop));
       case PropKind.sage:
         _sage(canvas, prop);
       case PropKind.chest:
@@ -865,10 +1582,10 @@ class DungeonPainter extends CustomPainter {
     _flame(canvas, Offset(cx, y + T * 0.4), 0.9, prop.at.x + prop.at.y * 2.0);
   }
 
-  void _portal(Canvas canvas, Prop prop) {
+  void _portal(Canvas canvas, Prop prop, {bool sealed = false}) {
     final T = tile;
     final world = prop.world!;
-    final color = palette.world(world);
+    final color = sealed ? const Color(0xFF6B6577) : palette.world(world);
     final cx = (prop.at.x + 0.5) * T;
     final cy = (prop.at.y + 0.05) * T;
     final R = T * 0.78;
@@ -928,7 +1645,9 @@ class DungeonPainter extends CustomPainter {
         Paint()
           ..filterQuality = FilterQuality.medium
           ..color = Colors.white.withValues(
-            alpha: visited.contains(world) ? 0.8 : 0.55,
+            alpha: sealed
+                ? 0.25
+                : (engine.cleared.contains(world) ? 0.85 : 0.6),
           ),
       );
       canvas.restore();
@@ -1008,9 +1727,45 @@ class DungeonPainter extends CustomPainter {
         ..close(),
       Paint()..color = color,
     );
-    if (visited.contains(world)) {
+    if (!sealed && engine.cleared.contains(world)) {
       final star = Paint()..color = const Color(0xFFFFD55A);
-      canvas.drawCircle(key, T * 0.05, star);
+      canvas.drawCircle(key, T * 0.06, star);
+    }
+    if (sealed) {
+      // A dark seal with a padlock over the vortex.
+      canvas.drawCircle(
+        center,
+        R - T * 0.08,
+        Paint()..color = Colors.black.withValues(alpha: 0.55),
+      );
+      final lock = Rect.fromCenter(
+        center: center + Offset(0, T * 0.06),
+        width: T * 0.34,
+        height: T * 0.28,
+      );
+      canvas.drawArc(
+        Rect.fromCenter(
+          center: lock.topCenter,
+          width: T * 0.22,
+          height: T * 0.3,
+        ),
+        math.pi,
+        math.pi,
+        false,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = T * 0.045
+          ..color = const Color(0xFFB9AFC6),
+      );
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(lock, Radius.circular(T * 0.04)),
+        Paint()..color = const Color(0xFF8E849E),
+      );
+      canvas.drawCircle(
+        lock.center,
+        T * 0.03,
+        Paint()..color = const Color(0xFF2B2631),
+      );
     }
   }
 
@@ -1018,37 +1773,13 @@ class DungeonPainter extends CustomPainter {
     final T = tile;
     final feet = Offset((prop.at.x + 0.5) * T, (prop.at.y + 0.9) * T);
     _shadow(canvas, feet, 0.9);
-    final bob = engine.motion ? math.sin(t * 1.6) * 0.03 : 0.0;
-    final img = art.sage;
-    final faceLeft = engine.player.pos.dx < prop.at.x;
-    if (img != null) {
-      _image(canvas, img, feet - Offset(0, bob * T), 1.9, flip: !faceLeft);
-    } else {
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromCenter(
-            center: feet - Offset(0, T * 0.7),
-            width: T * 0.6,
-            height: T * 1.3,
-          ),
-          Radius.circular(T * 0.25),
-        ),
-        Paint()..color = const Color(0xFF5B7BA6),
-      );
-    }
-    // The quill's glow.
-    final tip = feet + Offset((faceLeft ? -0.38 : 0.38) * T, -1.7 * T);
-    canvas.drawCircle(
-      tip,
-      T * 0.35,
-      Paint()
-        ..blendMode = BlendMode.plus
-        ..shader = RadialGradient(
-          colors: [
-            const Color(0xFFBFE3FF).withValues(alpha: 0.35),
-            const Color(0x00BFE3FF),
-          ],
-        ).createShader(Rect.fromCircle(center: tip, radius: T * 0.35)),
+    DungeonModels.drawSage(
+      canvas,
+      feet: feet,
+      T: T,
+      time: t,
+      motion: engine.motion,
+      faceLeft: engine.player.x < prop.at.x + 0.5,
     );
   }
 
@@ -1338,14 +2069,63 @@ class DungeonPainter extends CustomPainter {
               0.04 * math.sin(t * 5.7 + phase * 3)
         : 1.0;
 
-    final pp = engine.player.pos;
-    lights.add((screen(pp.dx + 0.5, pp.dy + 0.4), 4.2, null));
+    final pp = engine.player;
+    lights.add((screen(pp.x, pp.y - 0.5), map.isHub ? 4.2 : 4.6, null));
     final w = engine.wisp;
-    lights.add((
-      screen(w.dx + 0.5, w.dy + 0.5),
-      3.0 * flick(1),
-      const Color(0xFFFFB45A),
-    ));
+    lights.add((screen(w.dx, w.dy), 3.0 * flick(1), const Color(0xFFFFB45A)));
+    for (final e in engine.enemies) {
+      if (!e.alive || e.passive || e.dummy) continue;
+      final c = switch (e.kind) {
+        EnemyKind.boss => (
+          3.4,
+          e.hp <= e.maxHp / 2 ? const Color(0xFFFF5A3C) : _realmColor,
+        ),
+        EnemyKind.sentinel => (1.8, _realmColor),
+        EnemyKind.wisp => (2.0, const Color(0xFFB7A6FF)),
+        EnemyKind.inkblot => (1.2, _realmColor),
+      };
+      lights.add((
+        screen(e.x, e.y - (e.kind == EnemyKind.wisp ? 1.0 : 0.6)),
+        c.$1,
+        c.$2,
+      ));
+    }
+    for (final q in engine.projectiles) {
+      lights.add((screen(q.x, q.y - 0.4), 1.7, q.color));
+    }
+    for (final f in engine.fx) {
+      if (f.kind == FxKind.nova) {
+        lights.add((screen(f.x, f.y - 0.4), 2 + f.size * (1 - f.t), f.color));
+      } else if (f.kind == FxKind.slash ||
+          f.kind == FxKind.thrust ||
+          f.kind == FxKind.crossSlash) {
+        lights.add((
+          screen(
+            f.x + math.cos(f.angle) * 0.8,
+            f.y - 0.5 + math.sin(f.angle) * 0.5,
+          ),
+          2.2 * (1 - f.t),
+          f.color,
+        ));
+      } else if (f.kind == FxKind.arcanePulse) {
+        lights.add((
+          screen(f.x, f.y - 0.4),
+          1.4 + f.size * (1 - f.t),
+          f.color,
+        ));
+      } else if (f.kind == FxKind.slam) {
+        lights.add((screen(f.x, f.y), 2.6 * (1 - f.t), f.color));
+      }
+    }
+    if (engine.gate > 0 && engine.gateChamber >= 0) {
+      for (final c in map.chambers[engine.gateChamber].gates) {
+        lights.add((
+          screen(c.x + 0.5, c.y + 0.6),
+          1.5 * engine.gate,
+          _realmColor,
+        ));
+      }
+    }
     for (final p in map.props) {
       switch (p.kind) {
         case PropKind.brazier:
@@ -1355,11 +2135,13 @@ class DungeonPainter extends CustomPainter {
             const Color(0xFFFF8A2B),
           ));
         case PropKind.portal:
-          lights.add((
-            screen(p.at.x + 0.5, p.at.y + 0.1),
-            2.8,
-            palette.world(p.world!),
-          ));
+          if (!_sealed(p)) {
+            lights.add((
+              screen(p.at.x + 0.5, p.at.y + 0.1),
+              2.8,
+              palette.world(p.world!),
+            ));
+          }
         case PropKind.crystal:
           lights.add((screen(p.at.x + 0.5, p.at.y - 0.3), 3.2, palette.pink));
         case PropKind.sage:
@@ -1398,46 +2180,184 @@ class DungeonPainter extends CustomPainter {
       Paint()
         ..color =
             (palette.dark ? const Color(0xFF040309) : const Color(0xFF0E0B16))
-                .withValues(alpha: palette.dark ? 0.88 : 0.7),
+                .withValues(
+                  alpha: palette.dark ? (map.isHub ? 0.88 : 0.82) : 0.7,
+                ),
     );
-    final cut = Paint()..blendMode = BlendMode.dstOut;
+    final cutPic = _getCutPicture();
     for (final l in onScreen) {
       final r = l.$2 * T;
-      cut.shader = RadialGradient(
-        colors: [
-          Colors.black,
-          Colors.black.withValues(alpha: 0.75),
-          Colors.black.withValues(alpha: 0),
-        ],
-        stops: const [0, 0.45, 1],
-      ).createShader(Rect.fromCircle(center: l.$1, radius: r));
-      canvas.drawCircle(l.$1, r, cut);
+      canvas.save();
+      canvas.translate(l.$1.dx, l.$1.dy);
+      canvas.scale(r / 100.0);
+      canvas.drawPicture(cutPic);
+      canvas.restore();
     }
     canvas.restore();
 
-    // Coloured bloom on top.
-    final glow = Paint()..blendMode = BlendMode.plus;
+    // Coloured bloom on top (reusing pre-recorded radial pictures).
     for (final l in onScreen) {
       final color = l.$3;
       if (color == null) continue;
-      final r = l.$2 * T * 0.8;
-      glow.shader = RadialGradient(
-        colors: [color.withValues(alpha: 0.16), color.withValues(alpha: 0)],
-      ).createShader(Rect.fromCircle(center: l.$1, radius: r));
-      canvas.drawCircle(l.$1, r, glow);
+      _drawBloomPicture(canvas, l.$1, l.$2 * T * 0.8, color, 0.16);
+    }
+  }
+
+  /// Diagonal volumetric god-ray shafts over unsealed portals and the crystal.
+  void _lightShafts(Canvas canvas, Size size, Offset origin) {
+    final T = tile;
+    final full = Offset.zero & size;
+    for (final p in map.props) {
+      if (p.kind != PropKind.portal && p.kind != PropKind.crystal) continue;
+      if (_sealed(p)) continue;
+      final base = Offset((p.at.x + 0.5) * T, (p.at.y + 0.35) * T) + origin;
+      if (!full.inflate(T * 4).contains(base)) continue;
+      final color = p.world != null ? palette.world(p.world!) : palette.pink;
+      final breath = engine.motion ? 0.75 + 0.25 * math.sin(t * 1.8 + p.at.x) : 0.85;
+      final topLeft = base + Offset(-T * 0.9, -T * 3.8);
+      final topRight = base + Offset(T * 0.45, -T * 3.8);
+      final shaft = Path()
+        ..moveTo(base.dx - T * 0.55, base.dy)
+        ..lineTo(topLeft.dx, topLeft.dy)
+        ..lineTo(topRight.dx, topRight.dy)
+        ..lineTo(base.dx + T * 0.55, base.dy)
+        ..close();
+      canvas.drawPath(
+        shaft,
+        Paint()
+          ..blendMode = BlendMode.plus
+          ..shader = LinearGradient(
+            begin: Alignment.bottomCenter,
+            end: Alignment.topCenter,
+            colors: [
+              color.withValues(alpha: 0.11 * breath),
+              color.withValues(alpha: 0),
+            ],
+          ).createShader(Rect.fromPoints(topLeft, base + Offset(T * 0.55, 0))),
+      );
     }
   }
 
   void _vignette(Canvas canvas, Size size) {
     final full = Offset.zero & size;
-    canvas.drawRect(
-      full,
-      Paint()
-        ..shader = RadialGradient(
-          radius: 0.9,
-          colors: [Colors.transparent, Colors.black.withValues(alpha: 0.55)],
-          stops: const [0.6, 1],
-        ).createShader(full),
+    final vKey = '${size.width.toInt()}x${size.height.toInt()}';
+    var vPic = _vignetteCache[vKey];
+    if (vPic == null) {
+      if (_vignetteCache.length > 8) _vignetteCache.clear();
+      final rec = ui.PictureRecorder();
+      final c = Canvas(rec);
+      c.drawRect(
+        full,
+        Paint()
+          ..shader = RadialGradient(
+            radius: 0.9,
+            colors: [Colors.transparent, Colors.black.withValues(alpha: 0.55)],
+            stops: const [0.6, 1],
+          ).createShader(full),
+      );
+      vPic = _vignetteCache[vKey] = rec.endRecording();
+    }
+    canvas.drawPicture(vPic);
+    final hurt = engine.player.hurt;
+    final low = engine.player.hp <= 1 && !engine.dead;
+    final a = engine.motion
+        ? (hurt / 0.3).clamp(0.0, 1.0) * 0.5 +
+              (low ? 0.12 + 0.06 * math.sin(t * 6) : 0)
+        : 0.0;
+    if (a > 0) {
+      canvas.drawRect(
+        full,
+        Paint()
+          ..shader = RadialGradient(
+            radius: 0.85,
+            colors: [
+              Colors.transparent,
+              const Color(0xFFD01030).withValues(alpha: a),
+            ],
+            stops: const [0.45, 1],
+          ).createShader(full),
+      );
+    }
+  }
+
+  /// Health bars over wounded enemies, drawn above the darkness.
+  void _bars(Canvas canvas, Offset origin) {
+    final T = tile;
+    for (final e in engine.enemies) {
+      if (!e.alive || e.passive || e.boss || e.hp >= e.maxHp) continue;
+      if (e.state == EnemyState.spawning) continue;
+      final top = e.kind == EnemyKind.wisp || e.kind == EnemyKind.sentinel
+          ? 1.75
+          : 1.2;
+      final c = Offset(e.x * T, (e.y - top) * T) + origin;
+      final w = T * 0.62;
+      final r = Rect.fromCenter(center: c, width: w, height: T * 0.075);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(r.inflate(1.5), Radius.circular(T * 0.04)),
+        Paint()..color = Colors.black.withValues(alpha: 0.7),
+      );
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(r.left, r.top, w * e.hp / e.maxHp, r.height),
+          Radius.circular(T * 0.03),
+        ),
+        Paint()..color = const Color(0xFFFF5470),
+      );
+    }
+  }
+
+  /// Floating damage numbers and combat callouts (`SLAM!`, `REFLECT!`).
+  void _pops(Canvas canvas, Offset origin) {
+    final T = tile;
+    for (final p in engine.pops) {
+      final pos = Offset(p.x * T, p.y * T) + origin;
+      final aStep = (p.fade * 16).round().clamp(0, 16);
+      if (aStep == 0) continue;
+      final a = aStep / 16.0;
+      final fs = (T * 0.26 * p.scale).roundToDouble();
+      final key = '${p.text}:${p.color.toARGB32()}:$fs:$aStep';
+      var tp = _popTextCache[key];
+      if (tp == null) {
+        if (_popTextCache.length > 96) _popTextCache.clear();
+        tp = TextPainter(
+          text: TextSpan(
+            text: p.text,
+            style: TextStyle(
+              fontSize: fs,
+              fontWeight: FontWeight.w800,
+              color: p.color.withValues(alpha: a),
+              letterSpacing: 0.8,
+              shadows: [
+                Shadow(
+                  color: Colors.black.withValues(alpha: 0.85 * a),
+                  blurRadius: 4,
+                ),
+              ],
+            ),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        _popTextCache[key] = tp;
+      }
+      tp.paint(canvas, pos - Offset(tp.width / 2, tp.height / 2));
+    }
+  }
+
+  /// Crisp aim reticle when playing with the mouse.
+  void _reticle(Canvas canvas, Offset origin) {
+    final aim = engine.aimPoint;
+    if (aim == null || engine.dead || engine.paused) return;
+    final T = tile;
+    final c = Offset(aim.dx * T, (aim.dy - 0.45) * T) + origin;
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6
+      ..color = const Color(0xFFFFE9B0).withValues(alpha: 0.7);
+    canvas.drawCircle(c, T * 0.16, paint);
+    canvas.drawCircle(
+      c,
+      2.2,
+      Paint()..color = const Color(0xFFFFE9B0).withValues(alpha: 0.9),
     );
   }
 
@@ -1448,7 +2368,9 @@ class DungeonPainter extends CustomPainter {
       old.visited.length != visited.length;
 }
 
-/// The little map in the corner: rooms you have found, portals, and you.
+final Map<String, ui.Picture> _minimapBgCache = {};
+
+/// The little map in the corner: what you have found, portals, and you.
 class MinimapPainter extends CustomPainter {
   MinimapPainter({
     required this.engine,
@@ -1459,10 +2381,25 @@ class MinimapPainter extends CustomPainter {
   final DungeonEngine engine;
   final AppPalette palette;
 
-  @override
-  void paint(Canvas canvas, Size size) {
-    final s = size.width / DungeonMap.width;
+  ui.Picture _background(Size size) {
     final map = engine.map;
+    final unlockedMask = map.isHub
+        ? World.values.fold<int>(
+            0,
+            (m, w) => m | (engine.unlocked(w) ? (1 << w.index) : 0),
+          )
+        : 0;
+    final key =
+        '${map.id}:${size.width.toInt()}x${size.height.toInt()}:${engine.discovered.length}:${engine.seenChambers.length}:${engine.chambersCleared}:${engine.exitActive}:$unlockedMask';
+    final cached = _minimapBgCache[key];
+    if (cached != null) return cached;
+    if (_minimapBgCache.length >= 12) {
+      _minimapBgCache.remove(_minimapBgCache.keys.first);
+    }
+
+    final rec = ui.PictureRecorder();
+    final canvas = Canvas(rec);
+    final s = size.width / map.width;
     final known = Paint()..color = const Color(0xFF4A4256);
     final unknown = Paint()..color = const Color(0xFF221E29);
     Rect area(Area a) => Rect.fromLTRB(
@@ -1471,51 +2408,102 @@ class MinimapPainter extends CustomPainter {
       (a.right + 1) * s,
       (a.bottom + 1) * s,
     );
-    for (final a in DungeonMap.corridors) {
-      canvas.drawRect(area(a), unknown);
-    }
-    for (final e in map.rooms.entries) {
-      final r = area(e.value);
-      final found = engine.discovered.contains(e.key);
-      canvas.drawRect(r, found ? known : unknown);
-      if (found) {
-        final w = worldOfRoom(e.key);
+    if (map.isHub) {
+      for (final a in map.corridors) {
+        canvas.drawRect(area(a), unknown);
+      }
+      for (final e in map.rooms.entries) {
+        final r = area(e.value);
+        final found = engine.discovered.contains(e.key);
+        canvas.drawRect(r, found ? known : unknown);
+        if (found) {
+          final w = worldOfRoom(e.key);
+          canvas.drawRect(
+            r.deflate(0.5),
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1
+              ..color = (w != null ? palette.world(w) : const Color(0xFFB88A3E))
+                  .withValues(alpha: 0.8),
+          );
+        }
+      }
+      for (final p in map.props) {
+        if (!engine.discovered.contains(map.roomAt(p.at))) continue;
+        final c = Offset((p.at.x + 0.5) * s, (p.at.y + 0.5) * s);
+        switch (p.kind) {
+          case PropKind.portal:
+            final open = engine.unlocked(p.world!);
+            canvas.drawCircle(
+              c,
+              s * 0.9,
+              Paint()
+                ..color = open
+                    ? palette.world(p.world!)
+                    : const Color(0xFF6B6577),
+            );
+          case PropKind.crystal:
+            canvas.drawCircle(c, s * 0.8, Paint()..color = palette.pink);
+          case PropKind.chest:
+          case PropKind.sage:
+            canvas.drawCircle(
+              c,
+              s * 0.55,
+              Paint()..color = const Color(0xFFE8C27A),
+            );
+          case PropKind.brazier:
+          case PropKind.pillar:
+            break;
+        }
+      }
+    } else {
+      final color = palette.world(map.realm!);
+      for (var y = 0; y < map.height; y++) {
+        for (var x = 0; x < map.width; x++) {
+          if (!map.isFloor(Cell(x, y))) continue;
+          final ch = map.chamberAt(Cell(x, y));
+          final seen = ch < 0
+              ? engine.seenChambers.isNotEmpty
+              : engine.seenChambers.contains(ch);
+          canvas.drawRect(
+            Rect.fromLTWH(x * s, y * s, s + 0.4, s + 0.4),
+            seen ? known : unknown,
+          );
+        }
+      }
+      for (var i = 0; i < map.chambers.length; i++) {
+        final r = area(map.chambers[i].area);
+        final done = engine.chamberDone(i);
         canvas.drawRect(
           r.deflate(0.5),
           Paint()
             ..style = PaintingStyle.stroke
             ..strokeWidth = 1
-            ..color = (w != null ? palette.world(w) : const Color(0xFFB88A3E))
-                .withValues(alpha: 0.8),
+            ..color = (done ? const Color(0xFF7BE0A8) : color).withValues(
+              alpha: done || engine.seenChambers.contains(i) ? 0.9 : 0.35,
+            ),
+        );
+      }
+      final exit = map.exit;
+      if (exit != null) {
+        canvas.drawCircle(
+          Offset((exit.at.x + 0.5) * s, (exit.at.y + 0.5) * s),
+          s * 0.9,
+          Paint()..color = engine.exitActive ? color : const Color(0xFF6B6577),
         );
       }
     }
-    for (final p in map.props) {
-      if (!engine.discovered.contains(map.roomAt(p.at))) continue;
-      final c = Offset((p.at.x + 0.5) * s, (p.at.y + 0.5) * s);
-      switch (p.kind) {
-        case PropKind.portal:
-          canvas.drawCircle(
-            c,
-            s * 0.9,
-            Paint()..color = palette.world(p.world!),
-          );
-        case PropKind.crystal:
-          canvas.drawCircle(c, s * 0.8, Paint()..color = palette.pink);
-        case PropKind.chest:
-        case PropKind.sage:
-          canvas.drawCircle(
-            c,
-            s * 0.55,
-            Paint()..color = const Color(0xFFE8C27A),
-          );
-        case PropKind.brazier:
-        case PropKind.pillar:
-          break;
-      }
-    }
-    final pp = engine.player.pos;
-    final pc = Offset((pp.dx + 0.5) * s, (pp.dy + 0.5) * s);
+    return _minimapBgCache[key] = rec.endRecording();
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final map = engine.map;
+    final s = size.width / map.width;
+    canvas.drawPicture(_background(size));
+
+    final pp = engine.player;
+    final pc = Offset(pp.x * s, (pp.y - 0.4) * s);
     final pulse = engine.motion ? 0.5 + 0.5 * math.sin(engine.time * 5) : 1.0;
     canvas.drawCircle(
       pc,
@@ -1523,8 +2511,16 @@ class MinimapPainter extends CustomPainter {
       Paint()..color = Colors.white.withValues(alpha: 0.25),
     );
     canvas.drawCircle(pc, s * 0.9, Paint()..color = Colors.white);
+    for (final e in engine.enemies) {
+      if (!e.alive || e.passive || e.dummy) continue;
+      canvas.drawCircle(
+        Offset(e.x * s, (e.y - 0.3) * s),
+        s * (e.boss ? 1.1 : 0.6),
+        Paint()..color = const Color(0xFFFF5470),
+      );
+    }
   }
 
   @override
-  bool shouldRepaint(MinimapPainter old) => false;
+  bool shouldRepaint(MinimapPainter old) => old.engine != engine;
 }
