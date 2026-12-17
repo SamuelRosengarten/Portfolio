@@ -31,6 +31,7 @@ class Hero {
   double hurt = 0;
 
   double dashT = 0;
+  double dashDur = 0.17;
   double dashCd = 0;
   double dashDx = 0;
   double dashDy = 0;
@@ -51,6 +52,13 @@ class Hero {
 
   /// The burst meter, 0 to 100.
   double charge = 0;
+
+  /// Seconds since the last ultimate.
+  double ultT = 99;
+
+  /// Which way the body is turned: toward the swing while fighting, along
+  /// the run while moving, and left where it was when standing still.
+  double face = math.pi / 2;
 
   /// Walk cycle, advanced by distance travelled.
   double walk = 0;
@@ -120,6 +128,12 @@ class Enemy {
 
   bool hitPlayer = false;
   bool summoned = false;
+
+  /// Which way the body is turned, in radians.
+  double face = math.pi / 2;
+
+  /// How fast it moved on its last step, in tiles a second.
+  double moving = 0;
   int volley = 0;
   double volleyCd = 5;
 
@@ -330,7 +344,13 @@ class DungeonEngine {
     crittersTotal = enemies.length;
     if (map.dummy != null) {
       enemies.add(
-        Enemy(EnemyKind.inkblot, map.dummy!.dx, map.dummy!.dy, maxHp: 8, dummy: true)
+        Enemy(
+            EnemyKind.inkblot,
+            map.dummy!.dx,
+            map.dummy!.dy,
+            maxHp: 8,
+            dummy: true,
+          )
           ..state = EnemyState.wander
           ..timer = 0,
       );
@@ -361,6 +381,9 @@ class DungeonEngine {
   bool paused = false;
 
   static const double bashDur = 0.34;
+
+  /// How long a fallen enemy lies on the floor before it is cleared away.
+  static const double corpseTime = 1.6;
   static const double _dashSpeed = 15.5;
   static const double _dashTime = 0.17;
   static const double dashCooldown = 0.85;
@@ -956,6 +979,7 @@ class DungeonEngine {
         ..vx = 0
         ..vy = 0
         ..dashT = 0.10
+        ..dashDur = 0.10
         ..dashCd = activeDashCooldown
         ..dashDx = 0
         ..dashDy = 0
@@ -981,13 +1005,12 @@ class DungeonEngine {
         : const Color(0xFFBFE3FF);
     p
       ..dashT = dur
+      ..dashDur = dur
       ..dashCd = activeDashCooldown
       ..dashDx = i.dx
       ..dashDy = i.dy
       ..invuln = math.max(p.invuln, dur + 0.1);
-    fx.add(
-      Fx(FxKind.ring, p.x, p.y, life: 0.3, size: 1.1, color: ringColor),
-    );
+    fx.add(Fx(FxKind.ring, p.x, p.y, life: 0.3, size: 1.1, color: ringColor));
     _burst(p.x, p.y, ParticleKind.mote, ringColor, 8);
   }
 
@@ -1164,6 +1187,8 @@ class DungeonEngine {
     if (dead || paused || p.charge < 100) return false;
     p
       ..charge = 0
+      ..ultT = 0
+      ..face = p.aim
       ..invuln = math.max(p.invuln, 0.7);
 
     switch (p.heroClass) {
@@ -1189,7 +1214,8 @@ class DungeonEngine {
         }
         projectiles.removeWhere(
           (q) =>
-              !q.friendly && (q.x - p.x).abs() + (q.y - p.y).abs() < range * 1.4,
+              !q.friendly &&
+              (q.x - p.x).abs() + (q.y - p.y).abs() < range * 1.4,
         );
         fx.add(
           Fx(
@@ -1224,7 +1250,8 @@ class DungeonEngine {
         }
         projectiles.removeWhere(
           (q) =>
-              !q.friendly && (q.x - p.x).abs() + (q.y - p.y).abs() < range * 1.4,
+              !q.friendly &&
+              (q.x - p.x).abs() + (q.y - p.y).abs() < range * 1.4,
         );
         for (var i = 0; i < 10; i++) {
           final a = p.aim + i / 10 * math.pi * 2;
@@ -1276,7 +1303,8 @@ class DungeonEngine {
         }
         projectiles.removeWhere(
           (q) =>
-              !q.friendly && (q.x - p.x).abs() + (q.y - p.y).abs() < range * 1.4,
+              !q.friendly &&
+              (q.x - p.x).abs() + (q.y - p.y).abs() < range * 1.4,
         );
         for (var i = 0; i < 8; i++) {
           final a = p.aim + i / 8 * math.pi * 2;
@@ -1442,7 +1470,7 @@ class DungeonEngine {
     if (particles.length > 420) {
       particles.removeRange(0, particles.length - 420);
     }
-    enemies.removeWhere((e) => !e.alive && e.dying > 0.7);
+    enemies.removeWhere((e) => !e.alive && e.dying > corpseTime);
   }
 
   void _updateHero(double dt) {
@@ -1456,6 +1484,7 @@ class DungeonEngine {
     }
     p.invuln = math.max(0, p.invuln - dt);
     p.hurt = math.max(0, p.hurt - dt);
+    p.ultT += dt;
     p.dashCd = math.max(0, p.dashCd - dt);
     p.bashCd = math.max(0, p.bashCd - dt);
     if (p.attacking) {
@@ -1484,6 +1513,8 @@ class DungeonEngine {
             p.y,
             life: 0.28,
             flip: p.facingLeft,
+            angle: p.face,
+            size: 1 - p.dashT / p.dashDur,
             color: p.heroClass == HeroClass.shadow
                 ? const Color(0xFF4ADE9F)
                 : const Color(0xFF9FD8FF),
@@ -1523,6 +1554,13 @@ class DungeonEngine {
     if ((o.dx - from.dx - p.vx * dt).abs() > 1e-4) p.vx *= 0.3;
     if ((o.dy - from.dy - p.vy * dt).abs() > 1e-4) p.vy *= 0.3;
     p.walk += p.speed * dt;
+    if (p.attacking || p.bashing || p.ultT < 0.5) {
+      p.face = p.aim;
+    } else if (p.dashing && (p.dashDx != 0 || p.dashDy != 0)) {
+      p.face = math.atan2(p.dashDy, p.dashDx);
+    } else if (p.speed > 0.8) {
+      p.face = math.atan2(p.vy, p.vx);
+    }
 
     _touchProps(i);
     _collect();
@@ -1623,8 +1661,12 @@ class DungeonEngine {
       final e = switch (s.kind) {
         EnemyKind.inkblot => Enemy(s.kind, s.x, s.y, maxHp: 3),
         EnemyKind.wisp => Enemy(s.kind, s.x, s.y, maxHp: 2),
-        EnemyKind.sentinel =>
-          Enemy(s.kind, s.x, s.y, maxHp: 5 + (index > 1 ? 1 : 0)),
+        EnemyKind.sentinel => Enemy(
+          s.kind,
+          s.x,
+          s.y,
+          maxHp: 5 + (index > 1 ? 1 : 0),
+        ),
         EnemyKind.boss => Enemy(s.kind, s.x, s.y, maxHp: 22 + index * 4),
       };
       e
@@ -1752,7 +1794,13 @@ class DungeonEngine {
       _burst(e.x, e.y - 0.4, ParticleKind.ink, const Color(0xFF2A4BC4), 7);
     }
     if (brokeGuard) {
-      _pop('GUARD BREAK!', e.x, e.y - 1.35, const Color(0xFFFFD55A), scale: 1.15);
+      _pop(
+        'GUARD BREAK!',
+        e.x,
+        e.y - 1.35,
+        const Color(0xFFFFD55A),
+        scale: 1.15,
+      );
     }
     _pop(
       '-$dmg',
@@ -1913,6 +1961,16 @@ class DungeonEngine {
 
     if (e.bashKnock > 0) e.bashKnock = math.max(0, e.bashKnock - dt);
     if (!e.dummy && mx.abs() > 0.05) e.facingLeft = mx < 0;
+    e.moving = math.sqrt(mx * mx + my * my);
+    if (e.state == EnemyState.windup ||
+        e.state == EnemyState.lunge ||
+        e.state == EnemyState.charge) {
+      e.face = math.atan2(e.aimY, e.aimX);
+    } else if (e.moving > 0.4 && e.stun <= 0) {
+      e.face = math.atan2(my, mx);
+    } else if (!e.passive && !e.dummy) {
+      e.face = math.atan2(player.y - e.y, player.x - e.x);
+    }
     final from = Offset(e.x, e.y);
     final o = _slide(e.x, e.y, mx * dt, my * dt, e.radius * 0.8);
     e.x = o.dx;
@@ -2209,7 +2267,13 @@ class DungeonEngine {
       case EnemyState.lunge:
         e.timer -= dt;
         if (motion) {
-          _burst(e.x, e.y - 0.2, ParticleKind.spark, const Color(0xFF9FD8FF), 2);
+          _burst(
+            e.x,
+            e.y - 0.2,
+            ParticleKind.spark,
+            const Color(0xFF9FD8FF),
+            2,
+          );
         }
         if (!e.hitPlayer && d < e.radius + Hero.radius + 0.3) {
           e.hitPlayer = true;
@@ -2278,14 +2342,7 @@ class DungeonEngine {
                   : const Color(0xFFFF9A6B);
               for (var i = 0; i < n; i++) {
                 final a = off + i / n * math.pi * 2;
-                _shoot(
-                  e.x,
-                  e.y - 0.8,
-                  math.cos(a),
-                  math.sin(a),
-                  3.6,
-                  color,
-                );
+                _shoot(e.x, e.y - 0.8, math.cos(a), math.sin(a), 3.6, color);
               }
           }
           e.state = EnemyState.recover;
@@ -2307,8 +2364,10 @@ class DungeonEngine {
     if (boss.chamber < 0 || boss.chamber >= map.chambers.length) return;
     final area = map.chambers[boss.chamber].area;
     for (var tries = 0; tries < 25; tries++) {
-      final x = area.left + 1.5 + _rnd.nextDouble() * (area.right - area.left - 2);
-      final y = area.top + 1.5 + _rnd.nextDouble() * (area.bottom - area.top - 2);
+      final x =
+          area.left + 1.5 + _rnd.nextDouble() * (area.right - area.left - 2);
+      final y =
+          area.top + 1.5 + _rnd.nextDouble() * (area.bottom - area.top - 2);
       if (_solid(x.floor(), y.floor())) continue;
       if ((x - player.x).abs() + (y - player.y).abs() < 3.5) continue;
       fx.add(
@@ -2321,7 +2380,13 @@ class DungeonEngine {
           color: const Color(0xFF5CC8FF),
         ),
       );
-      _burst(boss.x, boss.y - 0.6, ParticleKind.swirl, const Color(0xFF5CC8FF), 14);
+      _burst(
+        boss.x,
+        boss.y - 0.6,
+        ParticleKind.swirl,
+        const Color(0xFF5CC8FF),
+        14,
+      );
       boss.x = x;
       boss.y = y;
       fx.add(
@@ -2403,14 +2468,7 @@ class DungeonEngine {
           if (dx * dx + dy * dy < math.pow(e.radius + Projectile.radius, 2)) {
             q.hitEnemies.add(e);
             final knockDir = q.vx.abs() > 0.1 ? q.vx.sign : math.cos(q.angle);
-            _damageEnemy(
-              e,
-              q.damage,
-              knockDir,
-              0,
-              4,
-              piercing: q.piercing,
-            );
+            _damageEnemy(e, q.damage, knockDir, 0, 4, piercing: q.piercing);
             if (!q.piercing || q.style != ProjectileStyle.bolt || e.boss) {
               q.life = 0;
               break;

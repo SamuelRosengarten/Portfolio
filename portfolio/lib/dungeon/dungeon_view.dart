@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -15,6 +16,7 @@ import '../widgets/arcade.dart';
 import 'dungeon_engine.dart';
 import 'dungeon_map.dart';
 import 'dungeon_painter.dart';
+import 'dungeon_sprites.dart';
 
 /// Lets a world section send the visitor back into the dungeon. `Home`
 /// provides it.
@@ -161,6 +163,16 @@ class DungeonSectionState extends State<DungeonSection>
     super.initState();
     widget.focusNode.addListener(_onFocus);
     _loadArt();
+    _syncSprites();
+    // For screenshots while developing: --dart-define=DUNGEON_START=alef
+    // opens straight into that realm. Empty in real builds.
+    const start = String.fromEnvironment('DUNGEON_START');
+    if (start.isNotEmpty) {
+      final w = World.values.where((w) => w.name == start).firstOrNull;
+      if (w != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _enterRealm(w));
+      }
+    }
   }
 
   DungeonEngine _attach(DungeonEngine e) => e
@@ -230,7 +242,23 @@ class DungeonSectionState extends State<DungeonSection>
       _hub.setHeroClass(c);
       engine.setHeroClass(c);
     });
+    _syncSprites();
     _wake();
+  }
+
+  /// Keeps in memory only the rendered models this level and class can show,
+  /// and starts fetching any that are missing.
+  void _syncSprites() {
+    final keep = {
+      SpriteBank.heroId(_heroClass),
+      SpriteBank.enemyId(EnemyKind.inkblot),
+      if (engine.map.isHub)
+        'archivist'
+      else
+        for (final k in EnemyKind.values) SpriteBank.enemyId(k),
+    };
+    SpriteBank.retain(keep);
+    SpriteBank.preload(keep);
   }
 
   Future<void> _loadArt() async {
@@ -263,6 +291,43 @@ class DungeonSectionState extends State<DungeonSection>
     for (final (i, w) in World.values.indexed) {
       final img = results[4 + i];
       if (img != null) _art.portals[w] = img;
+    }
+    _frame.ping();
+
+    // The rendered furniture.
+    try {
+      final meta = jsonDecode(
+        await rootBundle.loadString('assets/dungeon/props/props.json'),
+      ) as Map<String, dynamic>;
+      for (final e in meta.entries) {
+        final img = await load('assets/dungeon/props/${e.key}.webp');
+        if (!mounted) return;
+        if (img == null) continue;
+        final m = e.value as Map<String, dynamic>;
+        final pivot = (m['pivot'] as List).cast<num>();
+        _art.props[e.key] = PropSprite(
+          img,
+          Offset(pivot[0].toDouble(), pivot[1].toDouble()),
+          (m['meters_per_px'] as num).toDouble(),
+        );
+      }
+    } catch (_) {
+      // The drawn shapes stand in.
+    }
+    _frame.ping();
+
+    // The stone for every biome. The static layer is redrawn as each set
+    // arrives; until then the drawn tiles stand in.
+    final env = [
+      'top',
+      'hub_floor',
+      'hub_wall',
+      for (final w in World.values) ...['${w.name}_floor', '${w.name}_wall'],
+    ];
+    for (final key in env) {
+      final img = await load('assets/dungeon/env/$key.webp');
+      if (!mounted) return;
+      if (img != null) _art.env[key] = img;
     }
     _frame.ping();
   }
@@ -413,6 +478,7 @@ class DungeonSectionState extends State<DungeonSection>
           )..setHeroClass(_heroClass),
         );
         _syncView();
+        _syncSprites();
         _showBanner(
           kicker: s.worldNumber(w.index + 1),
           title: s.worldName(w),
@@ -448,6 +514,7 @@ class DungeonSectionState extends State<DungeonSection>
       _room = engine.room;
       _syncView();
     });
+    _syncSprites();
     _wake();
   }
 
@@ -472,11 +539,7 @@ class DungeonSectionState extends State<DungeonSection>
     final prev = World.values[w.index - 1];
     final s = stringsOf(context);
     setState(() {
-      _showBanner(
-        title: s.dungeonSealed(prev),
-        color: _hud.dim,
-        duration: 2.2,
-      );
+      _showBanner(title: s.dungeonSealed(prev), color: _hud.dim, duration: 2.2);
     });
   }
 
@@ -670,12 +733,12 @@ class DungeonSectionState extends State<DungeonSection>
     final nova = k == LogicalKeyboardKey.keyQ || k == LogicalKeyboardKey.keyR;
     final attack = k == LogicalKeyboardKey.keyJ;
     final heroClass = switch (k) {
-      LogicalKeyboardKey.digit1 || LogicalKeyboardKey.numpad1 =>
-        HeroClass.vanguard,
-      LogicalKeyboardKey.digit2 || LogicalKeyboardKey.numpad2 =>
-        HeroClass.arcanist,
-      LogicalKeyboardKey.digit3 || LogicalKeyboardKey.numpad3 =>
-        HeroClass.shadow,
+      LogicalKeyboardKey.digit1 ||
+      LogicalKeyboardKey.numpad1 => HeroClass.vanguard,
+      LogicalKeyboardKey.digit2 ||
+      LogicalKeyboardKey.numpad2 => HeroClass.arcanist,
+      LogicalKeyboardKey.digit3 ||
+      LogicalKeyboardKey.numpad3 => HeroClass.shadow,
       _ => null,
     };
 
@@ -699,7 +762,9 @@ class DungeonSectionState extends State<DungeonSection>
         return KeyEventResult.handled;
       }
       if (_paused || _results != null) {
-        return d != null || dash ? KeyEventResult.handled : KeyEventResult.ignored;
+        return d != null || dash
+            ? KeyEventResult.handled
+            : KeyEventResult.ignored;
       }
       if (_talk != null) {
         if (use || dash) _advanceTalk();
@@ -743,7 +808,13 @@ class DungeonSectionState extends State<DungeonSection>
         return KeyEventResult.handled;
       }
     } else if (event is KeyRepeatEvent) {
-      if (d != null || use || dash || bash || nova || attack || heroClass != null) {
+      if (d != null ||
+          use ||
+          dash ||
+          bash ||
+          nova ||
+          attack ||
+          heroClass != null) {
         return KeyEventResult.handled;
       }
     } else if (event is KeyUpEvent) {
@@ -989,7 +1060,8 @@ class DungeonSectionState extends State<DungeonSection>
                         child: Center(
                           child: ListenableBuilder(
                             listenable: _frame,
-                            builder: (context, _) => _AbilityBar(engine: engine),
+                            builder: (context, _) =>
+                                _AbilityBar(engine: engine),
                           ),
                         ),
                       ),
@@ -1190,10 +1262,9 @@ class DungeonSectionState extends State<DungeonSection>
     final x = (prop.at.x + 0.5 - engine.camera.dx) * _tile;
     final y = (prop.at.y - above - engine.camera.dy) * _tile;
     final w = math.min(250.0, _view.width - 16);
-    final blurb =
-        prop.world != null && engine.map.isHub && !sealed
-            ? s.worldBlurb(prop.world!)
-            : null;
+    final blurb = prop.world != null && engine.map.isHub && !sealed
+        ? s.worldBlurb(prop.world!)
+        : null;
     final need = (blurb != null ? 190.0 : 110.0) * (w < 250 ? 1.15 : 1);
     final card = _PromptCard(
       key: const ValueKey('dungeon-prompt'),
@@ -1916,9 +1987,7 @@ class _AbilityBar extends StatelessWidget {
                     Container(
                       width: 26,
                       height: 3,
-                      color: i <= comboStep
-                          ? color
-                          : const Color(0xFF221D2B),
+                      color: i <= comboStep ? color : const Color(0xFF221D2B),
                     ),
                   ],
                 ],
@@ -2104,10 +2173,7 @@ class _ResultsOverlay extends StatelessWidget {
               style: hudStyle(size: 10, color: p.dim, letterSpacing: 1.4),
             ),
             const SizedBox(height: 4),
-            Text(
-              value,
-              style: displayStyle(size: 20, color: Colors.white),
-            ),
+            Text(value, style: displayStyle(size: 20, color: Colors.white)),
           ],
         ),
       ),

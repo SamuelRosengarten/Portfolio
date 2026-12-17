@@ -67,6 +67,16 @@ flutter:
     - assets/shared_centuries/
     - assets/worlds/
     - assets/dungeon/
+    - assets/dungeon/env/
+    - assets/dungeon/props/
+    - assets/dungeon/sprites/vanguard/
+    - assets/dungeon/sprites/arcanist/
+    - assets/dungeon/sprites/shadow/
+    - assets/dungeon/sprites/ghoul/
+    - assets/dungeon/sprites/warlock/
+    - assets/dungeon/sprites/brute/
+    - assets/dungeon/sprites/warlord/
+    - assets/dungeon/sprites/archivist/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

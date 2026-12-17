@@ -1,0 +1,40 @@
+# Dungeon art credits
+
+Everything in `sprites/`, `props/` and `env/` was rendered in Blender from
+the sources below with the scripts in `tools/`. Only the rendered pictures
+are kept here, not the source models.
+
+## Characters and animation (`sprites/`)
+
+Characters and motion capture from [Mixamo](https://www.mixamo.com) by
+Adobe, used under the Mixamo terms, which allow them in games and other
+projects royalty-free. The raw Mixamo files are not redistributed.
+
+| Sheet | Mixamo character |
+| --- | --- |
+| vanguard | Paladin W/Prop J Nordstrom |
+| arcanist | Ganfaul M Aure |
+| shadow | Nightshade J Friedrich (blades added in Blender) |
+| ghoul | Skeletonzombie T Avelange |
+| warlock | Vampire A Lusth |
+| brute | Mutant |
+| warlord | Warrok W Kurniawan |
+| archivist | Dreyar by M. Aure |
+
+## Props (`props/`)
+
+From [Poly Haven](https://polyhaven.com), released under CC0:
+Treasure Chest (Rico Cilliers), Wine Barrel 01 and Wooden Crate 01
+(James Ray Cock), Wooden Candlestick (Josh Dean), Rock Moss Set 01
+(Kless Gyzen). The pillar, brazier and training dummy were modelled in
+Blender for this project; the pillar wears Poly Haven's Large Sandstone
+Blocks.
+
+## Stone (`env/`)
+
+Scanned materials from [Poly Haven](https://polyhaven.com), released under
+CC0, lit and baked in Blender: Monastery Stone Floor (Amal Kumar),
+Patterned Slate Tiles and Rustic Stone Wall (Dimitrios Savva), Large
+Sandstone Blocks, Large Sandstone Blocks 01, Castle Wall Slates, Rocks
+Ground 02 and Rock Ground (Rob Tuytel), Stone Tiles 02 and Old Stone Wall
+(Charlotte Baglioni).

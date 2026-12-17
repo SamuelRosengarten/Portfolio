@@ -1,0 +1,143 @@
+{
+ "meters_per_px": 0.009583333333333334,
+ "dirs": 8,
+ "rows": [
+  0,
+  1,
+  2,
+  6,
+  7
+ ],
+ "anims": {
+  "idle": {
+   "frames": 8,
+   "fps": 8,
+   "loop": true,
+   "cell": [
+    170,
+    213
+   ],
+   "pivot": [
+    84.75,
+    158.97
+   ]
+  },
+  "run": {
+   "frames": 10,
+   "fps": 14,
+   "loop": true,
+   "cell": [
+    189,
+    220
+   ],
+   "pivot": [
+    94.5,
+    164.97
+   ]
+  },
+  "atk1": {
+   "frames": 6,
+   "fps": 12,
+   "loop": false,
+   "cell": [
+    238,
+    238
+   ],
+   "pivot": [
+    119.25,
+    182.22
+   ]
+  },
+  "atk2": {
+   "frames": 6,
+   "fps": 12,
+   "loop": false,
+   "cell": [
+    198,
+    220
+   ],
+   "pivot": [
+    99.0,
+    166.47
+   ]
+  },
+  "atk3": {
+   "frames": 6,
+   "fps": 12,
+   "loop": false,
+   "cell": [
+    234,
+    250
+   ],
+   "pivot": [
+    117.0,
+    195.72
+   ]
+  },
+  "ult": {
+   "frames": 8,
+   "fps": 12,
+   "loop": false,
+   "cell": [
+    178,
+    262
+   ],
+   "pivot": [
+    89.25,
+    209.97
+   ]
+  },
+  "dash": {
+   "frames": 6,
+   "fps": 12,
+   "loop": false,
+   "cell": [
+    165,
+    224
+   ],
+   "pivot": [
+    82.5,
+    170.97
+   ]
+  },
+  "bash": {
+   "frames": 7,
+   "fps": 12,
+   "loop": false,
+   "cell": [
+    204,
+    252
+   ],
+   "pivot": [
+    102.0,
+    197.97
+   ]
+  },
+  "hit": {
+   "frames": 4,
+   "fps": 12,
+   "loop": false,
+   "cell": [
+    198,
+    232
+   ],
+   "pivot": [
+    99.0,
+    167.97
+   ]
+  },
+  "death": {
+   "frames": 8,
+   "fps": 12,
+   "loop": false,
+   "cell": [
+    282,
+    266
+   ],
+   "pivot": [
+    141.0,
+    168.72
+   ]
+  }
+ }
+}
