@@ -204,7 +204,7 @@ save('scorch', 1.0, mark)
 y, x = np.mgrid[0:512, 0:512] / 512.0
 broad = fbm(x * 6, y * 6, 6, 6, 4)
 broad = (broad - broad.min()) / (broad.max() - broad.min())
-shade = 0.5 + 0.5 * smooth(0.12, 0.88, broad)
+shade = 0.7 + 0.3 * smooth(0.12, 0.88, broad)
 save('macro', np.dstack([shade] * 3), np.ones_like(shade), q=70)
 
 total = sum(os.path.getsize(os.path.join(out, f)) for f in os.listdir(out))

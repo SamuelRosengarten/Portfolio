@@ -277,6 +277,9 @@ class Strings {
     Boon.keenEdge => _fr ? 'Fil acéré' : 'Keen edge',
     Boon.fury => _fr ? 'Fureur' : 'Fury',
     Boon.bloodthirst => _fr ? 'Soif de sang' : 'Bloodthirst',
+    Boon.emberBrand => _fr ? 'Fer rougi' : 'Ember brand',
+    Boon.stormcall => _fr ? 'Appel de la foudre' : 'Stormcall',
+    Boon.wardstones => _fr ? 'Pierres de garde' : 'Wardstones',
   };
 
   String boonText(Boon b) => switch (b) {
@@ -302,6 +305,18 @@ class Strings {
       _fr
           ? 'Les ennemis vaincus lâchent plus souvent un cœur.'
           : 'Fallen enemies drop hearts more often.',
+    Boon.emberBrand =>
+      _fr
+          ? 'Tes coups enflamment : 1 dégât toutes les 0,8 s, plus longtemps à chaque rang.'
+          : 'Your blows set enemies alight: 1 damage every 0.8s, for longer each rank.',
+    Boon.stormcall =>
+      _fr
+          ? "Un ennemi vaincu envoie la foudre sur un voisin de plus à chaque rang."
+          : 'A fallen enemy sends lightning to one more neighbour each rank.',
+    Boon.wardstones =>
+      _fr
+          ? 'Une pierre de plus tourne autour de toi et frappe ce qu\'elle touche.'
+          : 'One more stone circles you, striking whatever it touches.',
   };
 
   String get pausedTitle => _fr ? 'PAUSE' : 'PAUSED';

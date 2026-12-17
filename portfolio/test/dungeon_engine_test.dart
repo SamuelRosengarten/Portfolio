@@ -729,6 +729,73 @@ void main() {
       expect(chargeAfterHit(furious), closeTo(plain * 1.4, 1e-6));
     });
 
+    test('ember brand sets enemies alight and the fire keeps hurting', () {
+      final e = realm()..takeBoon(Boon.emberBrand);
+      place(e, 5.5, 11.5);
+      final b = inkblotAt(e, 6.3, 11.5)
+        ..hp = 99
+        ..chamber = 0;
+      e.active = 0;
+      e.aimAt(Offset(b.x, b.y));
+      e.attack();
+      run(e, 0.3);
+      expect(b.burn, greaterThan(0));
+      final hp = b.hp;
+      run(e, 1.7);
+      expect(b.hp, lessThan(hp));
+      run(e, 4);
+      expect(b.burn, lessThanOrEqualTo(0));
+
+      final plain = realm();
+      place(plain, 5.5, 11.5);
+      final c = inkblotAt(plain, 6.3, 11.5)
+        ..hp = 99
+        ..chamber = 0;
+      plain.active = 0;
+      plain.aimAt(Offset(c.x, c.y));
+      plain.attack();
+      run(plain, 0.3);
+      expect(c.burn, 0);
+    });
+
+    test('stormcall sends lightning from a kill to a neighbour', () {
+      final e = realm()..takeBoon(Boon.stormcall);
+      place(e, 5.5, 11.5);
+      final weak = inkblotAt(e, 6.3, 11.5)
+        ..hp = 1
+        ..chamber = 0;
+      final other = inkblotAt(e, 8.5, 11.5)
+        ..hp = 5
+        ..chamber = 0
+        ..cooldown = 99;
+      final far = inkblotAt(e, 14.5, 11.5)
+        ..hp = 5
+        ..chamber = 0;
+      e.active = 0;
+      e.aimAt(Offset(weak.x, weak.y));
+      e.attack();
+      run(e, 0.15);
+      expect(weak.alive, isFalse);
+      expect(other.hp, lessThan(5));
+      expect(far.hp, 5);
+    });
+
+    test('wardstones circle the hero and strike what they touch', () {
+      final e = realm()..takeBoon(Boon.wardstones);
+      expect(e.orbs, hasLength(1));
+      e.takeBoon(Boon.wardstones);
+      expect(e.orbs, hasLength(2));
+      place(e, 5.5, 11.5);
+      final b = inkblotAt(e, 5.5 + DungeonEngine.orbitRadius, 11.5)
+        ..hp = 99
+        ..chamber = 0
+        ..cooldown = 99;
+      e.active = 0;
+      run(e, 2.5);
+      expect(b.hp, lessThan(99));
+      expect(realm().orbs, isEmpty);
+    });
+
     test('a new realm starts without boons', () {
       final e = realm()..takeBoon(Boon.vitality);
       expect(e.player.boons, isNotEmpty);

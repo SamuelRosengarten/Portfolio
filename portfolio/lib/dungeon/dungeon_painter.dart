@@ -943,6 +943,8 @@ class DungeonPainter extends CustomPainter {
       i.$2();
     }
     _telegraphs(canvas);
+    _burning(canvas);
+    _orbs(canvas);
     _fx(canvas);
     _projectiles(canvas);
     _wisp(canvas);
@@ -1283,6 +1285,79 @@ class DungeonPainter extends CustomPainter {
     vfx.beam(canvas, a - n, b - n, width * 0.22, danger, alpha: alpha);
   }
 
+  /// Flames licking at every enemy that has been set alight.
+  void _burning(Canvas canvas) {
+    final T = tile;
+    final vfx = art.vfx;
+    for (final e in engine.enemies) {
+      if (e.burn <= 0 || !e.alive) continue;
+      final k = _enemyScale(e);
+      final foot = Offset(e.x * T, e.y * T - T * 0.2 * k);
+      final fade = (e.burn / 0.6).clamp(0.0, 1.0);
+      vfx.stamp(
+        canvas,
+        'glow',
+        foot - Offset(0, T * 0.5 * k),
+        T * 1.5 * k,
+        T * 1.5 * k,
+        const Color(0xFFFF7A2B),
+        alpha: 0.55 * fade,
+      );
+      canvas.save();
+      canvas.translate(foot.dx - T * 0.2 * k, foot.dy);
+      vfx.flame(canvas, Offset.zero, T * 0.95 * k * fade, t + e.x);
+      canvas.restore();
+      canvas.save();
+      canvas.translate(foot.dx + T * 0.18 * k, foot.dy - T * 0.25 * k);
+      vfx.flame(canvas, Offset.zero, T * 0.7 * k * fade, t * 1.1 + e.y);
+      canvas.restore();
+    }
+  }
+
+  /// The wardstones circling the hero, each trailing a streak of light.
+  void _orbs(Canvas canvas) {
+    final stones = engine.orbs;
+    if (stones.isEmpty || engine.dead) return;
+    final T = tile;
+    final vfx = art.vfx;
+    const color = Color(0xFF7FF0F0);
+    for (var i = 0; i < stones.length; i++) {
+      final base = engine.orbitAngle + i * 2 * math.pi / stones.length;
+      Offset at(double ang) => Offset(
+        (engine.player.x + math.cos(ang) * DungeonEngine.orbitRadius) * T,
+        (engine.player.y -
+                0.5 +
+                math.sin(ang) * DungeonEngine.orbitRadius * 0.7) *
+            T,
+      );
+      var prev = at(base);
+      for (var k = 1; k <= 5; k++) {
+        final next = at(base - k * 0.16);
+        vfx.beam(
+          canvas,
+          next,
+          prev,
+          T * 0.2 * (1 - k / 6),
+          color,
+          alpha: 0.7 * (1 - k / 6),
+        );
+        prev = next;
+      }
+      final c = at(base);
+      vfx.stamp(canvas, 'glow', c, T * 1.0, T * 1.0, color, alpha: 0.8);
+      vfx.stamp(
+        canvas,
+        'rune',
+        c,
+        T * 0.46,
+        T * 0.46,
+        const Color(0xFFFFFFFF),
+        alpha: 0.9,
+        turn: t * 3 + i,
+      );
+    }
+  }
+
   void _projectiles(Canvas canvas) {
     final T = tile;
     final vfx = art.vfx;
@@ -1541,6 +1616,47 @@ class DungeonPainter extends CustomPainter {
             turn: f.t * 0.6,
             blend: BlendMode.srcOver,
           );
+        case FxKind.lightning:
+          final from = Offset(f.x * T, f.y * T);
+          final to = Offset(f.toX * T, f.toY * T);
+          final d = to - from;
+          if (d.distance < 1) break;
+          final n = Offset(-d.dy, d.dx) / d.distance;
+          final rnd = math.Random((f.x * 977 + f.toX * 131).round() ^ 0x1b);
+          // A jagged line that re-rolls a few times as it fades.
+          final jitter = math.Random(rnd.nextInt(99999) + (f.t * 7).floor());
+          final pts = <Offset>[from];
+          const seg = 7;
+          for (var i = 1; i < seg; i++) {
+            final k = i / seg;
+            pts.add(
+              Offset.lerp(from, to, k)! +
+                  n * (jitter.nextDouble() - 0.5) * T * 0.55,
+            );
+          }
+          pts.add(to);
+          final bolt = Path()..moveTo(pts.first.dx, pts.first.dy);
+          for (final q in pts.skip(1)) {
+            bolt.lineTo(q.dx, q.dy);
+          }
+          for (final (width, color, alpha) in [
+            (0.34, f.color, 0.25),
+            (0.13, f.color, 0.7),
+            (0.045, const Color(0xFFFFFFFF), 1.0),
+          ]) {
+            canvas.drawPath(
+              bolt,
+              Paint()
+                ..style = PaintingStyle.stroke
+                ..strokeWidth = T * width
+                ..strokeJoin = StrokeJoin.round
+                ..strokeCap = StrokeCap.round
+                ..blendMode = BlendMode.plus
+                ..color = color.withValues(alpha: alpha * a),
+            );
+          }
+          vfx.stamp(canvas, 'glow', to, T * 1.2, T * 1.2, f.color, alpha: a);
+          vfx.stamp(canvas, 'glow', from, T * 0.9, T * 0.9, f.color, alpha: a);
         case FxKind.ghost:
           final sheet = SpriteBank.get(SpriteBank.heroId(f.ghostClass));
           if (sheet != null) {

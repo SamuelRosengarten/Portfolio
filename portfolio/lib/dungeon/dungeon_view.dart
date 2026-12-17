@@ -211,6 +211,10 @@ class DungeonSectionState extends State<DungeonSection>
     final q = Uri.base.queryParameters;
     engine.immortal = true;
     engine.player.charge = 100;
+    for (final name in (q['give'] ?? '').split(',')) {
+      final b = Boon.values.where((b) => b.name == name).firstOrNull;
+      if (b != null) engine.takeBoon(b);
+    }
     final chamber = int.tryParse(q['chamber'] ?? '');
     if (chamber != null) engine.skipToChamber(chamber);
     final speed = double.tryParse(q['speed'] ?? '');
@@ -222,6 +226,25 @@ class DungeonSectionState extends State<DungeonSection>
     }
     final show = q['show'];
     if (show == null) return;
+    if (show == 'bolt') {
+      await Future<void>.delayed(const Duration(milliseconds: 3500));
+      final hostile = engine.enemies.where((e) => e.hostile).toList();
+      for (final e in hostile) {
+        engine.fx.add(
+          Fx(
+            FxKind.lightning,
+            engine.player.x,
+            engine.player.y - 0.5,
+            toX: e.x,
+            toY: e.y - 0.5,
+            life: 99,
+            color: const Color(0xFF9CC4FF),
+          ),
+        );
+      }
+      _labSpeed = 0;
+      return;
+    }
     if (show == 'telegraph') {
       // Freeze every enemy mid wind-up so the warning on the floor can be
       // photographed.

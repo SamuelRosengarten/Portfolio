@@ -13,8 +13,11 @@ IconData boonIcon(Boon b) => switch (b) {
   Boon.swiftness => Icons.directions_run,
   Boon.quickstep => Icons.fast_forward_rounded,
   Boon.keenEdge => Icons.gps_fixed,
-  Boon.fury => Icons.local_fire_department,
+  Boon.fury => Icons.flash_on,
   Boon.bloodthirst => Icons.water_drop,
+  Boon.emberBrand => Icons.local_fire_department,
+  Boon.stormcall => Icons.thunderstorm,
+  Boon.wardstones => Icons.blur_circular,
 };
 
 Color boonColor(Boon b) => switch (b) {
@@ -24,6 +27,9 @@ Color boonColor(Boon b) => switch (b) {
   Boon.keenEdge => const Color(0xFFFF9A3C),
   Boon.fury => const Color(0xFFFFD55A),
   Boon.bloodthirst => const Color(0xFFE0364F),
+  Boon.emberBrand => const Color(0xFFFF6A2B),
+  Boon.stormcall => const Color(0xFF8FB8FF),
+  Boon.wardstones => const Color(0xFF5CE1E6),
 };
 
 /// Shown after each chamber but the last: three boons to choose one from.

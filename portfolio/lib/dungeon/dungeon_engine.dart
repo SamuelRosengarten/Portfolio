@@ -17,7 +17,16 @@ enum Boon {
   quickstep,
   keenEdge,
   fury,
-  bloodthirst;
+  bloodthirst,
+
+  /// Blows set the enemy alight.
+  emberBrand,
+
+  /// A fallen enemy sends lightning on to those nearby.
+  stormcall,
+
+  /// Stones circle the hero and strike whatever they touch.
+  wardstones;
 
   static const int maxStacks = 3;
 }
@@ -161,6 +170,13 @@ class Enemy {
   /// wall-slam.
   double bashKnock = 0;
 
+  /// Seconds of burning left, and the time to its next scorch.
+  double burn = 0;
+  double burnTick = 0;
+
+  /// Time before the circling stones can strike this enemy again.
+  double orbitCd = 0;
+
   /// Hit-recoil spring angle for the training dummy.
   double wobble = 0;
 
@@ -246,6 +262,9 @@ enum FxKind {
   ring,
   ghost,
   slam,
+
+  /// A bolt from (x, y) to ([Fx.toX], [Fx.toY]).
+  lightning,
 }
 
 /// A short-lived picture: a slash, a shockwave, a dash afterimage.
@@ -261,6 +280,8 @@ class Fx {
     this.flip = false,
     this.color = const Color(0xFFFFE9B0),
     this.ghostClass = HeroClass.vanguard,
+    this.toX = 0,
+    this.toY = 0,
   }) : max = life;
 
   final FxKind kind;
@@ -274,6 +295,10 @@ class Fx {
   final bool flip;
   final Color color;
   final HeroClass ghostClass;
+
+  /// Where a lightning bolt ends.
+  final double toX;
+  final double toY;
 
   /// Whether this blast has already scorched the floor.
   bool scorched = false;
@@ -488,6 +513,27 @@ class DungeonEngine {
 
   /// The chance one of the hero's blows lands a critical, adding one damage.
   double get critChance => 0.2 * player.stacks(Boon.keenEdge);
+
+  /// How far the circling stones have turned, in radians.
+  double orbitAngle = 0;
+
+  static const double orbitRadius = 1.25;
+
+  /// Where each of the hero's circling stones is, in tile units.
+  List<Offset> get orbs {
+    final n = player.stacks(Boon.wardstones);
+    return [
+      for (var i = 0; i < n; i++)
+        Offset(
+          player.x + math.cos(orbitAngle + i * 2 * math.pi / n) * orbitRadius,
+          player.y -
+              0.5 +
+              math.sin(orbitAngle + i * 2 * math.pi / n) * orbitRadius * 0.7,
+        ),
+    ];
+  }
+
+  bool _chaining = false;
 
   /// Up to [n] different boons that can still be taken, in random order.
   List<Boon> rollBoons([int n = 3, math.Random? rnd]) {
@@ -1543,6 +1589,7 @@ class DungeonEngine {
     for (final e in enemies) {
       _updateEnemy(e, dt);
     }
+    _updateOrbs(dt);
     _updateProjectiles(dt);
     _updatePickups(dt);
 
@@ -1886,6 +1933,8 @@ class DungeonEngine {
     double stun = 0.25,
     bool charge = true,
     bool piercing = false,
+    bool ignite = true,
+    bool interrupt = true,
   }) {
     if (!e.alive) return;
     if (!piercing &&
@@ -1904,6 +1953,11 @@ class DungeonEngine {
         e.kind == EnemyKind.sentinel && e.stun <= 0 && stun >= 1.5;
     final crit = charge && critChance > 0 && _rnd.nextDouble() < critChance;
     if (crit) dmg += 1;
+    final brand = player.stacks(Boon.emberBrand);
+    if (ignite && brand > 0 && charge && !e.dummy && !e.passive) {
+      e.burn = 1.6 + 0.9 * brand;
+      if (e.burnTick <= 0) e.burnTick = 0.8;
+    }
     e.hp -= dmg;
     e.flash = 0.14;
     if (e.dummy) e.wobble = (dx.abs() > 0.1 ? dx.sign : 1.0) * 0.45;
@@ -1911,7 +1965,8 @@ class DungeonEngine {
     e.vx += dx * k;
     e.vy += dy * k;
     e.stun = math.max(e.stun, e.boss ? math.min(stun, 0.6) : stun);
-    if (e.state == EnemyState.windup || e.state == EnemyState.charge) {
+    if (interrupt &&
+        (e.state == EnemyState.windup || e.state == EnemyState.charge)) {
       e.state = EnemyState.recover;
       e.timer = 0.4;
     }
@@ -1995,7 +2050,84 @@ class DungeonEngine {
       shake = math.max(shake, e.boss ? 0.3 : 0.07);
       hitStop = math.max(hitStop, e.boss ? 0.16 : 0.04);
     }
+    if (!_chaining) _chainLightning(e);
     onKill?.call(e);
+  }
+
+  /// Stormcall: the dead enemy's last spark leaps to the nearest living ones.
+  void _chainLightning(Enemy from) {
+    final stacks = player.stacks(Boon.stormcall);
+    if (stacks == 0 || from.dummy || from.passive) return;
+    final near =
+        [
+          for (final o in enemies)
+            if (o != from &&
+                o.hostile &&
+                !o.passive &&
+                !o.dummy &&
+                math.pow(o.x - from.x, 2) + math.pow(o.y - from.y, 2) <
+                    4.8 * 4.8)
+              o,
+        ]..sort((a, b) {
+          double d(Enemy o) =>
+              math.pow(o.x - from.x, 2) + math.pow(o.y - from.y, 2).toDouble();
+          return d(a).compareTo(d(b));
+        });
+    _chaining = true;
+    for (final o in near.take(stacks + 1)) {
+      fx.add(
+        Fx(
+          FxKind.lightning,
+          from.x,
+          from.y - 0.5,
+          toX: o.x,
+          toY: o.y - 0.5,
+          life: 0.3,
+          color: const Color(0xFF9CC4FF),
+        ),
+      );
+      _damageEnemy(o, 1, 0, 0, 0, stun: 0.35, charge: false, piercing: true);
+      _burst(o.x, o.y - 0.5, ParticleKind.spark, const Color(0xFFBFE0FF), 6);
+    }
+    _chaining = false;
+  }
+
+  /// Wardstones: the stones turn around the hero and hit what they touch.
+  void _updateOrbs(double dt) {
+    final n = player.stacks(Boon.wardstones);
+    orbitAngle = (orbitAngle + dt * (3.2 + 0.5 * n)) % (math.pi * 2);
+    for (final e in enemies) {
+      if (e.orbitCd > 0) e.orbitCd -= dt;
+    }
+    if (n == 0 || dead) return;
+    for (final orb in orbs) {
+      for (final e in enemies) {
+        if (!e.hostile || e.passive || e.dummy || e.orbitCd > 0) continue;
+        final dx = e.x - orb.dx;
+        final dy = (e.y - 0.5) - orb.dy;
+        final reach = e.radius + 0.3;
+        if (dx * dx + dy * dy > reach * reach) continue;
+        e.orbitCd = 0.7;
+        final len = math.max(0.01, math.sqrt(dx * dx + dy * dy));
+        _damageEnemy(
+          e,
+          1,
+          dx / len,
+          dy / len,
+          3.0,
+          stun: 0.2,
+          charge: false,
+          piercing: true,
+        );
+        _burst(
+          orb.dx,
+          orb.dy,
+          ParticleKind.sparkle,
+          const Color(0xFF7FF0F0),
+          8,
+        );
+      }
+    }
   }
 
   bool _hurtPlayer(int dmg, double fromX, double fromY) {
@@ -2044,6 +2176,26 @@ class DungeonEngine {
   }
 
   void _updateEnemy(Enemy e, double dt) {
+    if (e.burn > 0 && e.alive) {
+      e.burn -= dt;
+      e.burnTick -= dt;
+      if (e.burnTick <= 0) {
+        e.burnTick = 0.8;
+        _damageEnemy(
+          e,
+          1,
+          0,
+          0,
+          0,
+          stun: 0,
+          charge: false,
+          piercing: true,
+          ignite: false,
+          interrupt: false,
+        );
+        if (!e.alive) return;
+      }
+    }
     e.age += dt;
     e.flash = math.max(0, e.flash - dt);
     e.wobble *= math.exp(-dt * 8);
