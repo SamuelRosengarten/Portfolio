@@ -50,7 +50,9 @@ class _MyAppState extends State<MyApp> {
                 brightness: _theme.isDark ? Brightness.dark : Brightness.light,
                 colorScheme: ColorScheme.fromSeed(
                   seedColor: const Color(0xFFF2C14E),
-                  brightness: _theme.isDark ? Brightness.dark : Brightness.light,
+                  brightness: _theme.isDark
+                      ? Brightness.dark
+                      : Brightness.light,
                 ),
               ),
               home: const Home(),

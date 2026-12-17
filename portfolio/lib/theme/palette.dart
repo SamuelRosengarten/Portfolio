@@ -41,7 +41,8 @@ class AppPalette {
   Color get dim => dark ? const Color(0xFFB0A797) : const Color(0xFF5B5040);
 
   /// Small print: page counters, footnotes.
-  Color get faintText => dark ? const Color(0xFF8F879B) : const Color(0xFF6E6353);
+  Color get faintText =>
+      dark ? const Color(0xFF8F879B) : const Color(0xFF6E6353);
 
   /// Hairlines and empty meter cells.
   Color get faint => dark ? const Color(0xFF2D2836) : const Color(0xFFD6CAB0);

@@ -65,7 +65,9 @@ class SiteHeader extends StatelessWidget {
               ? const [Color(0xFF1A1620), Color(0xFF0F0D14)]
               : const [Color(0xFFF8F1E2), Color(0xFFEDE3CF)],
         ),
-        border: Border(bottom: BorderSide(color: p.edge.withValues(alpha: 0.7))),
+        border: Border(
+          bottom: BorderSide(color: p.edge.withValues(alpha: 0.7)),
+        ),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: p.dark ? 0.5 : 0.12),
@@ -81,7 +83,9 @@ class SiteHeader extends StatelessWidget {
           children: [
             Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: kMaxContentWidth + 128),
+                constraints: const BoxConstraints(
+                  maxWidth: kMaxContentWidth + 128,
+                ),
                 child: Padding(
                   padding: EdgeInsets.only(
                     left: phone ? 12 : pageGutter(width),
@@ -93,11 +97,16 @@ class SiteHeader extends StatelessWidget {
                       children: [
                         Flexible(
                           flex: phone ? 1 : 0,
-                          child: _Logo(onTap: () => onSelected(SiteSection.about)),
+                          child: _Logo(
+                            onTap: () => onSelected(SiteSection.about),
+                          ),
                         ),
                         if (!phone)
                           Expanded(
-                            child: _DesktopNav(active: active, onSelected: onSelected),
+                            child: _DesktopNav(
+                              active: active,
+                              onSelected: onSelected,
+                            ),
                           )
                         else
                           const SizedBox(width: 8),
@@ -148,7 +157,12 @@ class _Logo extends StatelessWidget {
                   decoration: BoxDecoration(
                     border: Border.all(color: p.coin, width: 1.5),
                     boxShadow: p.dark
-                        ? [BoxShadow(color: p.coin.withValues(alpha: 0.4), blurRadius: 10)]
+                        ? [
+                            BoxShadow(
+                              color: p.coin.withValues(alpha: 0.4),
+                              blurRadius: 10,
+                            ),
+                          ]
                         : null,
                   ),
                   child: Container(width: 6, height: 6, color: p.coin),
@@ -243,7 +257,10 @@ void showAchievements(BuildContext context) {
                   for (final a in Achievement.values)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 12),
-                      child: _AchievementRow(a, unlocked: game.unlocked.contains(a)),
+                      child: _AchievementRow(
+                        a,
+                        unlocked: game.unlocked.contains(a),
+                      ),
                     ),
                   const SizedBox(height: 8),
                   Align(
@@ -284,12 +301,22 @@ class _AchievementRow extends StatelessWidget {
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             gradient: unlocked
-                ? RadialGradient(colors: [Color.lerp(p.coin, Colors.white, 0.4)!, p.coin])
+                ? RadialGradient(
+                    colors: [Color.lerp(p.coin, Colors.white, 0.4)!, p.coin],
+                  )
                 : null,
             color: unlocked ? null : p.inset,
-            border: Border.all(color: p.edge.withValues(alpha: 0.7), width: 1.5),
+            border: Border.all(
+              color: p.edge.withValues(alpha: 0.7),
+              width: 1.5,
+            ),
             boxShadow: unlocked && p.dark
-                ? [BoxShadow(color: p.coin.withValues(alpha: 0.45), blurRadius: 10)]
+                ? [
+                    BoxShadow(
+                      color: p.coin.withValues(alpha: 0.45),
+                      blurRadius: 10,
+                    ),
+                  ]
                 : null,
           ),
           child: Text(
@@ -304,7 +331,11 @@ class _AchievementRow extends StatelessWidget {
             children: [
               Text(
                 unlocked ? s.achievementTitle(a) : s.lockedTitle,
-                style: bodyStyle(size: 15, color: p.ink, weight: FontWeight.w700),
+                style: bodyStyle(
+                  size: 15,
+                  color: p.ink,
+                  weight: FontWeight.w700,
+                ),
               ),
               Text(
                 s.achievementHint(a),
@@ -518,7 +549,10 @@ class _WorldSquare extends StatelessWidget {
                               ? LinearGradient(
                                   begin: Alignment.topLeft,
                                   end: Alignment.bottomRight,
-                                  colors: [Color.lerp(c, Colors.white, 0.3)!, c],
+                                  colors: [
+                                    Color.lerp(c, Colors.white, 0.3)!,
+                                    c,
+                                  ],
                                 )
                               : null,
                           color: selected || cleared ? null : p.inset,
@@ -527,7 +561,12 @@ class _WorldSquare extends StatelessWidget {
                             width: 1.5,
                           ),
                           boxShadow: selected && p.dark
-                              ? [BoxShadow(color: c.withValues(alpha: 0.6), blurRadius: 12)]
+                              ? [
+                                  BoxShadow(
+                                    color: c.withValues(alpha: 0.6),
+                                    blurRadius: 12,
+                                  ),
+                                ]
                               : null,
                         ),
                       ),
@@ -563,7 +602,9 @@ class _JumpBar extends StatelessWidget {
     final p = paletteOf(context);
     final lang = languageOf(context);
     return Container(
-      decoration: BoxDecoration(border: Border(top: BorderSide(color: p.faint))),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: p.faint)),
+      ),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -575,7 +616,9 @@ class _JumpBar extends StatelessWidget {
                 if (section != SiteSection.about) const SizedBox(width: 8),
                 _JumpPill(
                   navLabel(lang, section),
-                  color: worldOf(section) == null ? p.coin : p.world(worldOf(section)!),
+                  color: worldOf(section) == null
+                      ? p.coin
+                      : p.world(worldOf(section)!),
                   selected: section == current,
                   onTap: () => onSelected(section),
                 ),
@@ -611,12 +654,19 @@ class _JumpPill extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         decoration: BoxDecoration(
           color: selected ? color : p.inset,
-          border: Border.all(color: selected ? p.ink.withValues(alpha: 0.6) : color.withValues(alpha: 0.7)),
+          border: Border.all(
+            color: selected
+                ? p.ink.withValues(alpha: 0.6)
+                : color.withValues(alpha: 0.7),
+          ),
           borderRadius: BorderRadius.circular(2),
         ),
         child: Text(
           label.toUpperCase(),
-          style: hudStyle(size: 11.5, color: selected ? p.onFill(color) : p.ink),
+          style: hudStyle(
+            size: 11.5,
+            color: selected ? p.onFill(color) : p.ink,
+          ),
         ),
       ),
     );

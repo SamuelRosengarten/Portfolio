@@ -9,8 +9,21 @@ enum HeroClass { vanguard, arcanist, shadow }
 enum ProjectileStyle { orb, bolt, dagger }
 
 /// The knight. Position is where the feet are, in tile units.
+/// A blessing taken between chambers. Each stacks up to [Boon.maxStacks]
+/// times and lasts until the realm is left.
+enum Boon {
+  vitality,
+  swiftness,
+  quickstep,
+  keenEdge,
+  fury,
+  bloodthirst;
+
+  static const int maxStacks = 3;
+}
+
 class Hero {
-  static const int maxHp = 5;
+  static const int baseHp = 5;
   static const double radius = 0.28;
 
   HeroClass heroClass = HeroClass.vanguard;
@@ -24,7 +37,14 @@ class Hero {
   double aim = math.pi / 2;
   bool facingLeft = false;
 
-  int hp = maxHp;
+  int hp = baseHp;
+
+  /// Boons taken in this realm, and how many times each.
+  final Map<Boon, int> boons = {};
+
+  int stacks(Boon b) => boons[b] ?? 0;
+
+  int get maxHp => baseHp + stacks(Boon.vitality);
 
   /// Seconds of invulnerability left, and the red flash after a hit.
   double invuln = 0;
@@ -389,23 +409,69 @@ class DungeonEngine {
   static const double dashCooldown = 0.85;
   static const double bashCooldown = 2.6;
 
-  double get activeDashCooldown => switch (player.heroClass) {
-    HeroClass.vanguard => 0.85,
-    HeroClass.arcanist => 1.0,
-    HeroClass.shadow => 0.62,
-  };
+  /// Quickstep takes a fifth off the dash and skill cooldowns per stack.
+  double get _cooldownScale => 1 - 0.2 * player.stacks(Boon.quickstep);
 
-  double get activeBashCooldown => switch (player.heroClass) {
-    HeroClass.vanguard => 2.4,
-    HeroClass.arcanist => 2.6,
-    HeroClass.shadow => 1.8,
-  };
+  double get activeDashCooldown =>
+      _cooldownScale *
+      switch (player.heroClass) {
+        HeroClass.vanguard => 0.85,
+        HeroClass.arcanist => 1.0,
+        HeroClass.shadow => 0.62,
+      };
 
-  double get _moveSpeed => switch (player.heroClass) {
-    HeroClass.vanguard => 5.0,
-    HeroClass.arcanist => 4.85,
-    HeroClass.shadow => 5.65,
-  };
+  double get activeBashCooldown =>
+      _cooldownScale *
+      switch (player.heroClass) {
+        HeroClass.vanguard => 2.4,
+        HeroClass.arcanist => 2.6,
+        HeroClass.shadow => 1.8,
+      };
+
+  double get moveSpeed =>
+      (1 + 0.1 * player.stacks(Boon.swiftness)) *
+      switch (player.heroClass) {
+        HeroClass.vanguard => 5.0,
+        HeroClass.arcanist => 4.85,
+        HeroClass.shadow => 5.65,
+      };
+
+  /// The chance a heart drops from a fallen enemy.
+  double get heartChance => 0.14 + 0.12 * player.stacks(Boon.bloodthirst);
+
+  /// The chance one of the hero's blows lands a critical, adding one damage.
+  double get critChance => 0.2 * player.stacks(Boon.keenEdge);
+
+  /// Up to [n] different boons that can still be taken, in random order.
+  List<Boon> rollBoons([int n = 3, math.Random? rnd]) {
+    final open = [
+      for (final b in Boon.values)
+        if (player.stacks(b) < Boon.maxStacks) b,
+    ]..shuffle(rnd ?? _rnd);
+    return open.take(n).toList();
+  }
+
+  /// Takes a boon: stacks it and shows it on the hero.
+  void takeBoon(Boon b) {
+    final p = player;
+    if (p.stacks(b) >= Boon.maxStacks) return;
+    p.boons[b] = p.stacks(b) + 1;
+    if (b == Boon.vitality) p.hp = p.maxHp;
+    p
+      ..dashCd = math.min(p.dashCd, activeDashCooldown)
+      ..bashCd = math.min(p.bashCd, activeBashCooldown);
+    _burst(p.x, p.y - 0.5, ParticleKind.sparkle, const Color(0xFFFFD55A), 24);
+    fx.add(
+      Fx(
+        FxKind.ring,
+        p.x,
+        p.y,
+        life: 0.5,
+        size: 1.8,
+        color: const Color(0xFFFFD55A),
+      ),
+    );
+  }
 
   /// Switches the knight's combat class and weapons on the fly.
   void setHeroClass(HeroClass cls) {
@@ -1523,8 +1589,8 @@ class DungeonEngine {
         );
       }
     } else {
-      final tx = i.dx * _moveSpeed * slow;
-      final ty = i.dy * _moveSpeed * slow;
+      final tx = i.dx * moveSpeed * slow;
+      final ty = i.dy * moveSpeed * slow;
       final k = 1 - math.exp(-(i == Offset.zero ? 11 : 17) * dt);
       p.vx += (tx - p.vx) * k;
       p.vy += (ty - p.vy) * k;
@@ -1593,7 +1659,7 @@ class DungeonEngine {
       final d = math.sqrt(dx * dx + dy * dy);
       if (d > 0.55) continue;
       if (c.kind == PickupKind.heart) {
-        if (p.hp >= Hero.maxHp) continue;
+        if (p.hp >= p.maxHp) continue;
         p.hp++;
         _burst(c.x, c.y, ParticleKind.sparkle, const Color(0xFFFF7A9A), 10);
       } else {
@@ -1685,7 +1751,7 @@ class DungeonEngine {
   void _finishChamber(int i) {
     _chamberDone[i] = true;
     active = -1;
-    player.hp = Hero.maxHp;
+    player.hp = player.maxHp;
     projectiles.clear();
     final c = map.chambers[i].area.center;
     _burst(c.dx, c.dy, ParticleKind.sparkle, const Color(0xFFFFD55A), 30);
@@ -1735,7 +1801,7 @@ class DungeonEngine {
     }
     projectiles.clear();
     p
-      ..hp = Hero.maxHp
+      ..hp = p.maxHp
       ..x = at.dx
       ..y = at.dy
       ..vx = 0
@@ -1778,6 +1844,8 @@ class DungeonEngine {
     }
     final brokeGuard =
         e.kind == EnemyKind.sentinel && e.stun <= 0 && stun >= 1.5;
+    final crit = charge && critChance > 0 && _rnd.nextDouble() < critChance;
+    if (crit) dmg += 1;
     e.hp -= dmg;
     e.flash = 0.14;
     if (e.dummy) e.wobble = (dx.abs() > 0.1 ? dx.sign : 1.0) * 0.45;
@@ -1803,19 +1871,24 @@ class DungeonEngine {
       );
     }
     _pop(
-      '-$dmg',
+      crit ? '-$dmg!' : '-$dmg',
       e.x,
       e.y - (e.boss ? 1.8 : 0.9),
-      dmg >= 2 ? const Color(0xFFFFD55A) : const Color(0xFFFFFFFF),
-      scale: dmg >= 2 ? 1.25 : 1.0,
+      crit
+          ? const Color(0xFFFF9A3C)
+          : dmg >= 2
+          ? const Color(0xFFFFD55A)
+          : const Color(0xFFFFFFFF),
+      scale: crit ? 1.4 : (dmg >= 2 ? 1.25 : 1.0),
     );
     if (charge && !e.passive) {
       streak++;
       streakT = 3.5;
       final bonus = streak >= 3 ? 2.0 : 0.0;
+      final fury = 1 + 0.4 * player.stacks(Boon.fury);
       player.charge = math.min(
         100,
-        player.charge + (e.hp <= 0 ? 16 : 9) + bonus,
+        player.charge + ((e.hp <= 0 ? 16 : 9) + bonus) * fury,
       );
     }
     if (e.hp <= 0) _kill(e);
@@ -1850,7 +1923,9 @@ class DungeonEngine {
           ),
         );
       }
-      if (!e.boss && player.hp < Hero.maxHp && _rnd.nextDouble() < 0.14) {
+      if (!e.boss &&
+          player.hp < player.maxHp &&
+          _rnd.nextDouble() < heartChance) {
         pickups.add(Pickup(PickupKind.heart, e.x, e.y - 0.3, vy: -1.5));
       }
     }

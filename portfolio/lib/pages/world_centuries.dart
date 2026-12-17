@@ -31,7 +31,15 @@ class CenturiesWorld extends StatelessWidget {
       gameHint: s.scGameHint,
       game: const TimeWarp(),
       loot: s.scLoot,
-      stack: const ['Next.js 16', 'TypeScript', 'next-intl', 'MapLibre', 'Three.js', 'Pagefind', 'Zod'],
+      stack: const [
+        'Next.js 16',
+        'TypeScript',
+        'next-intl',
+        'MapLibre',
+        'Three.js',
+        'Pagefind',
+        'Zod',
+      ],
       extra: GamePanel(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -44,14 +52,21 @@ class CenturiesWorld extends StatelessWidget {
               children: [
                 for (final (label, color) in labels)
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 7,
+                    ),
                     decoration: BoxDecoration(
                       border: Border.all(color: color, width: 2),
                       color: color.withValues(alpha: 0.14),
                     ),
                     child: Text(
                       label,
-                      style: bodyStyle(size: 13.5, color: p.ink, weight: FontWeight.w600),
+                      style: bodyStyle(
+                        size: 13.5,
+                        color: p.ink,
+                        weight: FontWeight.w600,
+                      ),
                     ),
                   ),
               ],
@@ -116,12 +131,16 @@ class _TimeWarpState extends State<TimeWarp> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Container(
-          decoration: BoxDecoration(border: Border.all(color: p.edge, width: 3)),
+          decoration: BoxDecoration(
+            border: Border.all(color: p.edge, width: 3),
+          ),
           child: AspectRatio(
             aspectRatio: 16 / 9,
             child: ClipRect(
               child: AnimatedSwitcher(
-                duration: motion ? const Duration(milliseconds: 420) : Duration.zero,
+                duration: motion
+                    ? const Duration(milliseconds: 420)
+                    : Duration.zero,
                 transitionBuilder: (child, anim) => FadeTransition(
                   opacity: anim,
                   child: ScaleTransition(
@@ -144,7 +163,10 @@ class _TimeWarpState extends State<TimeWarp> {
                       right: 8,
                       bottom: 8,
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 4,
+                        ),
                         color: Colors.black.withValues(alpha: 0.6),
                         child: Text(
                           s.scAiNote,
@@ -168,7 +190,11 @@ class _TimeWarpState extends State<TimeWarp> {
               const SizedBox(height: 6),
               Text(
                 era.title,
-                style: bodyStyle(size: 18, color: p.ink, weight: FontWeight.w700),
+                style: bodyStyle(
+                  size: 18,
+                  color: p.ink,
+                  weight: FontWeight.w700,
+                ),
               ),
             ],
           ),
@@ -179,7 +205,12 @@ class _TimeWarpState extends State<TimeWarp> {
           children: [
             for (var i = 0; i < TimeWarp.images.length; i++) ...[
               if (i > 0)
-                Expanded(child: Container(height: 3, color: _seen.contains(i) ? c : p.faint)),
+                Expanded(
+                  child: Container(
+                    height: 3,
+                    color: _seen.contains(i) ? c : p.faint,
+                  ),
+                ),
               Semantics(
                 button: true,
                 selected: i == _era,
@@ -193,7 +224,9 @@ class _TimeWarpState extends State<TimeWarp> {
                       width: 22,
                       height: 22,
                       decoration: BoxDecoration(
-                        color: i == _era ? p.coin : (_seen.contains(i) ? c : p.inset),
+                        color: i == _era
+                            ? p.coin
+                            : (_seen.contains(i) ? c : p.inset),
                         border: Border.all(color: p.edge, width: 2),
                       ),
                     ),
@@ -221,9 +254,14 @@ class _TimeWarpState extends State<TimeWarp> {
               compact: true,
               color: c,
               semanticLabel: s.scNext,
-              onPressed: _era < TimeWarp.images.length - 1 ? () => _go(_era + 1) : null,
+              onPressed: _era < TimeWarp.images.length - 1
+                  ? () => _go(_era + 1)
+                  : null,
             ),
-            Text(s.scSeen(_seen.length), style: hudStyle(size: 12, color: p.ink)),
+            Text(
+              s.scSeen(_seen.length),
+              style: hudStyle(size: 12, color: p.ink),
+            ),
           ],
         ),
       ],

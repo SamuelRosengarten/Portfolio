@@ -24,10 +24,15 @@ Future<void> _tapVisible(WidgetTester tester, Finder f) async {
 }
 
 void main() {
-  testWidgets('dispatch: clearing every warning opens the season', (tester) async {
+  testWidgets('dispatch: clearing every warning opens the season', (
+    tester,
+  ) async {
     await _start(tester);
     expect(find.text('⚠ 3 warnings'), findsOneWidget);
-    expect(find.text('⚠ Léa is already on another departure'), findsNWidgets(2));
+    expect(
+      find.text('⚠ Léa is already on another departure'),
+      findsNWidgets(2),
+    );
     expect(find.text('⚠ No lead guide'), findsOneWidget);
 
     // Kayak: Léa → Marc removes the double booking.
@@ -41,7 +46,9 @@ void main() {
     expect(_game(tester).unlocked, contains(Achievement.dispatcher));
   });
 
-  testWidgets('time warp: seeing all eight eras unlocks the achievement', (tester) async {
+  testWidgets('time warp: seeing all eight eras unlocks the achievement', (
+    tester,
+  ) async {
     await _start(tester);
     final next = find.bySemanticsLabel('Next era');
     for (var i = 0; i < 7; i++) {
@@ -59,7 +66,11 @@ void main() {
     await tester.ensureVisible(gas);
     await tester.pump();
     expect(find.text('NOW IN: British Columbia'), findsOneWidget);
-    for (var i = 0; i < 45 && !_game(tester).unlocked.contains(Achievement.coastToCoast); i++) {
+    for (
+      var i = 0;
+      i < 45 && !_game(tester).unlocked.contains(Achievement.coastToCoast);
+      i++
+    ) {
       await tester.tap(gas);
       await tester.pump(const Duration(milliseconds: 16));
     }
@@ -83,7 +94,11 @@ void main() {
 
   testWidgets('letter battle: right answers defeat the Shade', (tester) async {
     await _start(tester);
-    for (var i = 0; i < 6 && find.text('SHADE DEFEATED!').evaluate().isEmpty; i++) {
+    for (
+      var i = 0;
+      i < 6 && find.text('SHADE DEFEATED!').evaluate().isEmpty;
+      i++
+    ) {
       await _tapVisible(tester, find.byKey(const ValueKey('option-correct')));
       await tester.pump(const Duration(milliseconds: 500));
     }
@@ -93,7 +108,9 @@ void main() {
     expect(find.text('Which letter is this?'), findsWidgets);
   });
 
-  testWidgets('letter battle: three wrong answers lose and name the letter', (tester) async {
+  testWidgets('letter battle: three wrong answers lose and name the letter', (
+    tester,
+  ) async {
     await _start(tester);
     for (var i = 0; i < 3; i++) {
       final wrong = find.byWidgetPredicate((w) {
@@ -136,9 +153,16 @@ void main() {
     await tester.pump(const Duration(seconds: 4));
   });
 
-  testWidgets('scrolling through all four worlds unlocks World tour', (tester) async {
+  testWidgets('scrolling through all four worlds unlocks World tour', (
+    tester,
+  ) async {
     await _start(tester);
-    for (final name in ['Synapse OS', 'Shared Centuries', 'Across Canada', 'Alef Delve']) {
+    for (final name in [
+      'Synapse OS',
+      'Shared Centuries',
+      'Across Canada',
+      'Alef Delve',
+    ]) {
       await tester.tap(find.byTooltip(name));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 800));

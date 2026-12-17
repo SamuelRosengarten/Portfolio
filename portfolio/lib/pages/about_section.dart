@@ -30,12 +30,7 @@ const kInventory = [
 
 /// The title screen (one window tall) followed by the player card.
 class AboutSection extends StatefulWidget {
-  const AboutSection({
-    super.key,
-    this.startSignal,
-    this.onStart,
-    this.onSkip,
-  });
+  const AboutSection({super.key, this.startSignal, this.onStart, this.onSkip});
 
   /// Bumped by `Home` when Enter is pressed on the title screen.
   final Listenable? startSignal;
@@ -147,7 +142,11 @@ class _TitleScreen extends StatelessWidget {
               child: ExcludeSemantics(
                 child: Ticking(
                   builder: (context, t) => CustomPaint(
-                    painter: EmberPainter(t: t, color: forge, count: phone ? 45 : 90),
+                    painter: EmberPainter(
+                      t: t,
+                      color: forge,
+                      count: phone ? 45 : 90,
+                    ),
                   ),
                 ),
               ),
@@ -176,7 +175,11 @@ class _TitleScreen extends StatelessWidget {
                       Text(
                         s.titleKicker,
                         textAlign: TextAlign.center,
-                        style: hudStyle(size: phone ? 11 : 13.5, color: p.coin, letterSpacing: phone ? 2.4 : 4),
+                        style: hudStyle(
+                          size: phone ? 11 : 13.5,
+                          color: p.coin,
+                          letterSpacing: phone ? 2.4 : 4,
+                        ),
                       ),
                       SizedBox(height: (phone ? 22 : 30) * gap),
                       FittedBox(fit: BoxFit.scaleDown, child: title),
@@ -186,7 +189,11 @@ class _TitleScreen extends StatelessWidget {
                       Text(
                         s.heroGreeting,
                         textAlign: TextAlign.center,
-                        style: displayStyle(size: phone ? 20 : 26, color: p.ink, weight: FontWeight.w600),
+                        style: displayStyle(
+                          size: phone ? 20 : 26,
+                          color: p.ink,
+                          weight: FontWeight.w600,
+                        ),
                       ),
                       const SizedBox(height: 10),
                       ConstrainedBox(
@@ -194,7 +201,11 @@ class _TitleScreen extends StatelessWidget {
                         child: Text(
                           s.heroTagline,
                           textAlign: TextAlign.center,
-                          style: bodyStyle(size: phone ? 16 : 18.5, color: p.dim, height: 1.55),
+                          style: bodyStyle(
+                            size: phone ? 16 : 18.5,
+                            color: p.dim,
+                            height: 1.55,
+                          ),
                         ),
                       ),
                       SizedBox(height: (phone ? 30 : 40) * gap),
@@ -212,7 +223,9 @@ class _TitleScreen extends StatelessWidget {
                             GameButton(
                               label: s.skipGame,
                               icon: Icons.south_rounded,
-                              color: p.dark ? const Color(0xFF3A3346) : const Color(0xFFD8CCB2),
+                              color: p.dark
+                                  ? const Color(0xFF3A3346)
+                                  : const Color(0xFFD8CCB2),
                               onPressed: onSkip,
                             ),
                         ],
@@ -221,7 +234,11 @@ class _TitleScreen extends StatelessWidget {
                       Blink(
                         child: Text(
                           s.pressStartHint,
-                          style: hudStyle(size: 12, color: p.dim, letterSpacing: 2),
+                          style: hudStyle(
+                            size: 12,
+                            color: p.dim,
+                            letterSpacing: 2,
+                          ),
                         ),
                       ),
                       if (!wideArt) ...[
@@ -259,7 +276,10 @@ class _Knight extends StatelessWidget {
           child: DecoratedBox(
             decoration: BoxDecoration(
               gradient: RadialGradient(
-                colors: [Colors.black.withValues(alpha: 0.6), Colors.transparent],
+                colors: [
+                  Colors.black.withValues(alpha: 0.6),
+                  Colors.transparent,
+                ],
               ),
             ),
           ),
@@ -305,7 +325,9 @@ class _Divider extends StatelessWidget {
           child: Container(
             width: 9,
             height: 9,
-            decoration: BoxDecoration(border: Border.all(color: color, width: 1.5)),
+            decoration: BoxDecoration(
+              border: Border.all(color: color, width: 1.5),
+            ),
           ),
         ),
         const SizedBox(width: 12),
@@ -346,19 +368,31 @@ class _ArchPainter extends CustomPainter {
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.5
-        ..color = (dark ? const Color(0xFFC9A55C) : const Color(0xFF9A7432)).withValues(alpha: 0.35),
+        ..color = (dark ? const Color(0xFFC9A55C) : const Color(0xFF9A7432))
+            .withValues(alpha: 0.35),
     );
     // Voussoir joints around the curve.
     final joint = Paint()
       ..strokeWidth = 2
-      ..color = (dark ? Colors.black : const Color(0xFF8C7A58)).withValues(alpha: 0.45);
+      ..color = (dark ? Colors.black : const Color(0xFF8C7A58)).withValues(
+        alpha: 0.45,
+      );
     for (var i = 1; i < 12; i++) {
       final a = math.pi + i / 12 * math.pi;
       final c = Offset(cx, top + r);
-      canvas.drawLine(c + Offset(math.cos(a), math.sin(a)) * (r - 13), c + Offset(math.cos(a), math.sin(a)) * (r + 13), joint);
+      canvas.drawLine(
+        c + Offset(math.cos(a), math.sin(a)) * (r - 13),
+        c + Offset(math.cos(a), math.sin(a)) * (r + 13),
+        joint,
+      );
     }
     // Ground haze.
-    final haze = Rect.fromLTWH(0, size.height * 0.7, size.width, size.height * 0.3);
+    final haze = Rect.fromLTWH(
+      0,
+      size.height * 0.7,
+      size.width,
+      size.height * 0.3,
+    );
     canvas.drawRect(
       haze,
       Paint()
@@ -367,7 +401,8 @@ class _ArchPainter extends CustomPainter {
           end: Alignment.bottomCenter,
           colors: [
             Colors.transparent,
-            (dark ? const Color(0xFF0C0A10) : const Color(0xFFEFE7D6)).withValues(alpha: 0.85),
+            (dark ? const Color(0xFF0C0A10) : const Color(0xFFEFE7D6))
+                .withValues(alpha: 0.85),
           ],
         ).createShader(haze),
     );
@@ -422,8 +457,14 @@ class _PlayerCard extends StatelessWidget {
             style: displayStyle(size: 24, color: p.ink),
           ),
           const SizedBox(height: 8),
-          Text(s.playerClass, style: bodyStyle(size: 15, color: p.dim, height: 1.45)),
-          Text(s.homeBase, style: bodyStyle(size: 15, color: p.dim, height: 1.45)),
+          Text(
+            s.playerClass,
+            style: bodyStyle(size: 15, color: p.dim, height: 1.45),
+          ),
+          Text(
+            s.homeBase,
+            style: bodyStyle(size: 15, color: p.dim, height: 1.45),
+          ),
           const SizedBox(height: 16),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
@@ -447,14 +488,21 @@ class _PlayerCard extends StatelessWidget {
                 Flexible(
                   child: Text(
                     s.openToInternships,
-                    style: hudStyle(size: 11.5, color: p.mint, letterSpacing: 1),
+                    style: hudStyle(
+                      size: 11.5,
+                      color: p.mint,
+                      letterSpacing: 1,
+                    ),
                   ),
                 ),
               ],
             ),
           ),
           const SizedBox(height: 24),
-          Text(s.statsLabel, style: hudStyle(size: 13, color: p.coin, letterSpacing: 2.6)),
+          Text(
+            s.statsLabel,
+            style: hudStyle(size: 13, color: p.coin, letterSpacing: 2.6),
+          ),
           const SizedBox(height: 12),
           for (final (label, value, color) in [
             (s.statWeb, 0.9, p.pink),
@@ -462,7 +510,10 @@ class _PlayerCard extends StatelessWidget {
             (s.statAi, 0.7, p.world(World.synapse)),
             (s.statCraft, 1.0, p.coin),
           ]) ...[
-            Text(label, style: bodyStyle(size: 14, color: p.ink, weight: FontWeight.w500)),
+            Text(
+              label,
+              style: bodyStyle(size: 14, color: p.ink, weight: FontWeight.w500),
+            ),
             const SizedBox(height: 6),
             SegmentMeter(value: value, color: color),
             const SizedBox(height: 12),
@@ -472,7 +523,10 @@ class _PlayerCard extends StatelessWidget {
     );
 
     final bio = GamePanel(
-      child: Text(s.aboutBio, style: bodyStyle(size: phone ? 16 : 18, color: p.ink, height: 1.7)),
+      child: Text(
+        s.aboutBio,
+        style: bodyStyle(size: phone ? 16 : 18, color: p.ink, height: 1.7),
+      ),
     );
 
     final inventory = GamePanel(
@@ -496,10 +550,32 @@ class _PlayerCard extends StatelessWidget {
         children: [
           Eyebrow(s.questLog, color: p.mint),
           const SizedBox(height: 16),
-          _Quest(status: s.questCleared, color: p.mint, done: true, title: s.pathBeforeTitle, body: s.pathBeforeBody),
-          _Quest(status: s.questActive, color: p.coin, title: s.pathNowTitle, body: s.pathNowBody),
-          _Quest(status: s.questNext, color: p.pink, title: s.pathNextTitle, body: s.pathNextBody),
-          _Quest(status: s.questLocked, color: p.dim, title: s.pathAfterTitle, body: s.pathAfterBody, last: true),
+          _Quest(
+            status: s.questCleared,
+            color: p.mint,
+            done: true,
+            title: s.pathBeforeTitle,
+            body: s.pathBeforeBody,
+          ),
+          _Quest(
+            status: s.questActive,
+            color: p.coin,
+            title: s.pathNowTitle,
+            body: s.pathNowBody,
+          ),
+          _Quest(
+            status: s.questNext,
+            color: p.pink,
+            title: s.pathNextTitle,
+            body: s.pathNextBody,
+          ),
+          _Quest(
+            status: s.questLocked,
+            color: p.dim,
+            title: s.pathAfterTitle,
+            body: s.pathAfterBody,
+            last: true,
+          ),
         ],
       ),
     );
@@ -576,7 +652,14 @@ class _Quest extends StatelessWidget {
               color: done ? color : Colors.transparent,
               border: Border.all(color: color, width: 2),
               shape: BoxShape.circle,
-              boxShadow: done && p.dark ? [BoxShadow(color: color.withValues(alpha: 0.5), blurRadius: 10)] : null,
+              boxShadow: done && p.dark
+                  ? [
+                      BoxShadow(
+                        color: color.withValues(alpha: 0.5),
+                        blurRadius: 10,
+                      ),
+                    ]
+                  : null,
             ),
             child: done
                 ? Icon(Icons.check, size: 14, color: p.onFill(color))
@@ -587,11 +670,24 @@ class _Quest extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(status, style: hudStyle(size: 11, color: color, letterSpacing: 2)),
+                Text(
+                  status,
+                  style: hudStyle(size: 11, color: color, letterSpacing: 2),
+                ),
                 const SizedBox(height: 4),
-                Text(title, style: bodyStyle(size: 16.5, color: p.ink, weight: FontWeight.w700)),
+                Text(
+                  title,
+                  style: bodyStyle(
+                    size: 16.5,
+                    color: p.ink,
+                    weight: FontWeight.w700,
+                  ),
+                ),
                 const SizedBox(height: 2),
-                Text(body, style: bodyStyle(size: 14.5, color: p.dim, height: 1.5)),
+                Text(
+                  body,
+                  style: bodyStyle(size: 14.5, color: p.dim, height: 1.5),
+                ),
               ],
             ),
           ),

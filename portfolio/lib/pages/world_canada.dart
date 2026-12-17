@@ -28,7 +28,15 @@ class CanadaWorld extends StatelessWidget {
       gameHint: s.acGameHint,
       game: const RoadTrip(),
       loot: s.acLoot,
-      stack: const ['React 19', 'TypeScript', 'Vite', 'Supabase', 'MapLibre', 'Three.js', 'Vitest'],
+      stack: const [
+        'React 19',
+        'TypeScript',
+        'Vite',
+        'Supabase',
+        'MapLibre',
+        'Three.js',
+        'Vitest',
+      ],
       footer: LevelNote(s.acPrivate),
     );
   }
@@ -37,12 +45,31 @@ class CanadaWorld extends StatelessWidget {
 class RoadTrip extends StatefulWidget {
   const RoadTrip({super.key});
 
-  static const codes = ['BC', 'AB', 'SK', 'MB', 'ON', 'QC', 'NB', 'NS', 'PE', 'NL'];
+  static const codes = [
+    'BC',
+    'AB',
+    'SK',
+    'MB',
+    'ON',
+    'QC',
+    'NB',
+    'NS',
+    'PE',
+    'NL',
+  ];
 
   /// The painted scene for each province, from the Across Canada app.
   static const scenes = [
-    'rockies', 'rockies', 'prairies', 'prairies', 'shield',
-    'shield', 'maritimes', 'maritimes', 'maritimes', 'maritimes',
+    'rockies',
+    'rockies',
+    'prairies',
+    'prairies',
+    'shield',
+    'shield',
+    'maritimes',
+    'maritimes',
+    'maritimes',
+    'maritimes',
   ];
 
   /// Victoria to St. John's on the Trans-Canada Highway, roughly.
@@ -52,7 +79,8 @@ class RoadTrip extends StatefulWidget {
   State<RoadTrip> createState() => _RoadTripState();
 }
 
-class _RoadTripState extends State<RoadTrip> with SingleTickerProviderStateMixin {
+class _RoadTripState extends State<RoadTrip>
+    with SingleTickerProviderStateMixin {
   static const _speed = 0.075; // of the trip per second of gas
   static const _tap = 0.025;
 
@@ -131,7 +159,9 @@ class _RoadTripState extends State<RoadTrip> with SingleTickerProviderStateMixin
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Container(
-            decoration: BoxDecoration(border: Border.all(color: p.edge, width: 3)),
+            decoration: BoxDecoration(
+              border: Border.all(color: p.edge, width: 3),
+            ),
             child: AspectRatio(
               aspectRatio: 16 / 9,
               child: LayoutBuilder(
@@ -139,7 +169,9 @@ class _RoadTripState extends State<RoadTrip> with SingleTickerProviderStateMixin
                   fit: StackFit.expand,
                   children: [
                     AnimatedSwitcher(
-                      duration: motion ? const Duration(milliseconds: 600) : Duration.zero,
+                      duration: motion
+                          ? const Duration(milliseconds: 600)
+                          : Duration.zero,
                       child: Image.asset(
                         'assets/worlds/canada_$scene.webp',
                         key: ValueKey(scene),
@@ -159,12 +191,16 @@ class _RoadTripState extends State<RoadTrip> with SingleTickerProviderStateMixin
                       ),
                     ),
                     Positioned(
-                      left: box.maxWidth * 0.12 + box.maxWidth * 0.5 * _progress,
+                      left:
+                          box.maxWidth * 0.12 + box.maxWidth * 0.5 * _progress,
                       bottom: box.maxHeight * 0.08,
                       width: box.maxWidth * 0.2,
                       height: box.maxWidth * 0.1,
                       child: Transform.translate(
-                        offset: Offset(0, _gas && motion && (km ~/ 40).isEven ? -2 : 0),
+                        offset: Offset(
+                          0,
+                          _gas && motion && (km ~/ 40).isEven ? -2 : 0,
+                        ),
                         child: CustomPaint(
                           painter: _CarPainter(color: c, turn: _progress * 160),
                         ),
@@ -186,7 +222,10 @@ class _RoadTripState extends State<RoadTrip> with SingleTickerProviderStateMixin
                             ),
                           ),
                           const SizedBox(width: 8),
-                          _Chip('${km.toString().padLeft(4, '0')} KM', color: p.panel),
+                          _Chip(
+                            '${km.toString().padLeft(4, '0')} KM',
+                            color: p.panel,
+                          ),
                         ],
                       ),
                     ),
@@ -205,7 +244,10 @@ class _RoadTripState extends State<RoadTrip> with SingleTickerProviderStateMixin
               for (var i = 0; i < RoadTrip.codes.length; i++)
                 _Stamp(
                   RoadTrip.codes[i],
-                  stamped: _done || i < _province || (i == _province && _progress > 0),
+                  stamped:
+                      _done ||
+                      i < _province ||
+                      (i == _province && _progress > 0),
                   color: c,
                   tilt: i.isEven ? -0.06 : 0.05,
                 ),
@@ -248,7 +290,6 @@ class _RoadTripState extends State<RoadTrip> with SingleTickerProviderStateMixin
       ),
     );
   }
-
 }
 
 class _Chip extends StatelessWidget {
@@ -272,7 +313,12 @@ class _Chip extends StatelessWidget {
 }
 
 class _Stamp extends StatelessWidget {
-  const _Stamp(this.code, {required this.stamped, required this.color, required this.tilt});
+  const _Stamp(
+    this.code, {
+    required this.stamped,
+    required this.color,
+    required this.tilt,
+  });
 
   final String code;
   final bool stamped;
@@ -298,7 +344,10 @@ class _Stamp extends StatelessWidget {
           ),
           child: Text(
             code,
-            style: hudStyle(size: 11.5, color: stamped ? p.onFill(color) : p.dim),
+            style: hudStyle(
+              size: 11.5,
+              color: stamped ? p.onFill(color) : p.dim,
+            ),
           ),
         ),
       ),
@@ -314,7 +363,10 @@ class _RoadPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     canvas.clipRect(Offset.zero & size);
-    canvas.drawRect(Offset.zero & size, Paint()..color = const Color(0xFF2B2B33));
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()..color = const Color(0xFF2B2B33),
+    );
     canvas.drawRect(
       Rect.fromLTWH(0, 0, size.width, 4),
       Paint()..color = const Color(0xFF8C8C96),
@@ -364,7 +416,10 @@ class _CarPainter extends CustomPainter {
       beam,
       Paint()
         ..shader = LinearGradient(
-          colors: [const Color(0xFFFFF1B8).withValues(alpha: 0.5), Colors.transparent],
+          colors: [
+            const Color(0xFFFFF1B8).withValues(alpha: 0.5),
+            Colors.transparent,
+          ],
         ).createShader(Rect.fromLTWH(w * 0.97, h * 0.36, w * 0.63, h * 0.5)),
     );
 
@@ -432,11 +487,17 @@ class _CarPainter extends CustomPainter {
     );
     // Lights.
     canvas.drawRRect(
-      RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.9, h * 0.48, w * 0.07, h * 0.08), Radius.circular(h * 0.03)),
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(w * 0.9, h * 0.48, w * 0.07, h * 0.08),
+        Radius.circular(h * 0.03),
+      ),
       Paint()..color = const Color(0xFFFFF1B8),
     );
     canvas.drawRRect(
-      RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.025, h * 0.48, w * 0.04, h * 0.09), Radius.circular(h * 0.02)),
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(w * 0.025, h * 0.48, w * 0.04, h * 0.09),
+        Radius.circular(h * 0.02),
+      ),
       Paint()..color = const Color(0xFFFF3B3B),
     );
     // Wheels.
@@ -458,7 +519,11 @@ class _CarPainter extends CustomPainter {
         ..strokeWidth = math.max(1, r * 0.12);
       for (var k = 0; k < 5; k++) {
         final a = turn + k * math.pi * 2 / 5;
-        canvas.drawLine(c, c + Offset(math.cos(a), math.sin(a)) * r * 0.55, spoke);
+        canvas.drawLine(
+          c,
+          c + Offset(math.cos(a), math.sin(a)) * r * 0.55,
+          spoke,
+        );
       }
       canvas.drawCircle(c, r * 0.14, Paint()..color = const Color(0xFF3A3640));
     }

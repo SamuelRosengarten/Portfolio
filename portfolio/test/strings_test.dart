@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:portfolio/dungeon/dungeon_engine.dart' show HeroClass;
+import 'package:portfolio/dungeon/dungeon_engine.dart' show Boon, HeroClass;
 import 'package:portfolio/game/game_state.dart';
 import 'package:portfolio/i18n/app_language.dart';
 import 'package:portfolio/i18n/strings.dart';
@@ -112,6 +112,13 @@ Map<String, String> _all(Strings s) => {
     'relicFlavour.$w': s.relicFlavour(w),
   },
   'uniqueDrop': s.uniqueDrop,
+  'boonTitle': s.boonTitle,
+  'boonHint': s.boonHint,
+  'boonRank': s.boonRank(2),
+  for (final b in Boon.values) ...{
+    'boonName.$b': s.boonName(b),
+    'boonText.$b': s.boonText(b),
+  },
   'lootLabel': s.lootLabel,
   'backToDungeon': s.backToDungeon,
   'synTitle': s.synTitle,
@@ -207,7 +214,11 @@ void main() {
   test('every string exists and is non-empty in both languages', () {
     for (final s in [en, fr]) {
       for (final entry in _all(s).entries) {
-        expect(entry.value.trim(), isNotEmpty, reason: '${s.lang} ${entry.key}');
+        expect(
+          entry.value.trim(),
+          isNotEmpty,
+          reason: '${s.lang} ${entry.key}',
+        );
       }
     }
   });
@@ -243,10 +254,13 @@ void main() {
     }
   });
 
-  test('the language-switch labels name the other language, in that language', () {
-    expect(en.switchToFrench, 'Passer au français');
-    expect(fr.switchToFrench, 'Passer au français');
-    expect(en.switchToEnglish, 'Switch to English');
-    expect(fr.switchToEnglish, 'Switch to English');
-  });
+  test(
+    'the language-switch labels name the other language, in that language',
+    () {
+      expect(en.switchToFrench, 'Passer au français');
+      expect(fr.switchToFrench, 'Passer au français');
+      expect(en.switchToEnglish, 'Switch to English');
+      expect(fr.switchToEnglish, 'Switch to English');
+    },
+  );
 }

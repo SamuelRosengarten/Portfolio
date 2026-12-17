@@ -224,7 +224,8 @@ class DungeonModels {
     required Color Function(Color) c,
   }) {
     // 1. Crimson cloak trailing behind the knight.
-    final capeSway = (motion ? math.sin(time * 4.5) * 0.05 : 0.0) -
+    final capeSway =
+        (motion ? math.sin(time * 4.5) * 0.05 : 0.0) -
         (hero.vx / 6).clamp(-0.35, 0.35);
     final capeStretch = hero.dashing ? 0.32 : (moving ? 0.16 : 0.06);
     final capePath = Path()
@@ -291,7 +292,11 @@ class DungeonModels {
       Paint()
         ..shader = silhouette
             ? null
-            : _vGrad(torsoRect, c(const Color(0xFF4B556B)), c(const Color(0xFF232836)))
+            : _vGrad(
+                torsoRect,
+                c(const Color(0xFF4B556B)),
+                c(const Color(0xFF232836)),
+              )
         ..color = c(const Color(0xFF343C4E)),
     );
     if (!silhouette) {
@@ -331,7 +336,11 @@ class DungeonModels {
         canvas.drawOval(
           pRect,
           Paint()
-            ..shader = _vGrad(pRect, c(const Color(0xFF73809E)), c(const Color(0xFF3C4459))),
+            ..shader = _vGrad(
+              pRect,
+              c(const Color(0xFF73809E)),
+              c(const Color(0xFF3C4459)),
+            ),
         );
         canvas.drawOval(
           pRect,
@@ -346,7 +355,9 @@ class DungeonModels {
     // Plumed Helmet & Visor.
     final headCenter = Offset(0, -T * 1.04);
     if (!silhouette) {
-      final plumeWave = motion ? math.sin(time * 6 + hero.walk * 3) * 0.04 : 0.0;
+      final plumeWave = motion
+          ? math.sin(time * 6 + hero.walk * 3) * 0.04
+          : 0.0;
       final plume = Path()
         ..moveTo(-side * T * 0.02, -T * 1.24)
         ..quadraticBezierTo(
@@ -374,7 +385,11 @@ class DungeonModels {
       Paint()
         ..shader = silhouette
             ? null
-            : _vGrad(headRect, c(const Color(0xFF7582A1)), c(const Color(0xFF3D4559)))
+            : _vGrad(
+                headRect,
+                c(const Color(0xFF7582A1)),
+                c(const Color(0xFF3D4559)),
+              )
         ..color = c(const Color(0xFF59647D)),
     );
     if (!silhouette) {
@@ -458,7 +473,8 @@ class DungeonModels {
     required Color Function(Color) c,
   }) {
     // 1. Flowing astral mage coat tails.
-    final sway = (motion ? math.sin(time * 4.0) * 0.05 : 0.0) -
+    final sway =
+        (motion ? math.sin(time * 4.0) * 0.05 : 0.0) -
         (hero.vx / 6).clamp(-0.35, 0.35);
     final flare = moving ? 0.12 : 0.04;
     final robe = Path()
@@ -484,7 +500,11 @@ class DungeonModels {
       Paint()
         ..shader = silhouette
             ? null
-            : _vGrad(robeRect, c(const Color(0xFF28437A)), c(const Color(0xFF151E3C)))
+            : _vGrad(
+                robeRect,
+                c(const Color(0xFF28437A)),
+                c(const Color(0xFF151E3C)),
+              )
         ..color = c(const Color(0xFF243B6E)),
     );
     if (!silhouette) {
@@ -551,7 +571,11 @@ class DungeonModels {
       Paint()
         ..shader = silhouette
             ? null
-            : _vGrad(headRect, c(const Color(0xFF395FA6)), c(const Color(0xFF1D2D56)))
+            : _vGrad(
+                headRect,
+                c(const Color(0xFF395FA6)),
+                c(const Color(0xFF1D2D56)),
+              )
         ..color = c(const Color(0xFF2B4982)),
     );
     if (!silhouette) {
@@ -609,8 +633,16 @@ class DungeonModels {
           ..color = c(const Color(0xFF28437A)),
       );
       final orbR = T * (0.09 + orbPush * 0.1);
-      canvas.drawCircle(orbPos, orbR * 1.5, Paint()..color = c(const Color(0x555CC8FF)));
-      canvas.drawCircle(orbPos, orbR, Paint()..color = c(const Color(0xFFBFE3FF)));
+      canvas.drawCircle(
+        orbPos,
+        orbR * 1.5,
+        Paint()..color = c(const Color(0x555CC8FF)),
+      );
+      canvas.drawCircle(
+        orbPos,
+        orbR,
+        Paint()..color = c(const Color(0xFFBFE3FF)),
+      );
     }
   }
 
@@ -631,7 +663,8 @@ class DungeonModels {
     required Color Function(Color) c,
   }) {
     // 1. Twin split scarf tails trailing behind.
-    final sway = (motion ? math.sin(time * 6.5) * 0.06 : 0.0) -
+    final sway =
+        (motion ? math.sin(time * 6.5) * 0.06 : 0.0) -
         (hero.vx / 5).clamp(-0.4, 0.4);
     final stretch = hero.dashing ? 0.38 : (moving ? 0.22 : 0.08);
     for (final i in [0, 1]) {
@@ -687,15 +720,27 @@ class DungeonModels {
       Paint()
         ..shader = silhouette
             ? null
-            : _vGrad(torsoRect, c(const Color(0xFF2E3340)), c(const Color(0xFF181A22)))
+            : _vGrad(
+                torsoRect,
+                c(const Color(0xFF2E3340)),
+                c(const Color(0xFF181A22)),
+              )
         ..color = c(const Color(0xFF232732)),
     );
     if (!silhouette) {
       final strap = Paint()
         ..strokeWidth = T * 0.04
         ..color = c(const Color(0xFF4ADE9F).withValues(alpha: 0.7));
-      canvas.drawLine(Offset(-T * 0.16, -T * 0.76), Offset(T * 0.16, -T * 0.42), strap);
-      canvas.drawLine(Offset(T * 0.16, -T * 0.76), Offset(-T * 0.16, -T * 0.42), strap);
+      canvas.drawLine(
+        Offset(-T * 0.16, -T * 0.76),
+        Offset(T * 0.16, -T * 0.42),
+        strap,
+      );
+      canvas.drawLine(
+        Offset(T * 0.16, -T * 0.76),
+        Offset(-T * 0.16, -T * 0.42),
+        strap,
+      );
     }
 
     // Assassin hood, face mask & glowing emerald eyes
@@ -709,7 +754,11 @@ class DungeonModels {
       Paint()
         ..shader = silhouette
             ? null
-            : _vGrad(headRect, c(const Color(0xFF343A4A)), c(const Color(0xFF1B1E28)))
+            : _vGrad(
+                headRect,
+                c(const Color(0xFF343A4A)),
+                c(const Color(0xFF1B1E28)),
+              )
         ..color = c(const Color(0xFF282D3A)),
     );
     if (!silhouette) {
@@ -783,8 +832,7 @@ class DungeonModels {
         ),
         Radius.circular(T * 0.04),
       ),
-      Paint()
-        ..color = c(silhouette ? const Color(0xFF9FD8FF) : bootColor),
+      Paint()..color = c(silhouette ? const Color(0xFF9FD8FF) : bootColor),
     );
   }
 
@@ -822,8 +870,16 @@ class DungeonModels {
         ..strokeCap = StrokeCap.round
         ..color = c(const Color(0xFF6B4326)),
     );
-    canvas.drawCircle(hand, T * 0.07, Paint()..color = c(const Color(0xFF5D6882)));
-    canvas.drawCircle(collar, T * 0.058, Paint()..color = c(const Color(0xFFE6BA58)));
+    canvas.drawCircle(
+      hand,
+      T * 0.07,
+      Paint()..color = c(const Color(0xFF5D6882)),
+    );
+    canvas.drawCircle(
+      collar,
+      T * 0.058,
+      Paint()..color = c(const Color(0xFFE6BA58)),
+    );
     final perp = Offset(-norm.dy, norm.dx);
     final blade = Path()
       ..moveTo(tip.dx, tip.dy)
@@ -875,7 +931,11 @@ class DungeonModels {
         ..color = c(const Color(0xFF6B4E35)),
     );
     // Gold crescent cradle + levitating diamond crystal
-    canvas.drawCircle(head, T * 0.075, Paint()..color = c(const Color(0xFFE6BA58)));
+    canvas.drawCircle(
+      head,
+      T * 0.075,
+      Paint()..color = c(const Color(0xFFE6BA58)),
+    );
     final spin = motion ? math.sin(time * 4) * 0.03 : 0.0;
     final crystalCenter = head + norm * T * (0.14 + spin);
     final flare = attackProgress > 0 ? math.sin(attackProgress * math.pi) : 0.0;
@@ -888,7 +948,8 @@ class DungeonModels {
       ..close();
     canvas.drawPath(
       crystal,
-      Paint()..color = c(_mix(const Color(0xFF5CC8FF), Colors.white, flare * 0.7)),
+      Paint()
+        ..color = c(_mix(const Color(0xFF5CC8FF), Colors.white, flare * 0.7)),
     );
   }
 
@@ -908,7 +969,8 @@ class DungeonModels {
 
     void drawOne(double handSign, double ext, double spreadAng) {
       final shoulder = Offset(handSign * T * 0.18, -T * 0.7);
-      final hand = Offset(handSign * T * 0.16, -T * 0.52) +
+      final hand =
+          Offset(handSign * T * 0.16, -T * 0.52) +
           norm * T * (0.1 + ext * 0.5) +
           perp * handSign * T * 0.06;
       canvas.drawLine(
@@ -921,7 +983,9 @@ class DungeonModels {
       );
       final dAng = angle + handSign * spreadAng;
       final bDir = Offset(math.cos(dAng), math.sin(dAng) * 0.8);
-      final bNorm = bDir.distance > 0.001 ? bDir / bDir.distance : const Offset(1, 0);
+      final bNorm = bDir.distance > 0.001
+          ? bDir / bDir.distance
+          : const Offset(1, 0);
       final bPerp = Offset(-bNorm.dy, bNorm.dx);
       final tip = hand + bNorm * T * (0.48 + ext * 0.35);
       final blade = Path()
@@ -987,7 +1051,11 @@ class DungeonModels {
       ..quadraticBezierTo(0, T * 0.22, 0, T * 0.22)
       ..quadraticBezierTo(0, T * 0.22, -T * 0.14, T * 0.04)
       ..close();
-    final sRect = Rect.fromCenter(center: Offset.zero, width: T * 0.28, height: T * 0.4);
+    final sRect = Rect.fromCenter(
+      center: Offset.zero,
+      width: T * 0.28,
+      height: T * 0.4,
+    );
     canvas.drawPath(
       shield,
       Paint()
@@ -1051,8 +1119,16 @@ class DungeonModels {
     );
     canvas.restore();
 
-    canvas.drawCircle(center, T * 0.15, Paint()..color = const Color(0xFFFFC966));
-    canvas.drawCircle(center, T * 0.085, Paint()..color = const Color(0xFFFFF6DC));
+    canvas.drawCircle(
+      center,
+      T * 0.15,
+      Paint()..color = const Color(0xFFFFC966),
+    );
+    canvas.drawCircle(
+      center,
+      T * 0.085,
+      Paint()..color = const Color(0xFFFFF6DC),
+    );
     canvas.drawCircle(
       center,
       T * 0.17,
@@ -1213,9 +1289,7 @@ class DungeonModels {
         : (enemy.boss ? 0.18 : 0.0);
     final bobAmp = enemy.dummy
         ? 0.0
-        : (enemy.kind == EnemyKind.wisp
-              ? 0.08
-              : (enemy.boss ? 0.06 : 0.045));
+        : (enemy.kind == EnemyKind.wisp ? 0.08 : (enemy.boss ? 0.06 : 0.045));
     final bob = motion ? math.sin(enemy.age * 3.0 + enemy.phase) * bobAmp : 0.0;
 
     var sx = 1.0;
@@ -1259,8 +1333,9 @@ class DungeonModels {
           ..blendMode = BlendMode.plus
           ..shader = RadialGradient(
             colors: [
-              (enraged ? const Color(0xFFFF5A3C) : realmColor)
-                  .withValues(alpha: 0.34),
+              (enraged ? const Color(0xFFFF5A3C) : realmColor).withValues(
+                alpha: 0.34,
+              ),
               const Color(0x00000000),
             ],
           ).createShader(Rect.fromCircle(center: auraCenter, radius: auraR)),
@@ -1330,7 +1405,8 @@ class DungeonModels {
       };
       for (var i = 0; i < 3; i++) {
         final a = enemy.age * 6 + i * 2.09;
-        final o = at +
+        final o =
+            at +
             Offset(
               math.cos(a) * T * 0.3,
               -T * headTop + math.sin(a) * T * 0.08,
@@ -1346,13 +1422,13 @@ class DungeonModels {
     }
   }
 
-  static void _drawDummy(
-    Canvas canvas,
-    double T,
-    Color Function(Color) c,
-  ) {
+  static void _drawDummy(Canvas canvas, double T, Color Function(Color) c) {
     canvas.drawRect(
-      Rect.fromCenter(center: Offset(0, -T * 0.04), width: T * 0.44, height: T * 0.08),
+      Rect.fromCenter(
+        center: Offset(0, -T * 0.04),
+        width: T * 0.44,
+        height: T * 0.08,
+      ),
       Paint()..color = c(const Color(0xFF4A2E1A)),
     );
     canvas.drawLine(
@@ -1379,7 +1455,11 @@ class DungeonModels {
     canvas.drawRRect(
       RRect.fromRectAndRadius(torsoR, Radius.circular(T * 0.14)),
       Paint()
-        ..shader = _vGrad(torsoR, c(const Color(0xFFC49E68)), c(const Color(0xFF936F40))),
+        ..shader = _vGrad(
+          torsoR,
+          c(const Color(0xFFC49E68)),
+          c(const Color(0xFF936F40)),
+        ),
     );
     canvas.drawCircle(
       Offset(0, -T * 0.58),
@@ -1397,7 +1477,11 @@ class DungeonModels {
       Paint()..color = c(const Color(0xFFC8A169)),
     );
     canvas.drawArc(
-      Rect.fromCenter(center: Offset(0, -T * 1.04), width: T * 0.4, height: T * 0.38),
+      Rect.fromCenter(
+        center: Offset(0, -T * 1.04),
+        width: T * 0.4,
+        height: T * 0.38,
+      ),
       math.pi,
       math.pi,
       true,
@@ -1435,10 +1519,18 @@ class DungeonModels {
     canvas.drawOval(
       shell,
       Paint()
-        ..shader = _vGrad(shell, c(const Color(0xFF3E56AA)), c(const Color(0xFF1F2B5E))),
+        ..shader = _vGrad(
+          shell,
+          c(const Color(0xFF3E56AA)),
+          c(const Color(0xFF1F2B5E)),
+        ),
     );
     canvas.drawOval(
-      Rect.fromCenter(center: Offset(T * 0.04, -T * 0.35), width: T * 0.32, height: T * 0.18),
+      Rect.fromCenter(
+        center: Offset(T * 0.04, -T * 0.35),
+        width: T * 0.32,
+        height: T * 0.18,
+      ),
       Paint()..color = c(const Color(0xFF6682DE)),
     );
     for (final y in [-0.31, -0.22]) {
@@ -1528,7 +1620,10 @@ class DungeonModels {
 
     for (var i = 0; i < 4; i++) {
       final a = (motion ? age * 2.8 : 0.0) + i * math.pi / 2;
-      final shard = Offset(math.cos(a) * T * 0.4, -T * 0.65 + math.sin(a) * T * 0.15);
+      final shard = Offset(
+        math.cos(a) * T * 0.4,
+        -T * 0.65 + math.sin(a) * T * 0.15,
+      );
       canvas.drawCircle(
         shard,
         T * 0.052,
@@ -1537,7 +1632,11 @@ class DungeonModels {
     }
 
     canvas.drawOval(
-      Rect.fromCenter(center: Offset(0, -T * 0.72), width: T * 0.36, height: T * 0.42),
+      Rect.fromCenter(
+        center: Offset(0, -T * 0.72),
+        width: T * 0.36,
+        height: T * 0.42,
+      ),
       Paint()..color = c(const Color(0xFFECE6F8)),
     );
     canvas.drawCircle(
@@ -1560,7 +1659,11 @@ class DungeonModels {
     for (final x in [-0.15, 0.15]) {
       canvas.drawRRect(
         RRect.fromRectAndRadius(
-          Rect.fromCenter(center: Offset(x * T, -T * 0.12), width: T * 0.19, height: T * 0.24),
+          Rect.fromCenter(
+            center: Offset(x * T, -T * 0.12),
+            width: T * 0.19,
+            height: T * 0.24,
+          ),
           Radius.circular(T * 0.04),
         ),
         Paint()..color = c(const Color(0xFF252A36)),
@@ -1574,25 +1677,41 @@ class DungeonModels {
     canvas.drawRRect(
       RRect.fromRectAndRadius(tRect, Radius.circular(T * 0.14)),
       Paint()
-        ..shader = _vGrad(tRect, c(const Color(0xFF475169)), c(const Color(0xFF242A38))),
+        ..shader = _vGrad(
+          tRect,
+          c(const Color(0xFF475169)),
+          c(const Color(0xFF242A38)),
+        ),
     );
     // Glowing chest furnace slit
     canvas.drawRRect(
       RRect.fromRectAndRadius(
-        Rect.fromCenter(center: Offset(T * 0.05, -T * 0.64), width: T * 0.22, height: T * 0.07),
+        Rect.fromCenter(
+          center: Offset(T * 0.05, -T * 0.64),
+          width: T * 0.22,
+          height: T * 0.07,
+        ),
         Radius.circular(T * 0.03),
       ),
       Paint()..color = c(_mix(realmColor, const Color(0xFFFF6A4A), windup)),
     );
     for (final s in [-1.0, 1.0]) {
       canvas.drawOval(
-        Rect.fromCenter(center: Offset(s * T * 0.35, -T * 0.88), width: T * 0.26, height: T * 0.2),
+        Rect.fromCenter(
+          center: Offset(s * T * 0.35, -T * 0.88),
+          width: T * 0.26,
+          height: T * 0.2,
+        ),
         Paint()..color = c(const Color(0xFF56627E)),
       );
     }
     canvas.drawRRect(
       RRect.fromRectAndRadius(
-        Rect.fromCenter(center: Offset(0, -T * 1.15), width: T * 0.44, height: T * 0.44),
+        Rect.fromCenter(
+          center: Offset(0, -T * 1.15),
+          width: T * 0.44,
+          height: T * 0.44,
+        ),
         Radius.circular(T * 0.12),
       ),
       Paint()..color = c(const Color(0xFF4B5670)),
@@ -1607,7 +1726,11 @@ class DungeonModels {
     }
     canvas.drawRRect(
       RRect.fromRectAndRadius(
-        Rect.fromCenter(center: Offset(T * 0.08, -T * 1.14), width: T * 0.22, height: T * 0.06),
+        Rect.fromCenter(
+          center: Offset(T * 0.08, -T * 1.14),
+          width: T * 0.22,
+          height: T * 0.06,
+        ),
         Radius.circular(T * 0.02),
       ),
       Paint()..color = c(_mix(realmColor, const Color(0xFFFF4A52), windup)),
@@ -1632,27 +1755,43 @@ class DungeonModels {
     canvas.drawPath(axe, Paint()..color = c(const Color(0xFFDDE3F0)));
     canvas.restore();
 
-    final shieldOffset = guarding ? Offset(T * 0.27, -T * 0.56) : Offset(-T * 0.08, -T * 0.48);
+    final shieldOffset = guarding
+        ? Offset(T * 0.27, -T * 0.56)
+        : Offset(-T * 0.08, -T * 0.48);
     canvas.save();
     canvas.translate(shieldOffset.dx, shieldOffset.dy);
     if (!guarding) canvas.rotate(-0.4);
-    final sRect = Rect.fromCenter(center: Offset.zero, width: T * 0.26, height: T * 0.68);
+    final sRect = Rect.fromCenter(
+      center: Offset.zero,
+      width: T * 0.26,
+      height: T * 0.68,
+    );
     final tower = RRect.fromRectAndRadius(sRect, Radius.circular(T * 0.05));
     canvas.drawRRect(
       tower,
-      Paint()..shader = _vGrad(sRect, c(const Color(0xFF394664)), c(const Color(0xFF1D2434))),
+      Paint()
+        ..shader = _vGrad(
+          sRect,
+          c(const Color(0xFF394664)),
+          c(const Color(0xFF1D2434)),
+        ),
     );
     canvas.drawRRect(
       tower,
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = T * 0.042
-        ..color = c(guarding ? const Color(0xFF9FD8FF) : const Color(0xFF6B748B)),
+        ..color = c(
+          guarding ? const Color(0xFF9FD8FF) : const Color(0xFF6B748B),
+        ),
     );
     canvas.drawCircle(
       Offset.zero,
       T * 0.05,
-      Paint()..color = c(guarding ? const Color(0xFFE6BA58) : const Color(0xFF6B748B)),
+      Paint()
+        ..color = c(
+          guarding ? const Color(0xFFE6BA58) : const Color(0xFF6B748B),
+        ),
     );
     canvas.restore();
   }
@@ -1700,7 +1839,11 @@ class DungeonModels {
     for (final s in [-1.0, 1.0]) {
       final sway = motion ? math.sin(age * 3 + s) * T * 0.06 : 0.0;
       final hand = Offset(s * T * 0.74, -T * 0.96 - handLift + sway);
-      final hRect = Rect.fromCenter(center: hand, width: T * 0.26, height: T * 0.3);
+      final hRect = Rect.fromCenter(
+        center: hand,
+        width: T * 0.26,
+        height: T * 0.3,
+      );
       canvas.drawRRect(
         RRect.fromRectAndRadius(hRect, Radius.circular(T * 0.07)),
         Paint()
@@ -1713,7 +1856,8 @@ class DungeonModels {
       canvas.drawCircle(
         hand,
         T * 0.075,
-        Paint()..color = c(_mix(accent, Colors.white, math.max(windup, charge))),
+        Paint()
+          ..color = c(_mix(accent, Colors.white, math.max(windup, charge))),
       );
     }
 
@@ -1744,14 +1888,22 @@ class DungeonModels {
         );
         canvas.restore();
         canvas.drawArc(
-          Rect.fromCenter(center: Offset(0, -T * 1.65), width: T * 0.64, height: T * 0.72),
+          Rect.fromCenter(
+            center: Offset(0, -T * 1.65),
+            width: T * 0.64,
+            height: T * 0.72,
+          ),
           math.pi / 2,
           math.pi,
           true,
           Paint()..color = c(const Color(0xFFD6AC54)),
         );
         canvas.drawArc(
-          Rect.fromCenter(center: Offset(0, -T * 1.65), width: T * 0.64, height: T * 0.72),
+          Rect.fromCenter(
+            center: Offset(0, -T * 1.65),
+            width: T * 0.64,
+            height: T * 0.72,
+          ),
           -math.pi / 2,
           math.pi,
           true,
@@ -1761,9 +1913,15 @@ class DungeonModels {
         for (var i = 0; i < 2; i++) {
           canvas.save();
           canvas.translate(0, -T * 1.38);
-          canvas.rotate((i == 0 ? 0.5 : -0.5) + (motion ? age * (i == 0 ? 1.1 : -0.9) : 0));
+          canvas.rotate(
+            (i == 0 ? 0.5 : -0.5) + (motion ? age * (i == 0 ? 1.1 : -0.9) : 0),
+          );
           canvas.drawOval(
-            Rect.fromCenter(center: Offset.zero, width: T * 1.6, height: T * 0.46),
+            Rect.fromCenter(
+              center: Offset.zero,
+              width: T * 1.6,
+              height: T * 0.46,
+            ),
             Paint()
               ..style = PaintingStyle.stroke
               ..strokeWidth = T * 0.048
@@ -1772,7 +1930,11 @@ class DungeonModels {
           canvas.restore();
         }
         canvas.drawOval(
-          Rect.fromCenter(center: Offset(0, -T * 1.7), width: T * 0.54, height: T * 0.66),
+          Rect.fromCenter(
+            center: Offset(0, -T * 1.7),
+            width: T * 0.54,
+            height: T * 0.66,
+          ),
           Paint()..color = c(const Color(0xFF15253A)),
         );
       case World.canada:
@@ -1797,7 +1959,10 @@ class DungeonModels {
       case World.alef:
         for (var i = 0; i < 6; i++) {
           final a = (motion ? age * 0.9 : 0.0) + i * math.pi / 3;
-          final p = Offset(math.cos(a) * T * 0.82, -T * 1.52 + math.sin(a) * T * 0.26);
+          final p = Offset(
+            math.cos(a) * T * 0.82,
+            -T * 1.52 + math.sin(a) * T * 0.26,
+          );
           canvas.drawRRect(
             RRect.fromRectAndRadius(
               Rect.fromCenter(center: p, width: T * 0.19, height: T * 0.25),
@@ -1808,7 +1973,11 @@ class DungeonModels {
         }
         canvas.drawRRect(
           RRect.fromRectAndRadius(
-            Rect.fromCenter(center: Offset(0, -T * 1.68), width: T * 0.56, height: T * 0.68),
+            Rect.fromCenter(
+              center: Offset(0, -T * 1.68),
+              width: T * 0.56,
+              height: T * 0.68,
+            ),
             Radius.circular(T * 0.18),
           ),
           Paint()..color = c(const Color(0xFFE0B85E)),

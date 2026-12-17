@@ -32,7 +32,10 @@ Future<void> _open(WidgetTester tester, Finder target) async {
 }
 
 /// Tabs through the page and returns every distinct link that got focus.
-Future<List<Uri>> _tabThroughLinks(WidgetTester tester, {int presses = 120}) async {
+Future<List<Uri>> _tabThroughLinks(
+  WidgetTester tester, {
+  int presses = 120,
+}) async {
   final seen = <Uri>[];
   for (var i = 0; i < presses; i++) {
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
@@ -63,7 +66,9 @@ void main() {
     Uri.parse('https://linkedin.com/in/samuel-rosengarten'),
   ];
 
-  testWidgets('contact entries can be reached with Tab and opened with Enter', (tester) async {
+  testWidgets('contact entries can be reached with Tab and opened with Enter', (
+    tester,
+  ) async {
     await _open(tester, find.text('Contact').first);
 
     final links = (await _tabThroughLinks(tester))
@@ -93,7 +98,9 @@ void main() {
     expect(opened, [Uri.parse('https://github.com/SamuelRosengarten')]);
   });
 
-  testWidgets('contact entries are announced as links with their value', (tester) async {
+  testWidgets('contact entries are announced as links with their value', (
+    tester,
+  ) async {
     final handle = tester.ensureSemantics();
     await _open(tester, find.text('Contact').first);
     for (final label in [
@@ -116,23 +123,30 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets('the public project sites are links; private repos are not linked', (tester) async {
-    await _open(tester, find.text('Dungeon').first);
-    for (final label in ['Visit synapse-os.ca', 'Visit sharedcenturies.ca']) {
-      await tester.ensureVisible(find.text(label));
-      await tester.pump();
-      await tester.tap(find.text(label));
-      await tester.pump();
-    }
-    expect(opened, [
-      Uri.parse('https://synapse-os.ca'),
-      Uri.parse('https://sharedcenturies.ca'),
-    ]);
-    final links = tester
-        .widgetList<LinkTarget>(find.byType(LinkTarget, skipOffstage: false))
-        .map((l) => l.uri.toString());
-    for (final link in links) {
-      expect(link, isNot(contains('github.com/SamuelRosengarten/')), reason: link);
-    }
-  });
+  testWidgets(
+    'the public project sites are links; private repos are not linked',
+    (tester) async {
+      await _open(tester, find.text('Dungeon').first);
+      for (final label in ['Visit synapse-os.ca', 'Visit sharedcenturies.ca']) {
+        await tester.ensureVisible(find.text(label));
+        await tester.pump();
+        await tester.tap(find.text(label));
+        await tester.pump();
+      }
+      expect(opened, [
+        Uri.parse('https://synapse-os.ca'),
+        Uri.parse('https://sharedcenturies.ca'),
+      ]);
+      final links = tester
+          .widgetList<LinkTarget>(find.byType(LinkTarget, skipOffstage: false))
+          .map((l) => l.uri.toString());
+      for (final link in links) {
+        expect(
+          link,
+          isNot(contains('github.com/SamuelRosengarten/')),
+          reason: link,
+        );
+      }
+    },
+  );
 }

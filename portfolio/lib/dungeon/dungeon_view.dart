@@ -17,6 +17,7 @@ import 'dungeon_engine.dart';
 import 'dungeon_map.dart';
 import 'dungeon_painter.dart';
 import 'dungeon_sprites.dart';
+import 'boon_picker.dart';
 import 'realm_reward_card.dart';
 
 /// Lets a world section send the visitor back into the dungeon. `Home`
@@ -146,6 +147,9 @@ class DungeonSectionState extends State<DungeonSection>
   _Banner? _banner;
   _Results? _results;
 
+  /// The boons on offer after a chamber, while the player chooses.
+  List<Boon>? _boonChoice;
+
   Color? _flash;
   double _flashT = 0;
   VoidCallback? _afterFlash;
@@ -166,42 +170,42 @@ class DungeonSectionState extends State<DungeonSection>
     _loadArt();
     _syncSprites();
     // For screenshots while developing: --dart-define=DUNGEON_START=alef
-    // opens straight into that realm. Empty in real builds.
+    // opens straight into that realm, and DUNGEON_SHOW=results or boons
+    // then opens its reward card or a boon choice. Empty in real builds.
     const start = String.fromEnvironment('DUNGEON_START');
-    if (start.isNotEmpty) {
-      final w = World.values.where((w) => w.name == start).firstOrNull;
-      if (w != null) {
-        WidgetsBinding.instance.addPostFrameCallback((_) => _enterRealm(w));
-      }
-    }
-    // --dart-define=DUNGEON_RESULTS=canada opens that realm and shows its
-    // reward card a moment later.
-    const results = String.fromEnvironment('DUNGEON_RESULTS');
-    _devResults = World.values.where((w) => w.name == results).firstOrNull;
-    if (_devResults != null) {
-      final w = _devResults!;
+    _devStart = World.values.where((w) => w.name == start).firstOrNull;
+    if (_devStart != null) {
+      final w = _devStart!;
       WidgetsBinding.instance.addPostFrameCallback((_) => _enterRealm(w));
     }
   }
 
-  World? _devResults;
+  World? _devStart;
 
-  Future<void> _showDevResults() async {
-    final w = _devResults;
-    if (w == null) return;
-    _devResults = null;
+  Future<void> _devShow() async {
+    final w = _devStart;
+    const show = String.fromEnvironment('DUNGEON_SHOW');
+    if (w == null || show.isEmpty) return;
+    _devStart = null;
     await Future<void>.delayed(const Duration(milliseconds: 1500));
     if (!mounted) return;
     setState(() {
-      _results = _Results(
-        world: w,
-        elapsed: 142.6,
-        kills: 31,
-        hits: 4,
-        unlockedNext: w.index + 1 < World.values.length
-            ? World.values[w.index + 1]
-            : null,
-      );
+      if (show == 'boons') {
+        engine.takeBoon(Boon.vitality);
+        engine.takeBoon(Boon.keenEdge);
+        engine.takeBoon(Boon.keenEdge);
+        _boonChoice = engine.rollBoons();
+      } else {
+        _results = _Results(
+          world: w,
+          elapsed: 142.6,
+          kills: 31,
+          hits: 4,
+          unlockedNext: w.index + 1 < World.values.length
+              ? World.values[w.index + 1]
+              : null,
+        );
+      }
       _syncPaused();
     });
   }
@@ -396,7 +400,8 @@ class DungeonSectionState extends State<DungeonSection>
   }
 
   void _syncPaused() {
-    final p = _talk != null || _paused || _results != null;
+    final p =
+        _talk != null || _paused || _results != null || _boonChoice != null;
     engine.paused = p;
     if (p) engine.releaseAll();
   }
@@ -501,6 +506,7 @@ class DungeonSectionState extends State<DungeonSection>
         _talk = null;
         _paused = false;
         _results = null;
+        _boonChoice = null;
         engine = _attach(
           DungeonEngine(
             level: Levels.realm(w),
@@ -517,7 +523,7 @@ class DungeonSectionState extends State<DungeonSection>
         );
       });
       _wake();
-      if (_devResults == w) _showDevResults();
+      if (_devStart == w) _devShow();
     });
   }
 
@@ -532,7 +538,7 @@ class DungeonSectionState extends State<DungeonSection>
         ..y = p.at.y + 1.5
         ..vx = 0
         ..vy = 0
-        ..hp = Hero.maxHp
+        ..hp = _hub.player.maxHp
         ..attackT = 99
         ..bashT = 99
         ..dashT = 0;
@@ -540,6 +546,7 @@ class DungeonSectionState extends State<DungeonSection>
     setState(() {
       _paused = false;
       _results = null;
+      _boonChoice = null;
       _talk = null;
       _banner = null;
       engine = _hub;
@@ -591,11 +598,37 @@ class DungeonSectionState extends State<DungeonSection>
   void _onChamberClear(int i) {
     if (!mounted) return;
     final s = stringsOf(context);
+    final more = engine.chambersCleared < engine.chamberCount;
     setState(() {
-      if (engine.chambersCleared < engine.chamberCount) {
+      if (more) {
         _showBanner(title: s.chamberCleared, color: _hud.mint, duration: 2.0);
       }
     });
+    if (more) _offerBoons();
+  }
+
+  /// A moment after a chamber falls, three boons to choose one from.
+  Future<void> _offerBoons() async {
+    final run = engine;
+    await Future<void>.delayed(const Duration(milliseconds: 1100));
+    if (!mounted || engine != run || run.dead || _results != null) return;
+    final choices = run.rollBoons();
+    if (choices.isEmpty) return;
+    setState(() {
+      _boonChoice = choices;
+      _syncPaused();
+    });
+  }
+
+  void _pickBoon(Boon b) {
+    if (_boonChoice == null) return;
+    engine.takeBoon(b);
+    setState(() {
+      _boonChoice = null;
+      _syncPaused();
+    });
+    widget.focusNode.requestFocus();
+    _wake();
   }
 
   void _onRealmClear() {
@@ -781,7 +814,7 @@ class DungeonSectionState extends State<DungeonSection>
             _talk = null;
             _syncPaused();
           });
-        } else if (_results != null) {
+        } else if (_results != null || _boonChoice != null) {
           return KeyEventResult.handled;
         } else if (!engine.map.isHub) {
           setState(() {
@@ -790,6 +823,13 @@ class DungeonSectionState extends State<DungeonSection>
           });
         } else {
           node.unfocus();
+        }
+        return KeyEventResult.handled;
+      }
+      final boons = _boonChoice;
+      if (boons != null) {
+        if (heroClass != null && heroClass.index < boons.length) {
+          _pickBoon(boons[heroClass.index]);
         }
         return KeyEventResult.handled;
       }
@@ -875,7 +915,7 @@ class DungeonSectionState extends State<DungeonSection>
       _advanceTalk();
       return;
     }
-    if (_paused || _results != null) return;
+    if (_paused || _results != null || _boonChoice != null) return;
     if ((e.buttons & kSecondaryButton) != 0) {
       _aimAt(e.localPosition);
       engine.bash();
@@ -921,7 +961,11 @@ class DungeonSectionState extends State<DungeonSection>
             _tile = tileFor(size);
             _syncView();
           }
-          final overlayOpen = _talk != null || _paused || _results != null;
+          final overlayOpen =
+              _talk != null ||
+              _paused ||
+              _results != null ||
+              _boonChoice != null;
           return Focus(
             focusNode: widget.focusNode,
             onKeyEvent: _onKey,
@@ -1169,6 +1213,14 @@ class DungeonSectionState extends State<DungeonSection>
                             _finishRealm(engine.map.realm!, goToProject: true),
                       ),
                     ),
+                  if (_boonChoice != null)
+                    Positioned.fill(
+                      child: BoonPicker(
+                        choices: _boonChoice!,
+                        stacks: engine.player.stacks,
+                        onPick: _pickBoon,
+                      ),
+                    ),
                   if (_results != null)
                     Positioned.fill(
                       child: RealmRewardCard(
@@ -1240,6 +1292,7 @@ class DungeonSectionState extends State<DungeonSection>
     if (_talk != null ||
         _paused ||
         _results != null ||
+        _boonChoice != null ||
         engine.dead ||
         _flash != null) {
       return null;
@@ -1696,7 +1749,7 @@ class _QuestCard extends StatelessWidget {
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              for (var i = 0; i < Hero.maxHp; i++)
+              for (var i = 0; i < engine.player.maxHp; i++)
                 Padding(
                   padding: const EdgeInsets.only(right: 3),
                   child: Icon(
@@ -1709,6 +1762,42 @@ class _QuestCard extends StatelessWidget {
                 ),
             ],
           ),
+          if (engine.player.boons.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final MapEntry(key: b, value: n)
+                    in engine.player.boons.entries)
+                  Tooltip(
+                    message: '${s.boonName(b)} · ${s.boonRank(n)}',
+                    child: Container(
+                      margin: const EdgeInsets.only(right: 4),
+                      padding: const EdgeInsets.fromLTRB(4, 2, 5, 2),
+                      decoration: BoxDecoration(
+                        color: boonColor(b).withValues(alpha: 0.14),
+                        border: Border.all(
+                          color: boonColor(b).withValues(alpha: 0.6),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(boonIcon(b), size: 12, color: boonColor(b)),
+                          if (n > 1) ...[
+                            const SizedBox(width: 2),
+                            Text(
+                              '$n',
+                              style: hudStyle(size: 10, color: boonColor(b)),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
           if (engine.map.isHub) ...[
             line(
               Icons.shield_outlined,

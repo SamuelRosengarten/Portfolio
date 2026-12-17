@@ -2,6 +2,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:portfolio/dungeon/boon_picker.dart';
 import 'package:portfolio/dungeon/dungeon_engine.dart';
 import 'package:portfolio/dungeon/dungeon_map.dart';
 import 'package:portfolio/dungeon/dungeon_view.dart';
@@ -96,6 +97,21 @@ void main() {
           en.hp = 0;
         }
         await _frames(tester, 3);
+        // Every chamber but the last offers three boons; 1 takes the first.
+        await _frames(tester, 24);
+        if (i < 2) {
+          expect(find.byType(BoonPicker), findsOneWidget);
+          expect(dungeon.engine.paused, isTrue);
+          await tester.sendKeyEvent(LogicalKeyboardKey.digit1);
+          await tester.pump();
+          expect(find.byType(BoonPicker), findsNothing);
+          expect(
+            dungeon.engine.player.boons.values.fold(0, (a, n) => a + n),
+            i + 1,
+          );
+        } else {
+          expect(find.byType(BoonPicker), findsNothing);
+        }
       }
       expect(dungeon.engine.realmCleared, isTrue);
       expect(dungeon.engine.exitActive, isTrue);
@@ -114,19 +130,13 @@ void main() {
       for (var i = 0; i < 16; i++) {
         await tester.pump(const Duration(milliseconds: 60));
       }
-      expect(
-        tester.getTopLeft(find.byType(SynapseWorld)).dy,
-        lessThan(200),
-      );
+      expect(tester.getTopLeft(find.byType(SynapseWorld)).dy, lessThan(200));
 
       // Returning goes back to the hub with the next realm unlocked.
       await tester.tap(find.text('Back to the dungeon').first);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 800));
-      expect(
-        tester.getTopLeft(find.byType(DungeonSection)).dy,
-        lessThan(200),
-      );
+      expect(tester.getTopLeft(find.byType(DungeonSection)).dy, lessThan(200));
       expect(dungeon.engine.map.isHub, isTrue);
       expect(dungeon.engine.unlocked(World.centuries), isTrue);
       expect(FocusManager.instance.primaryFocus?.debugLabel, 'dungeon');

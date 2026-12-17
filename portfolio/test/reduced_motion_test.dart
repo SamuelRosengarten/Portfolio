@@ -5,7 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:portfolio/main.dart';
 
 void main() {
-  testWidgets('with reduced motion on, every looping animation holds still', (tester) async {
+  testWidgets('with reduced motion on, every looping animation holds still', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1.0;
     tester.platformDispatcher.accessibilityFeaturesTestValue =

@@ -26,7 +26,14 @@ class AlefWorld extends StatelessWidget {
       gameHint: s.adQuestion,
       game: const LetterBattle(),
       loot: s.adLoot,
-      stack: const ['Swift', 'SwiftUI', 'WidgetKit', 'Speech', 'XcodeGen', 'XCTest'],
+      stack: const [
+        'Swift',
+        'SwiftUI',
+        'WidgetKit',
+        'Speech',
+        'XcodeGen',
+        'XCTest',
+      ],
       footer: LevelNote(s.adPlatform, icon: Icons.phone_iphone),
     );
   }
@@ -104,8 +111,7 @@ class _LetterBattleState extends State<LetterBattle> {
     _options = [a, ...pool.take(3)]..shuffle(_rng);
   }
 
-  String _name(Letter l) =>
-      languageOf(context) == AppLanguage.fr ? l.fr : l.en;
+  String _name(Letter l) => languageOf(context) == AppLanguage.fr ? l.fr : l.en;
 
   void _pick(int i) {
     if (_phase != _Phase.fighting) return;
@@ -186,7 +192,10 @@ class _LetterBattleState extends State<LetterBattle> {
                   tween: Tween(begin: _hurts == 0 ? 1 : 0, end: 1),
                   duration: shake,
                   builder: (context, v, child) => Transform.translate(
-                    offset: Offset(-math.sin(v * math.pi * 5) * (1 - v) * 10, 0),
+                    offset: Offset(
+                      -math.sin(v * math.pi * 5) * (1 - v) * 10,
+                      0,
+                    ),
                     child: ColorFiltered(
                       colorFilter: ColorFilter.mode(
                         p.danger.withValues(alpha: (1 - v) * 0.6),
@@ -195,7 +204,10 @@ class _LetterBattleState extends State<LetterBattle> {
                       child: child,
                     ),
                   ),
-                  child: Image.asset('assets/worlds/alef_hero.webp', excludeFromSemantics: true),
+                  child: Image.asset(
+                    'assets/worlds/alef_hero.webp',
+                    excludeFromSemantics: true,
+                  ),
                 ),
               ),
               // The Shade, shaking when hit and fading when beaten.
@@ -205,13 +217,18 @@ class _LetterBattleState extends State<LetterBattle> {
                 height: box.maxHeight * 0.78,
                 child: AnimatedOpacity(
                   opacity: _phase == _Phase.won ? 0.12 : 1,
-                  duration: motion ? const Duration(milliseconds: 700) : Duration.zero,
+                  duration: motion
+                      ? const Duration(milliseconds: 700)
+                      : Duration.zero,
                   child: TweenAnimationBuilder<double>(
                     key: ValueKey('hit$_hits'),
                     tween: Tween(begin: _hits == 0 ? 1 : 0, end: 1),
                     duration: shake,
                     builder: (context, v, child) => Transform.translate(
-                      offset: Offset(math.sin(v * math.pi * 6) * (1 - v) * 14, 0),
+                      offset: Offset(
+                        math.sin(v * math.pi * 6) * (1 - v) * 14,
+                        0,
+                      ),
                       child: ColorFiltered(
                         colorFilter: ColorFilter.mode(
                           Colors.white.withValues(alpha: (1 - v) * 0.7),
@@ -220,7 +237,10 @@ class _LetterBattleState extends State<LetterBattle> {
                         child: child,
                       ),
                     ),
-                    child: Image.asset('assets/worlds/alef_shade.webp', excludeFromSemantics: true),
+                    child: Image.asset(
+                      'assets/worlds/alef_shade.webp',
+                      excludeFromSemantics: true,
+                    ),
                   ),
                 ),
               ),
@@ -232,15 +252,23 @@ class _LetterBattleState extends State<LetterBattle> {
                   label: s.adHearts(_hearts),
                   excludeSemantics: true,
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 6,
+                    ),
                     color: Colors.black.withValues(alpha: 0.65),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text('${s.adHero} ', style: hudStyle(size: 11.5, color: Colors.white)),
+                        Text(
+                          '${s.adHero} ',
+                          style: hudStyle(size: 11.5, color: Colors.white),
+                        ),
                         for (var i = 0; i < LetterBattle.hearts; i++)
                           Icon(
-                            i < _hearts ? Icons.favorite : Icons.favorite_border,
+                            i < _hearts
+                                ? Icons.favorite
+                                : Icons.favorite_border,
                             size: 14,
                             color: const Color(0xFFFF4F8B),
                           ),
@@ -262,7 +290,10 @@ class _LetterBattleState extends State<LetterBattle> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(s.adShade, style: hudStyle(size: 11.5, color: Colors.white)),
+                        Text(
+                          s.adShade,
+                          style: hudStyle(size: 11.5, color: Colors.white),
+                        ),
                         const SizedBox(height: 4),
                         SegmentMeter(
                           value: _hp / LetterBattle.shadeHp,
@@ -278,7 +309,10 @@ class _LetterBattleState extends State<LetterBattle> {
               if (_phase != _Phase.fighting)
                 Center(
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
                     decoration: BoxDecoration(
                       color: _phase == _Phase.won ? p.coin : p.danger,
                       border: Border.all(color: Colors.white, width: 3),
@@ -287,7 +321,9 @@ class _LetterBattleState extends State<LetterBattle> {
                       _phase == _Phase.won ? s.adWin : s.adLose,
                       style: hudStyle(
                         size: 14,
-                        color: _phase == _Phase.won ? const Color(0xFF0D0A1F) : Colors.white,
+                        color: _phase == _Phase.won
+                            ? const Color(0xFF0D0A1F)
+                            : Colors.white,
                       ),
                     ),
                   ),
@@ -314,14 +350,23 @@ class _LetterBattleState extends State<LetterBattle> {
             child: Text(
               letter.glyph,
               textDirection: TextDirection.rtl,
-              style: bodyStyle(size: 60, color: const Color(0xFF2A1D10), weight: FontWeight.w600, height: 1.1),
+              style: bodyStyle(
+                size: 60,
+                color: const Color(0xFF2A1D10),
+                weight: FontWeight.w600,
+                height: 1.1,
+              ),
             ),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: Text(
               s.adQuestion,
-              style: bodyStyle(size: 16, color: const Color(0xFF2A1D10), weight: FontWeight.w700),
+              style: bodyStyle(
+                size: 16,
+                color: const Color(0xFF2A1D10),
+                weight: FontWeight.w700,
+              ),
             ),
           ),
         ],
@@ -347,7 +392,9 @@ class _LetterBattleState extends State<LetterBattle> {
                     SizedBox(
                       width: w,
                       child: GameButton(
-                        key: ValueKey(o == _answer ? 'option-correct' : 'option-$o'),
+                        key: ValueKey(
+                          o == _answer ? 'option-correct' : 'option-$o',
+                        ),
                         label: _name(kLetters[o]),
                         semanticLabel: s.adOption(_name(kLetters[o])),
                         color: p.panel,
@@ -374,7 +421,11 @@ class _LetterBattleState extends State<LetterBattle> {
             liveRegion: true,
             child: Text(
               _feedback!,
-              style: hudStyle(size: 12, color: _lastRight ? p.mint : p.danger, height: 1.6),
+              style: hudStyle(
+                size: 12,
+                color: _lastRight ? p.mint : p.danger,
+                height: 1.6,
+              ),
             ),
           ),
         ],

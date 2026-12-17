@@ -301,10 +301,17 @@ class _AchievementToastState extends State<_AchievementToast> {
                                 ],
                               ),
                               boxShadow: [
-                                BoxShadow(color: p.coin.withValues(alpha: 0.6), blurRadius: 16),
+                                BoxShadow(
+                                  color: p.coin.withValues(alpha: 0.6),
+                                  blurRadius: 16,
+                                ),
                               ],
                             ),
-                            child: Icon(Icons.emoji_events, size: 22, color: p.onAccent),
+                            child: Icon(
+                              Icons.emoji_events,
+                              size: 22,
+                              color: p.onAccent,
+                            ),
                           ),
                           const SizedBox(width: 12),
                           Flexible(

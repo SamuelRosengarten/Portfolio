@@ -27,7 +27,15 @@ class SynapseWorld extends StatelessWidget {
       gameHint: s.synGameHint,
       game: const DispatchBoard(),
       loot: s.synLoot,
-      stack: const ['Next.js 16', 'React 19', 'TypeScript', 'Supabase', 'Tauri', 'Vitest', 'pgTAP'],
+      stack: const [
+        'Next.js 16',
+        'React 19',
+        'TypeScript',
+        'Supabase',
+        'Tauri',
+        'Vitest',
+        'pgTAP',
+      ],
       extra: GamePanel(
         padding: const EdgeInsets.all(12),
         child: Column(
@@ -140,8 +148,9 @@ class _DispatchBoardState extends State<DispatchBoard> {
             ),
             child: Flex(
               direction: narrow ? Axis.vertical : Axis.horizontal,
-              crossAxisAlignment:
-                  narrow ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+              crossAxisAlignment: narrow
+                  ? CrossAxisAlignment.start
+                  : CrossAxisAlignment.center,
               children: [
                 Flexible(
                   flex: narrow ? 0 : 1,
@@ -157,11 +166,17 @@ class _DispatchBoardState extends State<DispatchBoard> {
                       const SizedBox(height: 6),
                       Text(
                         s.synDepartures[i],
-                        style: bodyStyle(size: 16, color: p.ink, weight: FontWeight.w600),
+                        style: bodyStyle(
+                          size: 16,
+                          color: p.ink,
+                          weight: FontWeight.w600,
+                        ),
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        warnings[i] == null ? '✓ ${s.synOk}' : '⚠ ${warnings[i]}',
+                        warnings[i] == null
+                            ? '✓ ${s.synOk}'
+                            : '⚠ ${warnings[i]}',
                         style: bodyStyle(
                           size: 13.5,
                           color: warnings[i] == null ? p.mint : p.danger,

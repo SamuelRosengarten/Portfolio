@@ -139,8 +139,16 @@ class GamePanel extends StatelessWidget {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [
-            Color.lerp(fill, p.dark ? Colors.white : Colors.white, p.dark ? 0.035 : 0.4)!,
-            Color.lerp(fill, p.dark ? Colors.black : const Color(0xFFE9DFC9), p.dark ? 0.25 : 0.35)!,
+            Color.lerp(
+              fill,
+              p.dark ? Colors.white : Colors.white,
+              p.dark ? 0.035 : 0.4,
+            )!,
+            Color.lerp(
+              fill,
+              p.dark ? Colors.black : const Color(0xFFE9DFC9),
+              p.dark ? 0.25 : 0.35,
+            )!,
           ],
         ),
         shadows: [
@@ -168,7 +176,8 @@ class _TrimDecoration extends Decoration {
   final bool dark;
 
   @override
-  BoxPainter createBoxPainter([VoidCallback? onChanged]) => _TrimPainter(color, dark);
+  BoxPainter createBoxPainter([VoidCallback? onChanged]) =>
+      _TrimPainter(color, dark);
 }
 
 class _TrimPainter extends BoxPainter {
@@ -259,7 +268,9 @@ class _ButtonFace extends StatelessWidget {
         decoration: ShapeDecoration(
           shape: BeveledRectangleBorder(
             borderRadius: BorderRadius.circular(compact ? 6 : 8),
-            side: BorderSide(color: Colors.white.withValues(alpha: highlighted ? 0.75 : 0.35)),
+            side: BorderSide(
+              color: Colors.white.withValues(alpha: highlighted ? 0.75 : 0.35),
+            ),
           ),
           gradient: LinearGradient(
             begin: Alignment.topCenter,
@@ -434,7 +445,10 @@ class ItemSlot extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [c.withValues(alpha: p.dark ? 0.14 : 0.1), c.withValues(alpha: 0.04)],
+          colors: [
+            c.withValues(alpha: p.dark ? 0.14 : 0.1),
+            c.withValues(alpha: 0.04),
+          ],
         ),
         border: Border.all(color: c.withValues(alpha: 0.45)),
         borderRadius: BorderRadius.circular(3),
@@ -467,7 +481,10 @@ class Eyebrow extends StatelessWidget {
         ),
         const SizedBox(width: 10),
         Flexible(
-          child: Text(text, style: hudStyle(size: 12.5, color: c, letterSpacing: 2.6)),
+          child: Text(
+            text,
+            style: hudStyle(size: 12.5, color: c, letterSpacing: 2.6),
+          ),
         ),
       ],
     );
@@ -524,7 +541,11 @@ class SectionTitle extends StatelessWidget {
             constraints: const BoxConstraints(maxWidth: 720),
             child: Text(
               subtitle!,
-              style: bodyStyle(size: phone ? 16 : 18, color: p.dim, height: 1.6),
+              style: bodyStyle(
+                size: phone ? 16 : 18,
+                color: p.dim,
+                height: 1.6,
+              ),
             ),
           ),
         ],
@@ -619,12 +640,20 @@ class SegmentMeter extends StatelessWidget {
                       ? LinearGradient(
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
-                          colors: [Color.lerp(color, Colors.white, 0.35)!, color],
+                          colors: [
+                            Color.lerp(color, Colors.white, 0.35)!,
+                            color,
+                          ],
                         )
                       : null,
                   color: i < filled ? null : p.faint.withValues(alpha: 0.6),
                   boxShadow: i < filled && p.dark
-                      ? [BoxShadow(color: color.withValues(alpha: 0.45), blurRadius: 6)]
+                      ? [
+                          BoxShadow(
+                            color: color.withValues(alpha: 0.45),
+                            blurRadius: 6,
+                          ),
+                        ]
                       : null,
                 ),
               ),

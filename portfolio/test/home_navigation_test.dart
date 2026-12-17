@@ -28,7 +28,9 @@ void _desktop(WidgetTester tester) {
 }
 
 void main() {
-  testWidgets('every section is on one continuously scrolling page', (tester) async {
+  testWidgets('every section is on one continuously scrolling page', (
+    tester,
+  ) async {
     _desktop(tester);
     await tester.pumpWidget(const MyApp());
     await tester.pump();
@@ -48,7 +50,9 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('HUD links and world squares scroll to their section', (tester) async {
+  testWidgets('HUD links and world squares scroll to their section', (
+    tester,
+  ) async {
     _desktop(tester);
     await tester.pumpWidget(const MyApp());
     await tester.pump();
@@ -64,7 +68,12 @@ void main() {
     }
 
     await go(find.text('Dungeon').first, 'Dungeon');
-    for (final name in ['Synapse OS', 'Shared Centuries', 'Across Canada', 'Alef Delve']) {
+    for (final name in [
+      'Synapse OS',
+      'Shared Centuries',
+      'Across Canada',
+      'Alef Delve',
+    ]) {
       await go(find.byTooltip(name), name);
     }
     await go(find.text('Contact').first, 'Contact');
@@ -74,7 +83,9 @@ void main() {
     expect(_pageOffset(tester), 0);
   });
 
-  testWidgets('PRESS START scrolls to the dungeon and unlocks an achievement', (tester) async {
+  testWidgets('PRESS START scrolls to the dungeon and unlocks an achievement', (
+    tester,
+  ) async {
     _desktop(tester);
     await tester.pumpWidget(const MyApp());
     await tester.pump();
@@ -92,7 +103,9 @@ void main() {
     expect(find.text('Player 1 ready'), findsNothing);
   });
 
-  testWidgets('the buttons under the dungeon jump straight to a world', (tester) async {
+  testWidgets('the buttons under the dungeon jump straight to a world', (
+    tester,
+  ) async {
     _desktop(tester);
     await tester.pumpWidget(const MyApp());
     await tester.pump();
@@ -152,17 +165,20 @@ void main() {
     const Size(1440, 900),
     const Size(1440, 600),
   ]) {
-    testWidgets('the title screen fills the window at ${size.width.toInt()}x${size.height.toInt()}', (tester) async {
-      tester.view.physicalSize = size;
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.reset);
-      await tester.pumpWidget(const MyApp());
-      await tester.pump();
+    testWidgets(
+      'the title screen fills the window at ${size.width.toInt()}x${size.height.toInt()}',
+      (tester) async {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(const MyApp());
+        await tester.pump();
 
-      // PRESS START is visible without scrolling.
-      final button = tester.getBottomLeft(find.text('PRESS START'));
-      expect(button.dy, lessThan(size.height));
-      expect(tester.takeException(), isNull);
-    });
+        // PRESS START is visible without scrolling.
+        final button = tester.getBottomLeft(find.text('PRESS START'));
+        expect(button.dy, lessThan(size.height));
+        expect(tester.takeException(), isNull);
+      },
+    );
   }
 }

@@ -57,7 +57,10 @@ class WorldLevel extends StatelessWidget {
         children: [
           Eyebrow(gameTitle, color: c),
           const SizedBox(height: 8),
-          Text(gameHint, style: bodyStyle(size: 14.5, color: p.dim, height: 1.45)),
+          Text(
+            gameHint,
+            style: bodyStyle(size: 14.5, color: p.dim, height: 1.45),
+          ),
           const SizedBox(height: 16),
           game,
         ],
@@ -90,7 +93,11 @@ class WorldLevel extends StatelessWidget {
                       Expanded(
                         child: Text(
                           item,
-                          style: bodyStyle(size: 15, color: p.ink, height: 1.45),
+                          style: bodyStyle(
+                            size: 15,
+                            color: p.ink,
+                            height: 1.45,
+                          ),
                         ),
                       ),
                     ],
@@ -115,7 +122,9 @@ class WorldLevel extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: c.withValues(alpha: 0.8), width: 2)),
+        border: Border(
+          top: BorderSide(color: c.withValues(alpha: 0.8), width: 2),
+        ),
       ),
       child: SectionFrame(
         background: alt ? p.deep : p.bg,
@@ -125,7 +134,10 @@ class WorldLevel extends StatelessWidget {
               gradient: RadialGradient(
                 center: const Alignment(-0.9, -1),
                 radius: 1.1,
-                colors: [c.withValues(alpha: p.dark ? 0.14 : 0.1), Colors.transparent],
+                colors: [
+                  c.withValues(alpha: p.dark ? 0.14 : 0.1),
+                  Colors.transparent,
+                ],
               ),
             ),
           ),
@@ -134,7 +146,8 @@ class WorldLevel extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             SectionTitle(
-              eyebrow: '${s.worldNumber(world.index + 1)} · ${s.worldName(world).toUpperCase()}',
+              eyebrow:
+                  '${s.worldNumber(world.index + 1)} · ${s.worldName(world).toUpperCase()}',
               title: title,
               subtitle: subtitle,
               color: c,
@@ -145,7 +158,9 @@ class WorldLevel extends StatelessWidget {
                 label: s.backToDungeon,
                 icon: Icons.keyboard_double_arrow_up_rounded,
                 compact: true,
-                color: p.dark ? const Color(0xFF3A3346) : const Color(0xFFD8CCB2),
+                color: p.dark
+                    ? const Color(0xFF3A3346)
+                    : const Color(0xFFD8CCB2),
                 onPressed: back,
               ),
             ],
@@ -186,7 +201,10 @@ class LevelNote extends StatelessWidget {
         Icon(icon, size: 16, color: p.dim),
         const SizedBox(width: 10),
         Expanded(
-          child: Text(text, style: bodyStyle(size: 14, color: p.dim, height: 1.4)),
+          child: Text(
+            text,
+            style: bodyStyle(size: 14, color: p.dim, height: 1.4),
+          ),
         ),
       ],
     );

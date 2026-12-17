@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../dungeon/dungeon_engine.dart' show HeroClass;
+import '../dungeon/dungeon_engine.dart' show Boon, HeroClass;
 import '../game/game_state.dart';
 import '../theme/palette.dart';
 import 'app_language.dart';
@@ -45,8 +45,7 @@ class Strings {
 
   String get pressStart => _fr ? 'APPUIE SUR START' : 'PRESS START';
   String get skipGame => _fr ? 'Voir les projets' : 'See the projects';
-  String get pressStartHint =>
-      _fr ? 'ou appuie sur Entrée' : 'or press Enter';
+  String get pressStartHint => _fr ? 'ou appuie sur Entrée' : 'or press Enter';
 
   // Player card -------------------------------------------------------------
 
@@ -54,7 +53,8 @@ class Strings {
   String get playerClass => _fr
       ? 'Classe : Soudeur → Ingénieur logiciel'
       : 'Class: Welder → Software engineer';
-  String get homeBase => _fr ? 'Base : Longueuil, QC' : 'Home base: Longueuil, QC';
+  String get homeBase =>
+      _fr ? 'Base : Longueuil, QC' : 'Home base: Longueuil, QC';
   String get openToInternships => _fr
       ? 'Disponible · Stage mars 2027'
       : 'Available · Internship March 2027';
@@ -81,9 +81,8 @@ class Strings {
   String get statAi => _fr ? 'IA locale' : 'Local AI';
   String get statCraft => _fr ? 'Minutie' : 'Craft';
 
-  String get inventoryLabel => _fr
-      ? 'INVENTAIRE · LANGAGES ET OUTILS'
-      : 'INVENTORY · LANGUAGES & TOOLS';
+  String get inventoryLabel =>
+      _fr ? 'INVENTAIRE · LANGAGES ET OUTILS' : 'INVENTORY · LANGUAGES & TOOLS';
 
   String get questLog => _fr ? 'JOURNAL DE QUÊTES' : 'QUEST LOG';
   String get questCleared => _fr ? 'TERMINÉ' : 'CLEARED';
@@ -96,8 +95,9 @@ class Strings {
   String get pathBeforeBody => _fr
       ? "Des années en atelier : l'exigence de la précision."
       : 'Years on the shop floor: the discipline of precision.';
-  String get pathNowTitle =>
-      _fr ? 'Cégep et quatre projets livrés' : 'Cégep and four shipped projects';
+  String get pathNowTitle => _fr
+      ? 'Cégep et quatre projets livrés'
+      : 'Cégep and four shipped projects';
   String get pathNowBody => _fr
       ? 'Des produits complets, conçus, testés et mis en ligne seul.'
       : 'Whole products, designed, tested and launched on my own.';
@@ -261,6 +261,49 @@ class Strings {
     HeroClass.arcanist => _fr ? "Pluie d'étoiles" : 'Starfall',
     HeroClass.shadow => _fr ? 'Danse tempête' : 'Tempest dance',
   };
+  // Boons, offered between chambers ------------------------------------------
+
+  String get boonTitle => _fr ? 'CHOISIS UNE FAVEUR' : 'CHOOSE A BOON';
+  String get boonHint => _fr
+      ? "Clique ou appuie sur 1, 2 ou 3. Elle dure jusqu'à la sortie du royaume."
+      : 'Click or press 1, 2 or 3. It lasts until you leave the realm.';
+  String boonRank(int rank) =>
+      _fr ? 'Rang $rank/${Boon.maxStacks}' : 'Rank $rank/${Boon.maxStacks}';
+
+  String boonName(Boon b) => switch (b) {
+    Boon.vitality => _fr ? 'Vitalité' : 'Vitality',
+    Boon.swiftness => _fr ? 'Célérité' : 'Swiftness',
+    Boon.quickstep => _fr ? 'Pas vif' : 'Quickstep',
+    Boon.keenEdge => _fr ? 'Fil acéré' : 'Keen edge',
+    Boon.fury => _fr ? 'Fureur' : 'Fury',
+    Boon.bloodthirst => _fr ? 'Soif de sang' : 'Bloodthirst',
+  };
+
+  String boonText(Boon b) => switch (b) {
+    Boon.vitality =>
+      _fr
+          ? 'Un cœur de plus, et tous tes cœurs reviennent.'
+          : 'One more heart, and every heart refilled.',
+    Boon.swiftness =>
+      _fr ? 'Tu te déplaces 10 % plus vite.' : 'You move 10% faster.',
+    Boon.quickstep =>
+      _fr
+          ? "L'esquive et la compétence se rechargent 20 % plus vite."
+          : 'Dash and skill cooldowns are 20% shorter.',
+    Boon.keenEdge =>
+      _fr
+          ? '20 % de chances de coup critique, qui fait 1 dégât de plus.'
+          : 'A 20% chance to land a critical blow for 1 extra damage.',
+    Boon.fury =>
+      _fr
+          ? "Ton ultime se charge 40 % plus vite."
+          : 'Your ultimate charges 40% faster.',
+    Boon.bloodthirst =>
+      _fr
+          ? 'Les ennemis vaincus lâchent plus souvent un cœur.'
+          : 'Fallen enemies drop hearts more often.',
+  };
+
   String get pausedTitle => _fr ? 'PAUSE' : 'PAUSED';
   String get pauseResume => _fr ? 'Reprendre' : 'Resume';
   String get pauseLeave => _fr ? 'Quitter le royaume' : 'Leave the realm';
@@ -281,7 +324,9 @@ class Strings {
 
   String worldKind(World w) => switch (w) {
     World.synapse =>
-      _fr ? "Espace d'équipe · Web, iPhone, iPad, Mac" : 'Team workspace · Web, iPhone, iPad, Mac',
+      _fr
+          ? "Espace d'équipe · Web, iPhone, iPad, Mac"
+          : 'Team workspace · Web, iPhone, iPad, Mac',
     World.centuries =>
       _fr ? "Site d'histoire · 5 langues" : 'History website · 5 languages',
     World.canada => _fr ? 'Application web de road trip' : 'Road-trip web app',
@@ -289,18 +334,22 @@ class Strings {
   };
 
   String worldBlurb(World w) => switch (w) {
-    World.synapse => _fr
-        ? "Départs, guides et procédures pour les équipes de tourisme, avec une IA qui reste sur l'ordinateur."
-        : 'Departures, guides and procedures for tourism teams, with AI that stays on your own computer.',
-    World.centuries => _fr
-        ? "L'histoire commune des Juifs et des Musulmans, chaque affirmation étiquetée selon les preuves."
-        : 'The shared history of Jews and Muslims, every claim labelled by its evidence.',
-    World.canada => _fr
-        ? 'Suivi GPS, haltes, photos, dépenses et réparations pour un voyage à travers les dix provinces.'
-        : 'GPS tracking, stays, photos, expenses and repairs for a trip through all ten provinces.',
-    World.alef => _fr
-        ? "Un jeu de donjon où chaque combat est une question de lecture en hébreu."
-        : 'A dungeon game where every fight is a Hebrew reading question.',
+    World.synapse =>
+      _fr
+          ? "Départs, guides et procédures pour les équipes de tourisme, avec une IA qui reste sur l'ordinateur."
+          : 'Departures, guides and procedures for tourism teams, with AI that stays on your own computer.',
+    World.centuries =>
+      _fr
+          ? "L'histoire commune des Juifs et des Musulmans, chaque affirmation étiquetée selon les preuves."
+          : 'The shared history of Jews and Muslims, every claim labelled by its evidence.',
+    World.canada =>
+      _fr
+          ? 'Suivi GPS, haltes, photos, dépenses et réparations pour un voyage à travers les dix provinces.'
+          : 'GPS tracking, stays, photos, expenses and repairs for a trip through all ten provinces.',
+    World.alef =>
+      _fr
+          ? "Un jeu de donjon où chaque combat est une question de lecture en hébreu."
+          : 'A dungeon game where every fight is a Hebrew reading question.',
   };
 
   // The relic each realm drops when it is cleared ----------------------------
@@ -316,18 +365,22 @@ class Strings {
   };
 
   String relicFlavour(World w) => switch (w) {
-    World.synapse => _fr
-        ? "Sa lumière ne quitte jamais la pièce où on l'a allumée."
-        : 'Its light never leaves the room it was lit in.',
-    World.centuries => _fr
-        ? 'Aucune affirmation ne quitte ces pages sans sa preuve.'
-        : 'No claim leaves these pages without its evidence.',
-    World.canada => _fr
-        ? 'Elle se souvient de chaque kilomètre et de chaque réparation.'
-        : 'It remembers every kilometre, and every repair along the way.',
-    World.alef => _fr
-        ? 'Même la série observe le septième jour.'
-        : 'Even the streak keeps the seventh day.',
+    World.synapse =>
+      _fr
+          ? "Sa lumière ne quitte jamais la pièce où on l'a allumée."
+          : 'Its light never leaves the room it was lit in.',
+    World.centuries =>
+      _fr
+          ? 'Aucune affirmation ne quitte ces pages sans sa preuve.'
+          : 'No claim leaves these pages without its evidence.',
+    World.canada =>
+      _fr
+          ? 'Elle se souvient de chaque kilomètre et de chaque réparation.'
+          : 'It remembers every kilometre, and every repair along the way.',
+    World.alef =>
+      _fr
+          ? 'Même la série observe le septième jour.'
+          : 'Even the streak keeps the seventh day.',
   };
 
   /// What each project offers, the same lines its page lists as loot.
@@ -342,8 +395,7 @@ class Strings {
 
   String get lootLabel => _fr ? 'BUTIN' : 'LOOT';
   String get stackLabel => 'STACK';
-  String get backToDungeon =>
-      _fr ? 'Retour au donjon' : 'Back to the dungeon';
+  String get backToDungeon => _fr ? 'Retour au donjon' : 'Back to the dungeon';
 
   // World 1: Synapse OS ------------------------------------------------------
 
@@ -360,7 +412,8 @@ class Strings {
             'teams: departures, guides, procedures and welcome packs, shared '
             "live. Its AI runs on each person's own computer through Synapse "
             'Bridge, so prompts never pass through my servers.';
-  String get synGameTitle => _fr ? 'MINI-JEU · RÉPARTITION' : 'MINI-GAME · DISPATCH';
+  String get synGameTitle =>
+      _fr ? 'MINI-JEU · RÉPARTITION' : 'MINI-GAME · DISPATCH';
   String get synGameHint => _fr
       ? 'Touche un guide pour changer qui mène chaque départ. Règle chaque '
             'alerte pour ouvrir la saison.'
@@ -406,9 +459,8 @@ class Strings {
           'Invite-only beta',
         ];
   String get synVisit => _fr ? 'Visiter synapse-os.ca' : 'Visit synapse-os.ca';
-  String get synShot => _fr
-      ? "L'écran Aujourd'hui sur iPhone"
-      : 'The Today screen on iPhone';
+  String get synShot =>
+      _fr ? "L'écran Aujourd'hui sur iPhone" : 'The Today screen on iPhone';
 
   // World 2: Shared Centuries -------------------------------------------------
 
@@ -439,22 +491,52 @@ class Strings {
   List<({String title, String date})> get scEras => _fr
       ? const [
           (title: "L'âge des patriarches", date: 'v. 2000–1700 av. è. c.'),
-          (title: "Royaumes d'Israël et de Juda", date: 'v. 1200–586 av. è. c.'),
-          (title: 'Rome, les révoltes et la diaspora', date: '63 av. – 324 è. c.'),
+          (
+            title: "Royaumes d'Israël et de Juda",
+            date: 'v. 1200–586 av. è. c.',
+          ),
+          (
+            title: 'Rome, les révoltes et la diaspora',
+            date: '63 av. – 324 è. c.',
+          ),
           (title: 'Les conquêtes et les premiers califats', date: '632 – 1031'),
-          (title: 'Les taïfas, les croisades et les Mamelouks', date: '1031 – 1492'),
-          (title: "L'expulsion d'Espagne et l'âge ottoman", date: '1492 – 1798'),
-          (title: 'Le mandat britannique et la Seconde Guerre mondiale', date: '1917 – 1947'),
+          (
+            title: 'Les taïfas, les croisades et les Mamelouks',
+            date: '1031 – 1492',
+          ),
+          (
+            title: "L'expulsion d'Espagne et l'âge ottoman",
+            date: '1492 – 1798',
+          ),
+          (
+            title: 'Le mandat britannique et la Seconde Guerre mondiale',
+            date: '1917 – 1947',
+          ),
           (title: "De l'an 2000 à aujourd'hui", date: "2000 – aujourd'hui"),
         ]
       : const [
           (title: 'Age of the patriarchs', date: 'c. 2000–1700 BCE'),
           (title: 'Kingdoms of Israel and Judah', date: 'c. 1200–586 BCE'),
-          (title: 'Rome, the revolts and the diaspora', date: '63 BCE – 324 CE'),
-          (title: 'The conquests and the early caliphates', date: '632 – 1031 CE'),
-          (title: 'The taifas, the Crusades and the Mamluks', date: '1031 – 1492 CE'),
-          (title: 'The expulsion from Spain and the Ottoman age', date: '1492 – 1798 CE'),
-          (title: 'The British Mandate and the Second World War', date: '1917 – 1947 CE'),
+          (
+            title: 'Rome, the revolts and the diaspora',
+            date: '63 BCE – 324 CE',
+          ),
+          (
+            title: 'The conquests and the early caliphates',
+            date: '632 – 1031 CE',
+          ),
+          (
+            title: 'The taifas, the Crusades and the Mamluks',
+            date: '1031 – 1492 CE',
+          ),
+          (
+            title: 'The expulsion from Spain and the Ottoman age',
+            date: '1492 – 1798 CE',
+          ),
+          (
+            title: 'The British Mandate and the Second World War',
+            date: '1917 – 1947 CE',
+          ),
           (title: 'From 2000 to today', date: '2000 – today'),
         ];
 
@@ -481,11 +563,13 @@ class Strings {
   String get scLabelDebated => _fr ? 'Débattu' : 'Debated';
   String get scLabelTradition => 'Tradition';
   String get scLabelNotSupported => _fr ? 'Non étayé' : 'Not supported';
-  String get scVisit => _fr ? 'Visiter sharedcenturies.ca' : 'Visit sharedcenturies.ca';
+  String get scVisit =>
+      _fr ? 'Visiter sharedcenturies.ca' : 'Visit sharedcenturies.ca';
 
   // World 3: Across Canada -----------------------------------------------------
 
-  String get acTitle => _fr ? 'Dix provinces, une voiture.' : 'Ten provinces, one car.';
+  String get acTitle =>
+      _fr ? 'Dix provinces, une voiture.' : 'Ten provinces, one car.';
   String get acSub => _fr
       ? 'Une application web pour un road trip à travers les dix provinces : '
             'suivi GPS en direct depuis le téléphone, haltes détectées toutes '
@@ -573,13 +657,13 @@ class Strings {
   String get adShade => _fr ? 'OMBRE' : 'SHADE';
   String get adHero => _fr ? 'TOI' : 'YOU';
   String get adHit => _fr ? 'TOUCHÉ !' : 'HIT!';
-  String adMiss(String name) => _fr ? "Raté : c'était $name." : 'Missed: it was $name.';
+  String adMiss(String name) =>
+      _fr ? "Raté : c'était $name." : 'Missed: it was $name.';
   String get adWin => _fr ? 'OMBRE VAINCUE !' : 'SHADE DEFEATED!';
   String get adLose => _fr ? "L'OMBRE GAGNE…" : 'THE SHADE WINS…';
   String get adAgain => _fr ? 'REJOUER' : 'FIGHT AGAIN';
   String adHearts(int n) => _fr ? '$n cœurs' : '$n hearts';
-  String adShadeHp(int n) =>
-      _fr ? "Vie de l'Ombre : $n" : 'Shade health: $n';
+  String adShadeHp(int n) => _fr ? "Vie de l'Ombre : $n" : 'Shade health: $n';
   String adOption(String name) => _fr ? 'Réponse : $name' : 'Answer: $name';
   List<String> get adLoot => _fr
       ? const [
@@ -598,7 +682,8 @@ class Strings {
           'No ads, no accounts, no tracking; works offline',
           'Reading aloud is recognised on the phone itself',
         ];
-  String get adPlatform => _fr ? 'Jeu iPhone · version 1.2' : 'iPhone game · version 1.2';
+  String get adPlatform =>
+      _fr ? 'Jeu iPhone · version 1.2' : 'iPhone game · version 1.2';
 
   // Save point (contact) ------------------------------------------------------
 
@@ -646,29 +731,32 @@ class Strings {
     Achievement.pressStart => _fr ? 'A appuyé sur START.' : 'Pressed START.',
     Achievement.explorer =>
       _fr ? 'Entré dans les quatre mondes.' : 'Entered all four worlds.',
-    Achievement.dispatcher => _fr
-        ? 'Réglé chaque alerte de répartition.'
-        : 'Cleared every dispatch warning.',
+    Achievement.dispatcher =>
+      _fr
+          ? 'Réglé chaque alerte de répartition.'
+          : 'Cleared every dispatch warning.',
     Achievement.timeTraveler =>
       _fr ? 'Vu les huit époques.' : 'Saw all eight eras.',
     Achievement.coastToCoast =>
       _fr ? 'Traversé les dix provinces.' : 'Drove through all ten provinces.',
-    Achievement.scribe => _fr
-        ? 'Gagné un combat de lettres hébraïques.'
-        : 'Won a Hebrew letter battle.',
+    Achievement.scribe =>
+      _fr
+          ? 'Gagné un combat de lettres hébraïques.'
+          : 'Won a Hebrew letter battle.',
     Achievement.savePoint =>
       _fr ? 'Atteint le point de sauvegarde.' : 'Reached the save point.',
     Achievement.secretCode =>
       _fr ? 'Entré le code secret.' : 'Entered the secret code.',
-    Achievement.debugger => _fr
-        ? 'Écrasé chaque bogue du donjon.'
-        : 'Squashed every bug in the dungeon.',
-    Achievement.treasure => _fr
-        ? 'Ramassé chaque pièce du donjon.'
-        : 'Picked up every coin in the dungeon.',
-    Achievement.champion => _fr
-        ? 'Vidé les quatre royaumes.'
-        : 'Cleared all four realm dungeons.',
+    Achievement.debugger =>
+      _fr
+          ? 'Écrasé chaque bogue du donjon.'
+          : 'Squashed every bug in the dungeon.',
+    Achievement.treasure =>
+      _fr
+          ? 'Ramassé chaque pièce du donjon.'
+          : 'Picked up every coin in the dungeon.',
+    Achievement.champion =>
+      _fr ? 'Vidé les quatre royaumes.' : 'Cleared all four realm dungeons.',
   };
 
   /// A hint shown in place of a locked achievement's description.
