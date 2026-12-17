@@ -78,6 +78,12 @@ flutter:
     - assets/dungeon/sprites/warlock/
     - assets/dungeon/sprites/brute/
     - assets/dungeon/sprites/warlord/
+    - assets/dungeon/sprites/maw/
+    - assets/dungeon/sprites/demon/
+    - assets/dungeon/sprites/heraklios/
+    - assets/dungeon/sprites/parasite/
+    - assets/dungeon/sprites/warzombie/
+    - assets/dungeon/sprites/goblin/
     - assets/dungeon/sprites/archivist/
 
   # To add assets to your application, add an assets section, like this:

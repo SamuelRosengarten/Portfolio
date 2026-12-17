@@ -41,9 +41,23 @@ def import_fbx(path):
     return [o for o in bpy.data.objects if o not in before]
 
 
+def animation_of(armature):
+    """The Mixamo clip a file carries. Some models also bring their bind
+    pose as a second action, sometimes as the active one."""
+    active = armature.animation_data.action if armature.animation_data else None
+    if active and 'mixamo.com' in active.name:
+        return active
+    for act in bpy.data.actions:
+        if 'mixamo.com' in act.name and act not in seen_actions:
+            return act
+    return active
+
+
+seen_actions = set()
 objs = import_fbx(spec['model'])
 rig = next(o for o in objs if o.type == 'ARMATURE')
-base_action = rig.animation_data.action if rig.animation_data else None
+base_action = animation_of(rig)
+seen_actions.update(bpy.data.actions)
 
 # Everything hangs off one root we can turn and scale.
 root = bpy.data.objects.new('root', None)
@@ -107,7 +121,8 @@ for name, a in spec['anims'].items():
     else:
         new = import_fbx(a['file'])
         arm = next(o for o in new if o.type == 'ARMATURE')
-        act = arm.animation_data.action
+        act = animation_of(arm)
+        seen_actions.update(bpy.data.actions)
         for o in new:
             bpy.data.objects.remove(o, do_unlink=True)
     act = act.copy()

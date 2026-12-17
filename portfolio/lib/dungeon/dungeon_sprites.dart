@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/painting.dart';
 import 'package:flutter/services.dart';
 
+import '../theme/palette.dart';
 import 'dungeon_engine.dart';
 import 'dungeon_map.dart';
 
@@ -221,11 +222,23 @@ class SpriteBank {
     HeroClass.shadow => 'shadow',
   };
 
-  static String enemyId(EnemyKind k) => switch (k) {
-    EnemyKind.inkblot => 'ghoul',
+  /// Which monster plays [k] in [realm]. Each realm has its own foot
+  /// soldier and its own boss; the hall uses the ghoul.
+  static String enemyId(EnemyKind k, [World? realm]) => switch (k) {
+    EnemyKind.inkblot => switch (realm) {
+      World.centuries => 'parasite',
+      World.canada => 'warzombie',
+      World.alef => 'goblin',
+      World.synapse || null => 'ghoul',
+    },
     EnemyKind.wisp => 'warlock',
     EnemyKind.sentinel => 'brute',
-    EnemyKind.boss => 'warlord',
+    EnemyKind.boss => switch (realm) {
+      World.synapse => 'maw',
+      World.centuries => 'demon',
+      World.alef => 'heraklios',
+      World.canada || null => 'warlord',
+    },
   };
 
   /// What the hero is doing, as a clip and a frame.

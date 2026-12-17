@@ -1152,7 +1152,7 @@ class DungeonPainter extends CustomPainter {
   /// The rendered model for an enemy, once it has loaded. The practice
   /// dummy keeps its drawn shape.
   SpriteSheet? _enemySheet(Enemy e) =>
-      e.dummy ? null : SpriteBank.get(SpriteBank.enemyId(e.kind));
+      e.dummy ? null : SpriteBank.get(SpriteBank.enemyId(e.kind, map.realm));
 
   double _enemyScale(Enemy e) => switch (e.kind) {
     EnemyKind.boss => 1.6,

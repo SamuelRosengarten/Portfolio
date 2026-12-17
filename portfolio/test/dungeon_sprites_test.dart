@@ -48,15 +48,13 @@ void main() {
     }
   });
 
-  test('every enemy kind has a sheet it can fight with', () async {
-    for (final k in EnemyKind.values) {
-      await expectClips(SpriteBank.enemyId(k), [
-        'idle',
-        'run',
-        'attack',
-        'hit',
-        'death',
-      ]);
+  test('every enemy in every realm has a sheet it can fight with', () async {
+    final ids = {
+      for (final k in EnemyKind.values)
+        for (final w in [null, ...World.values]) SpriteBank.enemyId(k, w),
+    };
+    for (final id in ids) {
+      await expectClips(id, ['idle', 'run', 'attack', 'hit', 'death']);
     }
   });
 

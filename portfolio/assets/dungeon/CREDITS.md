@@ -19,6 +19,12 @@ projects royalty-free. The raw Mixamo files are not redistributed.
 | warlock | Vampire A Lusth |
 | brute | Mutant |
 | warlord | Warrok W Kurniawan |
+| maw | Maw J Laygo |
+| demon | Demon T Wiezzorek |
+| heraklios | Heraklios By A. Dizon |
+| parasite | Parasite L Starkie |
+| warzombie | Warzombie F Pedroso |
+| goblin | Goblin D Shareyko |
 | archivist | Dreyar by M. Aure |
 
 ## Props (`props/`)

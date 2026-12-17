@@ -1,0 +1,78 @@
+{
+ "meters_per_px": 0.008984375,
+ "dirs": 8,
+ "rows": [
+  0,
+  1,
+  2,
+  6,
+  7
+ ],
+ "anims": {
+  "idle": {
+   "frames": 6,
+   "fps": 7,
+   "loop": true,
+   "cell": [
+    125,
+    170
+   ],
+   "pivot": [
+    62.4,
+    125.57
+   ]
+  },
+  "run": {
+   "frames": 8,
+   "fps": 12,
+   "loop": true,
+   "cell": [
+    176,
+    174
+   ],
+   "pivot": [
+    88.0,
+    126.37
+   ]
+  },
+  "attack": {
+   "frames": 8,
+   "fps": 12,
+   "loop": false,
+   "cell": [
+    203,
+    187
+   ],
+   "pivot": [
+    101.6,
+    145.57
+   ]
+  },
+  "hit": {
+   "frames": 4,
+   "fps": 12,
+   "loop": false,
+   "cell": [
+    147,
+    175
+   ],
+   "pivot": [
+    73.6,
+    131.97
+   ]
+  },
+  "death": {
+   "frames": 8,
+   "fps": 12,
+   "loop": false,
+   "cell": [
+    216,
+    234
+   ],
+   "pivot": [
+    108.0,
+    143.97
+   ]
+  }
+ }
+}

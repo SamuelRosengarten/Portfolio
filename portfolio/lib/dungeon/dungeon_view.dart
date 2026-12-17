@@ -312,11 +312,12 @@ class DungeonSectionState extends State<DungeonSection>
   void _syncSprites() {
     final keep = {
       SpriteBank.heroId(_heroClass),
-      SpriteBank.enemyId(EnemyKind.inkblot),
-      if (engine.map.isHub)
-        'archivist'
-      else
-        for (final k in EnemyKind.values) SpriteBank.enemyId(k),
+      if (engine.map.isHub) ...[
+        SpriteBank.enemyId(EnemyKind.inkblot),
+        'archivist',
+      ] else
+        for (final k in EnemyKind.values)
+          SpriteBank.enemyId(k, engine.map.realm),
     };
     SpriteBank.retain(keep);
     SpriteBank.preload(keep);
