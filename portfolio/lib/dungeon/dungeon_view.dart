@@ -11,6 +11,7 @@ import 'package:flutter/services.dart';
 import '../game/game_state.dart';
 import '../i18n/strings.dart';
 import '../pages/about_section.dart' show kInventory;
+import '../pages/intro.dart';
 import '../theme/palette.dart';
 import '../widgets/arcade.dart';
 import 'dungeon_engine.dart';
@@ -19,7 +20,9 @@ import 'dungeon_painter.dart';
 import 'dungeon_sprites.dart';
 import 'dungeon_vfx.dart';
 import 'boon_picker.dart';
+import 'dungeon_hud.dart';
 import 'realm_reward_card.dart';
+import 'world_shade.dart';
 
 /// Lets a world section send the visitor back into the dungeon. `Home`
 /// provides it.
@@ -110,6 +113,8 @@ class DungeonSection extends StatefulWidget {
     required this.focusNode,
     required this.onEnterWorld,
     required this.onSave,
+    required this.onProjects,
+    this.onStart,
   });
 
   final FocusNode focusNode;
@@ -121,6 +126,12 @@ class DungeonSection extends StatefulWidget {
   /// Opens the contact window, the same way.
   final Future<void> Function() onSave;
 
+  /// Opens the gallery of every project, the same way.
+  final Future<void> Function() onProjects;
+
+  /// The visitor left the title screen for the game.
+  final VoidCallback? onStart;
+
   @override
   State<DungeonSection> createState() => DungeonSectionState();
 }
@@ -129,6 +140,7 @@ class DungeonSectionState extends State<DungeonSection>
     with SingleTickerProviderStateMixin {
   final Set<World> _cleared = {};
   final Set<World> _announcedUnlocks = {};
+
   /// The one knight, handed to every level so boons stay on the character.
   final Hero _hero = Hero();
   late final DungeonEngine _hub = _attach(
@@ -150,6 +162,9 @@ class DungeonSectionState extends State<DungeonSection>
   bool _menuDisabled = false;
   bool _paused = false;
 
+  /// The title screen is up. The hall runs behind it.
+  bool _intro = true;
+
   /// A project window is open over the game.
   bool _popupOpen = false;
   HeroClass _heroClass = HeroClass.vanguard;
@@ -165,6 +180,7 @@ class DungeonSectionState extends State<DungeonSection>
 
   Color? _flash;
   double _flashT = 0;
+  double _flashHeld = 0;
   VoidCallback? _afterFlash;
 
   Room _room = Room.hall;
@@ -180,6 +196,7 @@ class DungeonSectionState extends State<DungeonSection>
   void initState() {
     super.initState();
     widget.focusNode.addListener(_onFocus);
+    ShadeNews.instance.addListener(_frame.ping);
     _loadArt();
     _syncSprites();
     if (_lab) _openLabScene();
@@ -204,6 +221,7 @@ class DungeonSectionState extends State<DungeonSection>
     DungeonPainter.labOff = (q['off'] ?? '').split(',').toSet();
     if (q['perf'] == '1') _reportTimings();
     _labWorld = World.values.where((w) => w.name == q['start']).firstOrNull;
+    if (q.containsKey('start') || q.containsKey('play')) _intro = false;
     final w = _labWorld;
     final at = (q['at'] ?? '').split(',').map(double.tryParse).toList();
     if (w == null && at.length == 2 && at[0] != null && at[1] != null) {
@@ -237,6 +255,7 @@ class DungeonSectionState extends State<DungeonSection>
         final p95 = v[(v.length * 0.95).floor().clamp(0, v.length - 1)] / 1000;
         return 'mean ${mean.toStringAsFixed(2)} p95 ${p95.toStringAsFixed(2)}';
       }
+
       if (build.isNotEmpty) {
         debugPrint(
           'PERF n=${build.length} build ${stats(build)} raster ${stats(raster)}',
@@ -359,6 +378,7 @@ class DungeonSectionState extends State<DungeonSection>
       _menuDisabled = false;
       BrowserContextMenu.enableContextMenu();
     }
+    ShadeNews.instance.removeListener(_frame.ping);
     widget.focusNode.removeListener(_onFocus);
     _scroll?.removeListener(_checkVisible);
     _ticker.dispose();
@@ -412,44 +432,65 @@ class DungeonSectionState extends State<DungeonSection>
     SpriteBank.preload(keep);
   }
 
+  /// Fetches the pictures, everything at once; each shows up as it lands.
   Future<void> _loadArt() async {
-    Future<ui.Image?> load(String asset) async {
+    Future<ui.Image?> load(String asset, {bool half = false}) async {
       try {
         final data = await rootBundle.load(asset);
-        final codec = await ui.instantiateImageCodec(data.buffer.asUint8List());
+        final bytes = data.buffer.asUint8List();
+        final codec = half
+            ? await ui.instantiateImageCodecWithSize(
+                await ui.ImmutableBuffer.fromUint8List(bytes),
+                getTargetSize: (w, h) =>
+                    ui.TargetImageSize(width: w ~/ 2, height: h ~/ 2),
+              )
+            : await ui.instantiateImageCodec(bytes);
         return (await codec.getNextFrame()).image;
       } catch (_) {
         return null;
       }
     }
 
-    final results = await Future.wait([
-      load('assets/worlds/alef_hero.webp'),
-      load('assets/dungeon/sage.webp'),
-      load('assets/dungeon/bug.webp'),
-      load('assets/dungeon/wisp.webp'),
-      load('assets/worlds/synapse_today.webp'),
-      load('assets/shared_centuries/rome.webp'),
-      load('assets/worlds/canada_rockies.webp'),
-      load('assets/worlds/alef_caves.webp'),
-    ]);
-    if (!mounted) return;
-    _art
-      ..hero = results[0]
-      ..sage = results[1]
-      ..bug = results[2]
-      ..wisp = results[3];
-    for (final (i, w) in World.values.indexed) {
-      final img = results[4 + i];
-      if (img != null) _art.portals[w] = img;
+    void put(Future<ui.Image?> image, void Function(ui.Image) set) {
+      image.then((img) {
+        if (img == null) return;
+        if (!mounted) return img.dispose();
+        set(img);
+        _frame.ping();
+      });
     }
-    _frame.ping();
 
-    // The effect pictures.
+    // The stone for every biome: colour at half size, to match its relief.
+    for (final biome in ['hub', for (final w in World.values) w.name]) {
+      for (final part in ['floor', 'wall']) {
+        final key = '${biome}_$part';
+        put(
+          load('assets/dungeon/env/$key.webp', half: true),
+          (i) => _art.env[key] = i,
+        );
+        put(
+          load('assets/dungeon/env/${key}_h.webp'),
+          (i) => _art.env['${key}_h'] = i,
+        );
+      }
+    }
     for (final name in Vfx.names) {
-      final img = await load('assets/dungeon/vfx/$name.webp');
-      if (!mounted) return;
-      if (img != null) _art.vfx.images[name] = img;
+      put(
+        load('assets/dungeon/vfx/$name.webp'),
+        (i) => _art.vfx.images[name] = i,
+      );
+    }
+    put(load('assets/worlds/alef_hero.webp'), (i) => _art.hero = i);
+    put(load('assets/dungeon/sage.webp'), (i) => _art.sage = i);
+    put(load('assets/dungeon/bug.webp'), (i) => _art.bug = i);
+    put(load('assets/dungeon/wisp.webp'), (i) => _art.wisp = i);
+    for (final (w, asset) in const [
+      (World.synapse, 'assets/worlds/synapse_today.webp'),
+      (World.centuries, 'assets/shared_centuries/rome.webp'),
+      (World.canada, 'assets/worlds/canada_rockies.webp'),
+      (World.alef, 'assets/worlds/alef_caves.webp'),
+    ]) {
+      put(load(asset), (i) => _art.portals[w] = i);
     }
 
     // The rendered furniture.
@@ -458,36 +499,30 @@ class DungeonSectionState extends State<DungeonSection>
         await rootBundle.loadString('assets/dungeon/props/props.json'),
       ) as Map<String, dynamic>;
       for (final e in meta.entries) {
-        final img = await load('assets/dungeon/props/${e.key}.webp');
-        if (!mounted) return;
-        if (img == null) continue;
         final m = e.value as Map<String, dynamic>;
         final pivot = (m['pivot'] as List).cast<num>();
-        _art.props[e.key] = PropSprite(
-          img,
-          Offset(pivot[0].toDouble(), pivot[1].toDouble()),
-          (m['meters_per_px'] as num).toDouble(),
-        );
+        Future<void> prop() async {
+          final (img, glow) = await (
+            load('assets/dungeon/props/${e.key}.webp'),
+            m['glow'] == true
+                ? load('assets/dungeon/props/${e.key}_glow.webp')
+                : Future<ui.Image?>.value(),
+          ).wait;
+          if (img == null || !mounted) return;
+          _art.props[e.key] = PropSprite(
+            img,
+            Offset(pivot[0].toDouble(), pivot[1].toDouble()),
+            (m['meters_per_px'] as num).toDouble(),
+            glow: glow,
+          );
+          _frame.ping();
+        }
+
+        prop();
       }
     } catch (_) {
       // The drawn shapes stand in.
     }
-    _frame.ping();
-
-    // The stone for every biome. The static layer is redrawn as each set
-    // arrives; until then the drawn tiles stand in.
-    final env = [
-      'top',
-      'hub_floor',
-      'hub_wall',
-      for (final w in World.values) ...['${w.name}_floor', '${w.name}_wall'],
-    ];
-    for (final key in env) {
-      final img = await load('assets/dungeon/env/$key.webp');
-      if (!mounted) return;
-      if (img != null) _art.env[key] = img;
-    }
-    _frame.ping();
   }
 
   // Running ---------------------------------------------------------------------
@@ -519,7 +554,50 @@ class DungeonSectionState extends State<DungeonSection>
   Size get _viewTiles => Size(_view.width / _tile, _view.height / _tile);
 
   void _syncView() {
+    if (_view != Size.zero) _tile = tileFor(_view, hub: engine.map.isHub);
     if (_view != Size.zero) engine.follow(_viewTiles, 0);
+  }
+
+  /// Leaves the title screen and hands over the controls.
+  void start() => _start();
+
+  void _start() {
+    if (!_intro || _touch) return;
+    setState(() => _intro = false);
+    _controlsUntil = _uiTime + 14;
+    widget.onStart?.call();
+    widget.focusNode.requestFocus();
+    _wake();
+  }
+
+  /// The line of controls shows for a while after the game starts, and
+  /// whenever a realm begins; after that it only clutters the view.
+  double _controlsUntil = 0;
+
+  /// When the lit world first appeared.
+  double? _litAt;
+
+  /// The hub's portal or crystal under a point in the playfield, if any:
+  /// they can simply be clicked.
+  Prop? _clickable(Offset local) {
+    if (!engine.map.isHub) return null;
+    final at = local / _tile + engine.camera;
+    for (final prop in engine.map.props) {
+      if (prop.kind != PropKind.portal && prop.kind != PropKind.crystal) {
+        continue;
+      }
+      if ((at - Offset(prop.at.x + 0.5, prop.at.y + 0.05)).distance < 0.95) {
+        return prop;
+      }
+    }
+    return null;
+  }
+
+  bool _overProp = false;
+
+  void _openProp(Prop prop) {
+    final w = prop.world;
+    _showPopup(w == null ? widget.onSave : () => widget.onEnterWorld(w));
   }
 
   void _syncPaused() {
@@ -538,6 +616,7 @@ class DungeonSectionState extends State<DungeonSection>
         ? 1 / 60
         : ((elapsed - _last!).inMicroseconds / 1e6).clamp(0.0, 0.05);
     _last = elapsed;
+    WorldShade.pace(dt);
     if (_lab) dt *= _labSpeed;
     _uiTime += dt;
 
@@ -553,12 +632,10 @@ class DungeonSectionState extends State<DungeonSection>
       if (room != Room.corridor && room != _room) {
         _room = room;
         final s = stringsOf(context);
-        final w = worldOfRoom(room);
-        _showBanner(
-          kicker: w != null ? s.worldNumber(w.index + 1) : null,
-          title: w != null ? s.worldName(w) : s.roomName(room.name),
-          color: w != null ? _hud.world(w) : _hud.coin,
-        );
+        // The alcoves have their names over the door and a card beside it.
+        if (room == Room.undercroft) {
+          _showBanner(title: s.roomName(room.name), color: _hud.coin);
+        }
         setState(() {});
       }
     }
@@ -568,10 +645,19 @@ class DungeonSectionState extends State<DungeonSection>
     }
 
     if (_flash != null) {
-      _flashT += dt;
+      // Once the level has changed, stay at the flash's height until the new
+      // one has been lit, but never for long.
+      if (_flashT < 0.36 || WorldShade.lit || _flashHeld > 1.2) {
+        _flashT += dt;
+      } else {
+        _flashHeld += dt;
+      }
       if (_flashT >= 0.3 && _afterFlash != null) {
         final after = _afterFlash!;
         _afterFlash = null;
+        _flashHeld = 0;
+        // Nothing to wait for where the shader never loads.
+        WorldShade.lit = !WorldShade.loaded;
         after();
       }
       if (_flashT > 0.75) setState(() => _flash = null);
@@ -650,6 +736,7 @@ class DungeonSectionState extends State<DungeonSection>
           title: s.worldName(w),
           color: color,
         );
+        _controlsUntil = _uiTime + 9;
       });
       _wake();
       if (_lab && _labWorld == w) _playLabScene();
@@ -750,6 +837,7 @@ class DungeonSectionState extends State<DungeonSection>
     final choices = run.rollBoons();
     if (choices.isEmpty) return;
     setState(() {
+      _banner = null;
       _boonChoice = choices;
       _syncPaused();
     });
@@ -766,11 +854,22 @@ class DungeonSectionState extends State<DungeonSection>
     _wake();
   }
 
+  /// Freezes the fight while a window opened from the header covers it.
+  void covered(bool on) {
+    if (!mounted || _popupOpen == on) return;
+    setState(() {
+      _popupOpen = on;
+      _syncPaused();
+    });
+    if (!on) _wake();
+  }
+
   /// Opens a window over the game and keeps the fight frozen until it is
   /// closed. [open] shows the window and completes when it is dismissed.
   Future<void> _showPopup(Future<void> Function() open) async {
     if (_popupOpen) return;
     setState(() {
+      _banner = null;
       _popupOpen = true;
       _syncPaused();
     });
@@ -989,6 +1088,29 @@ class DungeonSectionState extends State<DungeonSection>
     };
 
     if (event is KeyDownEvent) {
+      if (_intro && !_touch) {
+        // Tab walks the title screen's buttons and Enter presses them. Any
+        // other key, with nothing picked, starts the game.
+        if (!node.hasPrimaryFocus ||
+            k == LogicalKeyboardKey.tab ||
+            k == LogicalKeyboardKey.escape ||
+            HardwareKeyboard.instance.isControlPressed ||
+            HardwareKeyboard.instance.isMetaPressed ||
+            HardwareKeyboard.instance.isAltPressed) {
+          return KeyEventResult.ignored;
+        }
+        _start();
+      }
+      if (k == LogicalKeyboardKey.keyV &&
+          engine.map.isHub &&
+          _talk == null &&
+          !_popupOpen) {
+        final near = engine.nearby;
+        if (near?.kind == PropKind.portal) {
+          _openProp(near!);
+          return KeyEventResult.handled;
+        }
+      }
       if (k == LogicalKeyboardKey.escape) {
         if (_talk != null) {
           setState(() {
@@ -1097,6 +1219,12 @@ class DungeonSectionState extends State<DungeonSection>
       return;
     }
     if (_paused || _results != null || _boonChoice != null) return;
+    final prop = _clickable(e.localPosition);
+    if (prop != null && (e.buttons & kPrimaryButton) != 0) {
+      _openProp(prop);
+      return;
+    }
+    if (_intro) return _start();
     if ((e.buttons & kSecondaryButton) != 0) {
       _aimAt(e.localPosition);
       engine.bash();
@@ -1114,8 +1242,10 @@ class DungeonSectionState extends State<DungeonSection>
   // Build -------------------------------------------------------------------------
 
   /// The tile size for a viewport: big on desktop, smaller on a phone.
-  static double tileFor(Size view) =>
-      math.min(view.height / 12, view.width / 13).clamp(44.0, 72.0);
+  /// The hall is fitted across the window, so all four portals are in view.
+  static double tileFor(Size view, {bool hub = false}) => math
+      .min(view.height / 12, view.width / (hub ? 21.4 : 13))
+      .clamp(44.0, 72.0);
 
   @override
   Widget build(BuildContext context) {
@@ -1139,7 +1269,6 @@ class DungeonSectionState extends State<DungeonSection>
           final size = box.biggest;
           if (size != _view) {
             _view = size;
-            _tile = tileFor(size);
             _syncView();
           }
           final overlayOpen =
@@ -1156,13 +1285,23 @@ class DungeonSectionState extends State<DungeonSection>
                 Positioned.fill(
                   child: ExcludeSemantics(
                     child: MouseRegion(
-                      cursor: !touch && _focused && !overlayOpen
+                      cursor:
+                          !touch &&
+                              _focused &&
+                              !overlayOpen &&
+                              !_intro &&
+                              !_overProp
                           ? SystemMouseCursors.precise
                           : SystemMouseCursors.click,
                       onHover: touch
                           ? null
                           : (e) {
-                              if (!overlayOpen) _aimAt(e.localPosition);
+                              if (overlayOpen) return;
+                              _aimAt(e.localPosition);
+                              final over = _clickable(e.localPosition) != null;
+                              if (over != _overProp) {
+                                setState(() => _overProp = over);
+                              }
                             },
                       onExit: touch ? null : (_) => engine.aimAt(null),
                       child: Listener(
@@ -1198,226 +1337,225 @@ class DungeonSectionState extends State<DungeonSection>
                     ),
                   ),
                 ),
-                if (touch)
+                // A curtain until the lit hall is ready, rather than a flash
+                // of the plain one; it lifts regardless after a moment.
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: ListenableBuilder(
+                      listenable: _frame,
+                      builder: (context, _) {
+                        if (_litAt == null &&
+                            (WorldShade.shown || _uiTime > 2.5)) {
+                          _litAt = _uiTime;
+                        }
+                        final since = _litAt;
+                        final k = since == null
+                            ? 1.0
+                            : 1 - ((_uiTime - since) / 0.9).clamp(0.0, 1.0);
+                        return k <= 0
+                            ? const SizedBox.shrink()
+                            : ColoredBox(
+                                color: Color.fromRGBO(6, 4, 9, _motion ? k : 0),
+                              );
+                      },
+                    ),
+                  ),
+                ),
+                if (_intro || touch)
                   Positioned.fill(
-                    child: Container(
-                      color: const Color(0xAA050409),
-                      alignment: Alignment.center,
-                      child: SingleChildScrollView(
-                        padding: const EdgeInsets.all(20),
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 420),
-                          child: GamePanel(
-                            glow: p.coin,
-                            padding: const EdgeInsets.all(20),
+                    child: IntroOverlay(
+                      touch: touch,
+                      onPlay: _start,
+                      onProjects: () => _showPopup(widget.onProjects),
+                      onContact: () => _showPopup(widget.onSave),
+                    ),
+                  ),
+                // The HUD's own type is already large; big system text grows it
+                // only as far as it still fits beside the fight.
+                if (!touch && !_intro)
+                  Positioned.fill(
+                    child: MediaQuery.withClampedTextScaling(
+                      maxScaleFactor: 1.25,
+                      child: Stack(
+                        children: [
+                          Positioned.fill(
+                            child: ListenableBuilder(
+                              listenable: _frame,
+                              builder: (context, _) => Stack(
+                                children: [
+                                  ?_prompt(context),
+                                  ?_bannerOverlay(context),
+                                  ?_bossBar(context),
+                                ],
+                              ),
+                            ),
+                          ),
+                          Positioned(
+                            left: 18,
+                            bottom: 16,
                             child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(
-                                  Icons.computer_rounded,
-                                  size: 36,
-                                  color: p.coin,
-                                ),
-                                const SizedBox(height: 12),
-                                Text(
-                                  s.desktopOnlyTitle,
-                                  textAlign: TextAlign.center,
-                                  style: displayStyle(
-                                    size: 20,
-                                    color: Colors.white,
+                                ListenableBuilder(
+                                  listenable: _frame,
+                                  builder: (context, _) => HeroStatus(
+                                    room: _room,
+                                    engine: engine,
+                                    clearedCount: _cleared.length,
                                   ),
                                 ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  s.desktopOnlyBody,
-                                  textAlign: TextAlign.center,
-                                  style: bodyStyle(
-                                    size: 14.5,
-                                    color: p.dim,
-                                    height: 1.5,
+                                if (!overlayOpen) ...[
+                                  const SizedBox(height: 8),
+                                  ClassSelector(
+                                    selected: _heroClass,
+                                    onSelect: _selectClass,
                                   ),
-                                ),
+                                ],
                               ],
                             ),
                           ),
-                        ),
-                      ),
-                    ),
-                  ),
-                if (!touch) ...[
-                  Positioned.fill(
-                    child: ListenableBuilder(
-                      listenable: _frame,
-                      builder: (context, _) => Stack(
-                        children: [
-                          ?_prompt(context),
-                          ?_bannerOverlay(context),
-                          ?_bossBar(context),
-                        ],
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    left: 20,
-                    top: 20,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        ListenableBuilder(
-                          listenable: _frame,
-                          builder: (context, _) => _QuestCard(
-                            room: _room,
-                            engine: engine,
-                            clearedCount: _cleared.length,
+                          Positioned(
+                            right: 18,
+                            bottom: 16,
+                            child: RealmMinimap(engine: engine, frame: _frame),
                           ),
-                        ),
-                        if (!overlayOpen) ...[
-                          const SizedBox(height: 8),
-                          ConstrainedBox(
-                            constraints: BoxConstraints(
-                              maxWidth: math.max(220.0, size.width - 200),
+                          if (!engine.map.isHub && _results == null)
+                            Positioned(
+                              right: 18,
+                              top: 16,
+                              child: PauseButton(
+                                onPressed: () {
+                                  setState(() {
+                                    _paused = !_paused;
+                                    _syncPaused();
+                                  });
+                                },
+                              ),
                             ),
-                            child: _ClassSelector(
-                              selected: _heroClass,
-                              onSelect: _selectClass,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  Positioned(
-                    right: 20,
-                    top: 20,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        _Minimap(engine: engine, frame: _frame),
-                        if (!engine.map.isHub && _results == null) ...[
-                          const SizedBox(height: 8),
-                          _PauseButton(
-                            onPressed: () {
-                              setState(() {
-                                _paused = !_paused;
-                                _syncPaused();
-                              });
-                            },
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  if (!overlayOpen)
-                    Positioned(
-                      left: 16,
-                      right: 16,
-                      bottom: 14,
-                      child: IgnorePointer(
-                        child: Center(
-                          child: ListenableBuilder(
-                            listenable: _frame,
-                            builder: (context, _) =>
-                                _AbilityBar(engine: engine),
-                          ),
-                        ),
-                      ),
-                    ),
-                  if (!_focused && !overlayOpen)
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      bottom: 92,
-                      child: IgnorePointer(
-                        child: Center(
-                          child: Blink(
-                            period: 1600,
-                            child: _Chip(
-                              text: '▶  ${s.dungeonClickToPlay}',
-                              color: p.coin,
-                              big: true,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  if (engine.dead)
-                    Positioned.fill(
-                      child: IgnorePointer(
-                        child: Container(
-                          color: const Color(0x9910040A),
-                          alignment: Alignment.center,
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                s.dungeonFell,
-                                style: displayStyle(
-                                  size: 38,
-                                  color: p.danger,
-                                  letterSpacing: 3,
+                          if (!overlayOpen)
+                            Positioned(
+                              left: 236,
+                              right: 236,
+                              bottom: 16,
+                              child: IgnorePointer(
+                                child: Center(
+                                  child: ListenableBuilder(
+                                    listenable: _frame,
+                                    builder: (context, _) => AbilityBar(
+                                      engine: engine,
+                                      showControls: _uiTime < _controlsUntil,
+                                    ),
+                                  ),
                                 ),
                               ),
-                              const SizedBox(height: 8),
-                              Text(
-                                s.dungeonFellHint,
-                                style: bodyStyle(size: 15, color: p.ink),
+                            ),
+                          if (!_focused && !overlayOpen)
+                            Positioned(
+                              left: 0,
+                              right: 0,
+                              bottom: 118,
+                              child: IgnorePointer(
+                                child: Center(
+                                  child: Blink(
+                                    period: 1600,
+                                    child: HudChip(
+                                      text: '▶  ${s.dungeonClickToPlay}',
+                                      color: p.coin,
+                                      big: true,
+                                    ),
+                                  ),
+                                ),
                               ),
-                            ],
-                          ),
-                        ),
+                            ),
+                          if (engine.dead)
+                            Positioned.fill(
+                              child: IgnorePointer(
+                                child: Container(
+                                  color: const Color(0x9910040A),
+                                  alignment: Alignment.center,
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        s.dungeonFell,
+                                        style: displayStyle(
+                                          size: 38,
+                                          color: p.danger,
+                                          letterSpacing: 3,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        s.dungeonFellHint,
+                                        style: bodyStyle(
+                                          size: 15,
+                                          color: p.ink,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          if (_talk != null)
+                            Positioned(
+                              left: 0,
+                              right: 0,
+                              bottom: 22,
+                              child: Center(child: _dialogue(context, _talk!)),
+                            ),
+                          if (_paused && engine.map.realm != null)
+                            Positioned.fill(
+                              child: PauseOverlay(
+                                world: engine.map.realm!,
+                                onResume: () {
+                                  setState(() {
+                                    _paused = false;
+                                    _syncPaused();
+                                  });
+                                  widget.focusNode.requestFocus();
+                                },
+                                onLeave: () => _flashThen(
+                                  p.world(engine.map.realm!),
+                                  () => _returnToHub(near: engine.map.realm!),
+                                ),
+                                onSkip: () => _finishRealm(
+                                  engine.map.realm!,
+                                  goToProject: true,
+                                ),
+                              ),
+                            ),
+                          if (_boonChoice != null)
+                            Positioned.fill(
+                              child: BoonPicker(
+                                choices: _boonChoice!,
+                                stacks: engine.player.stacks,
+                                onPick: _pickBoon,
+                              ),
+                            ),
+                          if (_results != null)
+                            Positioned.fill(
+                              child: RealmRewardCard(
+                                world: _results!.world,
+                                elapsed: _results!.elapsed,
+                                kills: _results!.kills,
+                                hits: _results!.hits,
+                                unlockedNext: _results!.unlockedNext,
+                                onViewProject: () => _finishRealm(
+                                  _results!.world,
+                                  goToProject: true,
+                                ),
+                                onReturnHub: () => _finishRealm(
+                                  _results!.world,
+                                  goToProject: false,
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
                     ),
-                  if (_talk != null)
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      bottom: 22,
-                      child: Center(child: _dialogue(context, _talk!)),
-                    ),
-                  if (_paused && engine.map.realm != null)
-                    Positioned.fill(
-                      child: _PauseOverlay(
-                        world: engine.map.realm!,
-                        onResume: () {
-                          setState(() {
-                            _paused = false;
-                            _syncPaused();
-                          });
-                          widget.focusNode.requestFocus();
-                        },
-                        onLeave: () => _flashThen(
-                          p.world(engine.map.realm!),
-                          () => _returnToHub(near: engine.map.realm!),
-                        ),
-                        onSkip: () =>
-                            _finishRealm(engine.map.realm!, goToProject: true),
-                      ),
-                    ),
-                  if (_boonChoice != null)
-                    Positioned.fill(
-                      child: BoonPicker(
-                        choices: _boonChoice!,
-                        stacks: engine.player.stacks,
-                        onPick: _pickBoon,
-                      ),
-                    ),
-                  if (_results != null)
-                    Positioned.fill(
-                      child: RealmRewardCard(
-                        world: _results!.world,
-                        elapsed: _results!.elapsed,
-                        kills: _results!.kills,
-                        hits: _results!.hits,
-                        unlockedNext: _results!.unlockedNext,
-                        onViewProject: () =>
-                            _finishRealm(_results!.world, goToProject: true),
-                        onReturnHub: () =>
-                            _finishRealm(_results!.world, goToProject: false),
-                      ),
-                    ),
-                ],
+                  ),
                 Positioned.fill(
                   child: IgnorePointer(
                     child: AnimatedOpacity(
@@ -1464,6 +1602,7 @@ class DungeonSectionState extends State<DungeonSection>
   Widget? _prompt(BuildContext context) {
     if (_talk != null ||
         _paused ||
+        _popupOpen ||
         _results != null ||
         _boonChoice != null ||
         engine.dead ||
@@ -1527,8 +1666,8 @@ class DungeonSectionState extends State<DungeonSection>
     final blurb = prop.world != null && engine.map.isHub && !sealed
         ? s.worldBlurb(prop.world!)
         : null;
-    final need = (blurb != null ? 190.0 : 110.0) * (w < 250 ? 1.15 : 1);
-    final card = _PromptCard(
+    final project = prop.kind == PropKind.portal && engine.map.isHub;
+    final card = PromptCard(
       key: const ValueKey('dungeon-prompt'),
       name: name,
       kind: kind,
@@ -1536,44 +1675,25 @@ class DungeonSectionState extends State<DungeonSection>
       verb: verb,
       color: color,
       locked: sealed,
+      alternative: project ? s.viewProject : null,
+      onAlternative: () => _openProp(prop),
       onTap: () {
         widget.focusNode.requestFocus();
         engine.interact();
         _wake();
       },
     );
-    double clampX(double v) =>
-        v.clamp(8.0, math.max(8.0, _view.width - w - 8)).toDouble();
-    double clampY(double v) =>
-        v.clamp(8.0, math.max(8.0, _view.height - need - 8)).toDouble();
-
-    if (y >= need + 8) {
-      return Positioned(
-        left: clampX(x - w / 2),
-        bottom: (_view.height - y)
-            .clamp(8.0, math.max(8.0, _view.height - need - 8))
-            .toDouble(),
-        width: w,
+    return Positioned.fill(
+      child: CustomSingleChildLayout(
+        delegate: PromptPlacement(
+          prop: Offset(x, (prop.at.y + 0.3 - engine.camera.dy) * _tile),
+          top: y,
+          below: (engine.player.y + 1.15 - engine.camera.dy) * _tile,
+          side: _tile * 0.95,
+          width: w,
+        ),
         child: card,
-      );
-    }
-    final middle = (prop.at.y + 0.3 - engine.camera.dy) * _tile;
-    final right = x + _tile * 0.95;
-    final leftSide = x - _tile * 0.95 - w;
-    if (right + w <= _view.width - 8 || leftSide >= 8) {
-      return Positioned(
-        left: clampX(right + w <= _view.width - 8 ? right : leftSide),
-        top: clampY(middle - need / 2),
-        width: w,
-        child: card,
-      );
-    }
-    final below = (engine.player.y + 1.15 - engine.camera.dy) * _tile;
-    return Positioned(
-      left: clampX(x - w / 2),
-      top: clampY(below),
-      width: w,
-      child: card,
+      ),
     );
   }
 
@@ -1593,33 +1713,13 @@ class DungeonSectionState extends State<DungeonSection>
       top: 20,
       child: IgnorePointer(
         child: Center(
-          child: Container(
-            width: math.min(340.0, _view.width - 420).clamp(180.0, 340.0),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            decoration: BoxDecoration(
-              color: const Color(0xD90B0910),
-              border: Border.all(color: color.withValues(alpha: 0.7)),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  s.bossName(w).toUpperCase(),
-                  style: hudStyle(size: 11, color: color, letterSpacing: 2),
-                ),
-                const SizedBox(height: 6),
-                ClipRect(
-                  child: Container(
-                    height: 8,
-                    color: const Color(0xFF201B29),
-                    alignment: Alignment.centerLeft,
-                    child: FractionallySizedBox(
-                      widthFactor: frac,
-                      child: Container(color: color),
-                    ),
-                  ),
-                ),
-              ],
+          child: SizedBox(
+            width: math.min(460.0, _view.width - 420).clamp(200.0, 460.0),
+            child: BossBar(
+              name: s.bossName(w),
+              color: color,
+              fraction: frac,
+              enraged: frac <= 0.5,
             ),
           ),
         ),
@@ -1642,7 +1742,7 @@ class DungeonSectionState extends State<DungeonSection>
     return Positioned(
       left: 24,
       right: 24,
-      top: _view.height * 0.2,
+      top: _view.height * 0.09,
       child: IgnorePointer(
         child: Opacity(
           opacity: op,
@@ -1659,7 +1759,7 @@ class DungeonSectionState extends State<DungeonSection>
                 b.title,
                 textAlign: TextAlign.center,
                 style: displayStyle(
-                  size: isPhone(context) ? 28 : 44,
+                  size: isPhone(context) ? 24 : 34,
                   color: Colors.white,
                   shadows: [
                     Shadow(
@@ -1830,721 +1930,6 @@ class DungeonSectionState extends State<DungeonSection>
                     ),
                   ],
                 ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// HUD pieces ----------------------------------------------------------------------
-
-class _Chip extends StatelessWidget {
-  const _Chip({required this.text, required this.color, this.big = false});
-
-  final String text;
-  final Color color;
-  final bool big;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: EdgeInsets.symmetric(
-        horizontal: big ? 18 : 12,
-        vertical: big ? 10 : 7,
-      ),
-      decoration: BoxDecoration(
-        color: const Color(0xCC0B0910),
-        border: Border.all(color: color.withValues(alpha: 0.45)),
-      ),
-      child: Text(
-        text,
-        style: hudStyle(size: big ? 13 : 11, color: color, letterSpacing: 1.2),
-      ),
-    );
-  }
-}
-
-class _QuestCard extends StatelessWidget {
-  const _QuestCard({
-    required this.room,
-    required this.engine,
-    required this.clearedCount,
-  });
-
-  final Room room;
-  final DungeonEngine engine;
-  final int clearedCount;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = _hud;
-    final s = stringsOf(context);
-    final realm = engine.map.realm;
-    final w = realm ?? worldOfRoom(room);
-    final color = w != null ? p.world(w) : p.coin;
-    final name = w != null ? s.worldName(w) : s.roomName(room.name);
-    Widget line(IconData icon, String text, bool done) => Padding(
-      padding: const EdgeInsets.only(top: 6),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            done ? Icons.check_circle : icon,
-            size: 15,
-            color: done ? p.mint : p.dim,
-          ),
-          const SizedBox(width: 8),
-          Text(
-            text,
-            style: bodyStyle(size: 13.5, color: done ? p.mint : p.ink),
-          ),
-        ],
-      ),
-    );
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 12, 18, 14),
-      decoration: BoxDecoration(
-        color: const Color(0xD90B0910),
-        border: Border(left: BorderSide(color: color, width: 3)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            name.toUpperCase(),
-            style: hudStyle(size: 12, color: color, letterSpacing: 2),
-          ),
-          const SizedBox(height: 6),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (var i = 0; i < engine.player.maxHp; i++)
-                Padding(
-                  padding: const EdgeInsets.only(right: 3),
-                  child: Icon(
-                    i < engine.player.hp
-                        ? Icons.favorite
-                        : Icons.favorite_border,
-                    size: 15,
-                    color: i < engine.player.hp ? p.pink : p.dim,
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                s.levelLabel(engine.player.level),
-                style: hudStyle(size: 11, color: p.coin, letterSpacing: 1),
-              ),
-              const SizedBox(width: 8),
-              SizedBox(
-                width: 84,
-                height: 6,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF241F2E),
-                    border: Border.all(color: p.coin.withValues(alpha: 0.5)),
-                  ),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: FractionallySizedBox(
-                      widthFactor: engine.player.xpFraction,
-                      child: ColoredBox(color: p.coin),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          if (engine.player.boons.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final MapEntry(key: b, value: n)
-                    in engine.player.boons.entries)
-                  Tooltip(
-                    message: '${s.boonName(b)} · ${s.boonRank(n)}',
-                    child: Container(
-                      margin: const EdgeInsets.only(right: 4),
-                      padding: const EdgeInsets.fromLTRB(4, 2, 5, 2),
-                      decoration: BoxDecoration(
-                        color: boonColor(b).withValues(alpha: 0.14),
-                        border: Border.all(
-                          color: boonColor(b).withValues(alpha: 0.6),
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(boonIcon(b), size: 12, color: boonColor(b)),
-                          if (n > 1) ...[
-                            const SizedBox(width: 2),
-                            Text(
-                              '$n',
-                              style: hudStyle(size: 10, color: boonColor(b)),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ],
-          if (engine.map.isHub) ...[
-            line(
-              Icons.shield_outlined,
-              s.dungeonRealms(clearedCount, World.values.length),
-              clearedCount == World.values.length,
-            ),
-            line(
-              Icons.bug_report_outlined,
-              s.dungeonBugs(engine.bugsSquashed, engine.bugsTotal),
-              engine.bugsSquashed == engine.bugsTotal,
-            ),
-            line(
-              Icons.toll_outlined,
-              s.dungeonCoins(engine.coinsFound, engine.coinsTotal),
-              engine.hubCoinsDone,
-            ),
-          ] else ...[
-            line(
-              Icons.door_front_door_outlined,
-              s.chambersDone(engine.chambersCleared, engine.chamberCount),
-              engine.realmCleared,
-            ),
-            if (engine.active >= 0)
-              line(
-                Icons.warning_amber_rounded,
-                s.enemiesLeft(engine.enemiesLeft),
-                false,
-              )
-            else if (engine.realmCleared)
-              line(Icons.auto_awesome, s.realmClearedTitle, true),
-            if (engine.streak >= 2)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(
-                  s.comboStreak(engine.streak).toUpperCase(),
-                  style: hudStyle(size: 11, color: p.coin, letterSpacing: 1.5),
-                ),
-              ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _Minimap extends StatelessWidget {
-  const _Minimap({required this.engine, required this.frame});
-
-  final DungeonEngine engine;
-  final Listenable frame;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = _hud;
-    final map = engine.map;
-    final scale = math.min(168.0 / map.width, 132.0 / map.height);
-    final width = map.width * scale;
-    final height = map.height * scale;
-    return ExcludeSemantics(
-      child: Container(
-        padding: const EdgeInsets.all(6),
-        decoration: BoxDecoration(
-          color: const Color(0xD90B0910),
-          border: Border.all(color: p.edge.withValues(alpha: 0.5)),
-        ),
-        child: SizedBox(
-          width: width,
-          height: height,
-          child: CustomPaint(
-            painter: MinimapPainter(engine: engine, palette: p, repaint: frame),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _PauseButton extends StatelessWidget {
-  const _PauseButton({required this.onPressed});
-
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = _hud;
-    return Semantics(
-      button: true,
-      label: stringsOf(context).pausedTitle,
-      child: GestureDetector(
-        onTap: onPressed,
-        child: MouseRegion(
-          cursor: SystemMouseCursors.click,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: BoxDecoration(
-              color: const Color(0xD90B0910),
-              border: Border.all(color: p.edge.withValues(alpha: 0.5)),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.pause_rounded, size: 15, color: p.ink),
-                const SizedBox(width: 6),
-                Text('ESC', style: hudStyle(size: 10, color: p.dim)),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-Color _classAccent(HeroClass c) => switch (c) {
-  HeroClass.vanguard => const Color(0xFFFFD878),
-  HeroClass.arcanist => const Color(0xFF9CD4FF),
-  HeroClass.shadow => const Color(0xFFDE8BFF),
-};
-
-class _ClassSelector extends StatelessWidget {
-  const _ClassSelector({required this.selected, required this.onSelect});
-
-  final HeroClass selected;
-  final ValueChanged<HeroClass> onSelect;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = _hud;
-    final s = stringsOf(context);
-    return Wrap(
-      spacing: 6,
-      runSpacing: 6,
-      children: [
-        for (final c in HeroClass.values)
-          _ClassPill(
-            key: ValueKey('class-${c.name}'),
-            index: c.index + 1,
-            label: s.heroClassName(c),
-            color: _classAccent(c),
-            active: selected == c,
-            dim: p.dim,
-            edge: p.edge,
-            onTap: () => onSelect(c),
-          ),
-      ],
-    );
-  }
-}
-
-class _ClassPill extends StatelessWidget {
-  const _ClassPill({
-    super.key,
-    required this.index,
-    required this.label,
-    required this.color,
-    required this.active,
-    required this.dim,
-    required this.edge,
-    required this.onTap,
-  });
-
-  final int index;
-  final String label;
-  final Color color;
-  final bool active;
-  final Color dim;
-  final Color edge;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-          decoration: BoxDecoration(
-            color: active
-                ? color.withValues(alpha: 0.18)
-                : const Color(0xD90B0910),
-            border: Border.all(
-              color: (active ? color : edge).withValues(
-                alpha: active ? 0.95 : 0.45,
-              ),
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                decoration: BoxDecoration(
-                  border: Border.all(
-                    color: (active ? color : dim).withValues(alpha: 0.7),
-                  ),
-                  color: color.withValues(alpha: active ? 0.25 : 0.06),
-                ),
-                child: Text(
-                  '$index',
-                  style: hudStyle(
-                    size: 9,
-                    color: active ? color : dim,
-                    letterSpacing: 0.5,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 6),
-              Text(
-                label.toUpperCase(),
-                style: hudStyle(
-                  size: 9.5,
-                  color: active ? Colors.white : dim,
-                  letterSpacing: 1.1,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _AbilityBar extends StatelessWidget {
-  const _AbilityBar({required this.engine});
-
-  final DungeonEngine engine;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = _hud;
-    final s = stringsOf(context);
-    final h = engine.player;
-    final cls = h.heroClass;
-    final accent = _classAccent(cls);
-    final dashMax = engine.activeDashCooldown;
-    final bashMax = engine.activeBashCooldown;
-    final dashReady = 1 - (h.dashCd / dashMax).clamp(0.0, 1.0);
-    final bashReady = 1 - (h.bashCd / bashMax).clamp(0.0, 1.0);
-    final novaReady = (h.charge / 100).clamp(0.0, 1.0);
-    final activeCombo = (h.attacking || h.comboWindow > 0) ? h.combo + 1 : 0;
-
-    Widget slot({
-      required String keyLabel,
-      required String name,
-      required double fill,
-      required Color color,
-      required bool lit,
-      String? status,
-      int? comboStep,
-    }) {
-      return Container(
-        constraints: const BoxConstraints(minWidth: 96),
-        padding: const EdgeInsets.fromLTRB(9, 6, 9, 7),
-        decoration: BoxDecoration(
-          color: const Color(0xD90B0910),
-          border: Border.all(
-            color: (lit ? color : p.edge).withValues(alpha: lit ? 0.95 : 0.4),
-          ),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 5,
-                    vertical: 1,
-                  ),
-                  decoration: BoxDecoration(
-                    border: Border.all(color: color.withValues(alpha: 0.7)),
-                    color: color.withValues(alpha: lit ? 0.25 : 0.08),
-                  ),
-                  child: Text(
-                    keyLabel,
-                    style: hudStyle(size: 9.5, color: color, letterSpacing: 1),
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  name,
-                  style: bodyStyle(
-                    size: 12,
-                    color: lit ? Colors.white : p.dim,
-                    weight: FontWeight.w500,
-                  ),
-                ),
-                if (status != null) ...[
-                  const SizedBox(width: 6),
-                  Text(
-                    status,
-                    style: hudStyle(
-                      size: 9,
-                      color: lit ? color : p.dim,
-                      letterSpacing: 0.6,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-            const SizedBox(height: 5),
-            if (comboStep != null)
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (var i = 1; i <= 3; i++) ...[
-                    if (i > 1) const SizedBox(width: 3),
-                    Container(
-                      width: 26,
-                      height: 3,
-                      color: i <= comboStep ? color : const Color(0xFF221D2B),
-                    ),
-                  ],
-                ],
-              )
-            else
-              SizedBox(
-                width: 84,
-                height: 3,
-                child: Stack(
-                  children: [
-                    Container(color: const Color(0xFF221D2B)),
-                    FractionallySizedBox(
-                      widthFactor: fill.clamp(0.0, 1.0),
-                      child: Container(
-                        color: lit ? color : color.withValues(alpha: 0.5),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-          ],
-        ),
-      );
-    }
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Wrap(
-          spacing: 8,
-          runSpacing: 6,
-          alignment: WrapAlignment.center,
-          children: [
-            slot(
-              keyLabel: 'LMB',
-              name: s.primaryAbility(cls),
-              fill: h.attacking ? 1.0 : (h.comboWindow > 0 ? 0.65 : 1.0),
-              color: accent,
-              lit: activeCombo > 0,
-              status: activeCombo > 0 ? '$activeCombo/3' : null,
-              comboStep: activeCombo,
-            ),
-            slot(
-              keyLabel: 'SPACE',
-              name: s.dashAbility(cls),
-              fill: dashReady,
-              color: const Color(0xFFBFE3FF),
-              lit: dashReady >= 1,
-              status: h.dashCd > 0.05
-                  ? '${h.dashCd.toStringAsFixed(1)}s'
-                  : null,
-            ),
-            slot(
-              keyLabel: 'RMB/F',
-              name: s.secondaryAbility(cls),
-              fill: bashReady,
-              color: cls == HeroClass.vanguard
-                  ? const Color(0xFF9FD8FF)
-                  : accent,
-              lit: bashReady >= 1,
-              status: h.bashCd > 0.05
-                  ? '${h.bashCd.toStringAsFixed(1)}s'
-                  : null,
-            ),
-            slot(
-              keyLabel: 'Q',
-              name: s.ultAbility(cls),
-              fill: novaReady,
-              color: p.coin,
-              lit: novaReady >= 1,
-              status: '${h.charge.round().clamp(0, 100)}%',
-            ),
-          ],
-        ),
-        const SizedBox(height: 6),
-        _Chip(text: s.dungeonControls, color: p.dim),
-      ],
-    );
-  }
-}
-
-class _PauseOverlay extends StatelessWidget {
-  const _PauseOverlay({
-    required this.world,
-    required this.onResume,
-    required this.onLeave,
-    required this.onSkip,
-  });
-
-  final World world;
-  final VoidCallback onResume;
-  final VoidCallback onLeave;
-  final VoidCallback onSkip;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = _hud;
-    final s = stringsOf(context);
-    final c = p.world(world);
-    return Container(
-      color: const Color(0xB3050409),
-      alignment: Alignment.center,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 360),
-        child: GamePanel(
-          glow: c,
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Eyebrow(s.worldName(world), color: c),
-              const SizedBox(height: 6),
-              Text(
-                s.pausedTitle,
-                style: displayStyle(size: 28, color: Colors.white),
-              ),
-              const SizedBox(height: 20),
-              GameButton(
-                label: s.pauseResume,
-                icon: Icons.play_arrow_rounded,
-                color: c,
-                onPressed: onResume,
-              ),
-              const SizedBox(height: 10),
-              GameButton(
-                label: s.pauseLeave,
-                icon: Icons.door_back_door_outlined,
-                color: p.dim,
-                onPressed: onLeave,
-              ),
-              const SizedBox(height: 10),
-              GameButton(
-                label: s.pauseSkip,
-                icon: Icons.fast_forward_rounded,
-                color: p.coin,
-                onPressed: onSkip,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _PromptCard extends StatelessWidget {
-  const _PromptCard({
-    super.key,
-    required this.name,
-    required this.kind,
-    required this.verb,
-    required this.color,
-    required this.onTap,
-    this.blurb,
-    this.locked = false,
-  });
-
-  final String name;
-  final String kind;
-  final String? blurb;
-  final String verb;
-  final Color color;
-  final VoidCallback onTap;
-  final bool locked;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = _hud;
-    return GestureDetector(
-      onTap: onTap,
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-          decoration: BoxDecoration(
-            color: const Color(0xF00E0C14),
-            border: Border.all(color: color.withValues(alpha: 0.8)),
-            boxShadow: [
-              BoxShadow(color: color.withValues(alpha: 0.35), blurRadius: 24),
-            ],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(name, style: displayStyle(size: 18, color: Colors.white)),
-              const SizedBox(height: 2),
-              Text(
-                kind,
-                style: bodyStyle(
-                  size: 12.5,
-                  color: color,
-                  weight: FontWeight.w600,
-                ),
-              ),
-              if (blurb != null) ...[
-                const SizedBox(height: 6),
-                Text(
-                  blurb!,
-                  style: bodyStyle(size: 12.5, color: p.dim, height: 1.4),
-                ),
-              ],
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 7,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      border: Border.all(color: color),
-                      color: color.withValues(alpha: 0.15),
-                    ),
-                    child: locked
-                        ? Icon(Icons.lock_outline, size: 12, color: color)
-                        : Text('E', style: hudStyle(size: 11, color: color)),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      verb.toUpperCase(),
-                      style: hudStyle(
-                        size: 11,
-                        color: Colors.white,
-                        letterSpacing: 1.5,
-                      ),
-                    ),
-                  ),
-                ],
               ),
             ],
           ),

@@ -43,9 +43,25 @@ class Strings {
       : 'Welder turned software engineer. I build apps, games and tools '
             'that people actually use.';
 
-  String get pressStart => _fr ? 'APPUIE SUR START' : 'PRESS START';
   String get skipGame => _fr ? 'Voir les projets' : 'See the projects';
-  String get pressStartHint => _fr ? 'ou appuie sur Entrée' : 'or press Enter';
+  String get introPlay => _fr ? 'Entrer dans le donjon' : 'Enter the dungeon';
+  String get introHint => _fr
+      ? "N'importe quelle touche lance le jeu. Clique sur un portail pour ouvrir son projet."
+      : 'Any key starts the game. Click a portal to open its project.';
+  String get contactMe => _fr ? 'Me joindre' : 'Get in touch';
+
+  // Projects gallery -------------------------------------------------------
+
+  String get navProjects => _fr ? 'Projets' : 'Projects';
+  String get galleryTitle => _fr
+      ? 'Quatre produits, du début à la fin.'
+      : 'Four products, start to finish.';
+  String get gallerySub => _fr
+      ? 'Chacun conçu, testé et mis en ligne par moi. Ouvre un projet pour les '
+            'détails, ou joue à son mini-jeu.'
+      : 'Each one designed, tested and launched by me. Open a project for the '
+            'details, or play its mini-game.';
+  String get playMiniGame => _fr ? 'Jouer au mini-jeu' : 'Play the mini-game';
 
   // Player card -------------------------------------------------------------
 
@@ -131,6 +147,7 @@ class Strings {
   String roomName(String key) => switch (key) {
     'hall' => _fr ? 'La grande salle' : 'The Great Hall',
     'shrine' => _fr ? 'Le sanctuaire' : 'The Save Shrine',
+    'undercroft' => _fr ? 'La crypte' : 'The Undercroft',
     _ => _fr ? 'Les couloirs' : 'The Corridors',
   };
   String dungeonBugs(int n, int total) =>
@@ -461,6 +478,27 @@ class Strings {
           'Kayak on the Lachine Canal',
           'Québec City food tour',
         ];
+  String synDay(int n, int total) => _fr ? 'JOUR $n/$total' : 'DAY $n/$total';
+  String get synNextDay => _fr ? 'Jour suivant' : 'Next day';
+  String get synReplay => _fr ? 'Recommencer' : 'Start over';
+  String get synTaps => _fr ? 'Changements' : 'Changes';
+
+  /// More departures, for the busier days of the mini-game.
+  List<String> get synMoreDepartures => _fr
+      ? const [
+          'Autobus vers la chute Montmorency',
+          'Baleines à Tadoussac',
+          'Dîner à la cabane à sucre',
+          'Coucher de soleil sur le mont Royal',
+          'Vélo sur la Route verte',
+        ]
+      : const [
+          'Bus to Montmorency Falls',
+          'Whale watching in Tadoussac',
+          'Sugar shack lunch',
+          'Mount Royal at sunset',
+          'Cycling the Route Verte',
+        ];
   List<String> get synLoot => _fr
       ? const [
           'IA privée avec Synapse Bridge (Tauri) ou Ollama',
@@ -499,14 +537,27 @@ class Strings {
   String get scGameTitle =>
       _fr ? 'MINI-JEU · SAUT DANS LE TEMPS' : 'MINI-GAME · TIME WARP';
   String get scGameHint => _fr
-      ? 'Saute à travers les huit époques.'
-      : 'Warp through all eight eras.';
+      ? 'Saute à travers les huit époques, puis remets-les en ordre.'
+      : 'Warp through all eight eras, then put them in order.';
   String scSeen(int n) => _fr ? '$n/8 ÉPOQUES VUES' : '$n/8 ERAS SEEN';
   String get scAiNote =>
       _fr ? 'Illustrations générées par IA' : 'AI illustrations';
   String get scPrevious => _fr ? 'Époque précédente' : 'Previous era';
   String get scNext => _fr ? 'Époque suivante' : 'Next era';
   String scEraButton(int n) => _fr ? 'Aller à l\'époque $n' : 'Go to era $n';
+
+  String get scExplore => _fr ? 'Explorer' : 'Explore';
+  String get scOrder => _fr ? 'Remettre en ordre' : 'Put in order';
+  String get scOrderHint => _fr
+      ? 'Touche les époques de la plus ancienne à la plus récente.'
+      : 'Tap the eras from the oldest to the most recent.';
+  String get scOrderWrong => _fr
+      ? 'Pas encore : une autre vient avant.'
+      : 'Not yet: another one comes first.';
+  String scOrderWon(int misses) => _fr
+      ? (misses == 0 ? 'SANS FAUTE !' : 'CHRONOLOGIE RÉTABLIE !')
+      : (misses == 0 ? 'FLAWLESS!' : 'TIMELINE RESTORED!');
+  String get scShuffle => _fr ? 'Nouveau mélange' : 'Shuffle again';
 
   List<({String title, String date})> get scEras => _fr
       ? const [
@@ -602,10 +653,11 @@ class Strings {
   String get acGameTitle =>
       _fr ? "MINI-JEU · D'UN OCÉAN À L'AUTRE" : 'MINI-GAME · COAST TO COAST';
   String get acGameHint => _fr
-      ? 'Maintiens GAZ (ou la flèche →) pour rouler de Victoria à '
-            "St. John's et tamponner chaque province."
-      : "Hold GAS (or the → key) to drive from Victoria to St. John's and "
-            'stamp every province.';
+      ? "Roule de Victoria à St. John's : dirige avec ← → (ou touche un côté "
+            "de l'image), prends des photos et évite les orignaux."
+      : "Drive from Victoria to St. John's: steer with ← → (or press a side "
+            'of the picture), take photos and mind the moose.';
+  String get acStart => _fr ? '← → POUR PARTIR' : '← → TO SET OFF';
   String get acGas => _fr ? 'GAZ' : 'GAS';
   String get acAgain => _fr ? 'ENCORE' : 'AGAIN';
   String get acArrived =>

@@ -19,7 +19,7 @@ class Vfx {
     'flame',
     'blood',
     'scorch',
-    'macro',
+    'noise',
   ];
 
   final Map<String, ui.Image> images = {};

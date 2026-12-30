@@ -28,6 +28,7 @@ void main() {
 
           final mobile = size.width < 600;
           for (final label in [
+            'Projects',
             'Synapse OS',
             'Shared Centuries',
             'Across Canada',
