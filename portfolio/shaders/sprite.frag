@@ -29,6 +29,7 @@ uniform vec4 uFlash;     // rgb: flash colour, a: amount
 uniform vec4 uOutline;   // rgb: outline colour, a: opacity
 uniform vec4 uBurn;      // rgb: burning edge colour, a: how far gone (0 whole)
 uniform vec4 uAmbient;   // rgb: room colour, a: how much it tints
+uniform vec4 uLit;       // rgb: light where it stands, a: how much it counts
 uniform sampler2D uImage;
 
 out vec4 fragColor;
@@ -109,6 +110,9 @@ void main() {
     );
     float facing = -dot(g, L);
     col *= 1.0 + uKeyColor.a * clamp(facing, -0.7, 1.0) * uKey.z;
+
+    // The room's light, a little stronger on the side that faces the lamp.
+    col *= mix(vec3(1.0), uLit.rgb * (1.0 + 0.25 * clamp(facing, -0.6, 1.0)), uLit.a);
 
     // Feet in their own shadow.
     col *= mix(0.62, 1.0, smoothstep(0.0, 0.2, up));

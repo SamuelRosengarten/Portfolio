@@ -1,12 +1,15 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../game/game_state.dart';
 import '../i18n/app_language.dart';
 import '../i18n/strings.dart';
 import '../theme/palette.dart';
 import '../widgets/arcade.dart';
+import '../widgets/stage_fx.dart';
+import 'projects_gallery.dart' show kStacks;
 import 'world_layout.dart';
 
 /// World 4: Alef Delve. The mini-game is one fight from the real game: name
@@ -26,14 +29,7 @@ class AlefWorld extends StatelessWidget {
       gameHint: s.adQuestion,
       game: const LetterBattle(),
       loot: s.adLoot,
-      stack: const [
-        'Swift',
-        'SwiftUI',
-        'WidgetKit',
-        'Speech',
-        'XcodeGen',
-        'XCTest',
-      ],
+      stack: kStacks[World.alef]!,
       footer: LevelNote(s.adPlatform, icon: Icons.phone_iphone),
     );
   }
@@ -82,7 +78,20 @@ class LetterBattle extends StatefulWidget {
   State<LetterBattle> createState() => _LetterBattleState();
 }
 
-class _LetterBattleState extends State<LetterBattle> {
+class _LetterBattleState extends State<LetterBattle>
+    with SingleTickerProviderStateMixin {
+  late final StageFx _fx = StageFx(this);
+
+  /// Where the two fighters' hearts are on the stage.
+  static const _heroAt = Offset(0.24, 0.62);
+  static const _shadeAt = Offset(0.78, 0.55);
+
+  @override
+  void dispose() {
+    _fx.dispose();
+    super.dispose();
+  }
+
   late final math.Random _rng = math.Random(widget.seed);
   int _hp = LetterBattle.shadeHp;
   int _hearts = LetterBattle.hearts;
@@ -116,6 +125,8 @@ class _LetterBattleState extends State<LetterBattle> {
   void _pick(int i) {
     if (_phase != _Phase.fighting) return;
     final s = stringsOf(context);
+    final right = i == _answer;
+    final glyph = kLetters[_answer].glyph;
     setState(() {
       if (i == _answer) {
         _combo++;
@@ -134,9 +145,39 @@ class _LetterBattleState extends State<LetterBattle> {
       }
       if (_phase == _Phase.fighting) _next();
     });
+    _fx.still = reduceMotion(context);
+    if (right) {
+      _fx.shoot(
+        _heroAt,
+        _shadeAt,
+        _combo >= 3 ? const Color(0xFFFF7A2C) : const Color(0xFFFFC35A),
+        glyph: glyph,
+      );
+    } else {
+      _fx.shoot(_shadeAt, _heroAt, const Color(0xFF7A6CFF));
+    }
     if (_phase == _Phase.won) {
       GameScope.read(context).unlock(Achievement.scribe);
+      final p = paletteOf(context);
+      _fx.confetti([p.coin, p.pink, p.cyan, p.world(World.alef)]);
     }
+  }
+
+  static final _digits = [
+    LogicalKeyboardKey.digit1,
+    LogicalKeyboardKey.digit2,
+    LogicalKeyboardKey.digit3,
+    LogicalKeyboardKey.digit4,
+  ];
+
+  /// 1 to 4 answer, once anything in the game has the focus.
+  KeyEventResult _onKey(FocusNode node, KeyEvent e) {
+    final n = _digits.indexOf(e.logicalKey);
+    if (e is! KeyDownEvent || n < 0 || _phase != _Phase.fighting) {
+      return KeyEventResult.ignored;
+    }
+    _pick(_options[n]);
+    return KeyEventResult.handled;
   }
 
   void _restart() => setState(() {
@@ -157,7 +198,8 @@ class _LetterBattleState extends State<LetterBattle> {
     final shake = motion ? const Duration(milliseconds: 420) : Duration.zero;
 
     final stage = Container(
-      decoration: BoxDecoration(border: Border.all(color: p.edge, width: 3)),
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(8)),
       child: AspectRatio(
         aspectRatio: 16 / 10,
         child: LayoutBuilder(
@@ -306,6 +348,11 @@ class _LetterBattleState extends State<LetterBattle> {
                   ),
                 ),
               ),
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: CustomPaint(painter: StageFxPainter(_fx)),
+                ),
+              ),
               if (_phase != _Phase.fighting)
                 Center(
                   child: Container(
@@ -338,8 +385,11 @@ class _LetterBattleState extends State<LetterBattle> {
     final question = Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFFF6EBD2),
-        border: Border.all(color: c, width: 3),
+        gradient: const LinearGradient(
+          colors: [Color(0xFFF9F0DB), Color(0xFFE9D8B2)],
+        ),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: c, width: 2),
       ),
       child: Row(
         children: [
@@ -373,63 +423,66 @@ class _LetterBattleState extends State<LetterBattle> {
       ),
     );
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        stage,
-        const SizedBox(height: 12),
-        if (_phase == _Phase.fighting) question,
-        const SizedBox(height: 12),
-        if (_phase == _Phase.fighting)
-          LayoutBuilder(
-            builder: (context, box) {
-              final w = (box.maxWidth - 10) / 2;
-              return Wrap(
-                spacing: 10,
-                runSpacing: 6,
-                children: [
-                  for (final o in _options)
-                    SizedBox(
-                      width: w,
-                      child: GameButton(
-                        key: ValueKey(
-                          o == _answer ? 'option-correct' : 'option-$o',
+    return Focus(
+      onKeyEvent: _onKey,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          stage,
+          const SizedBox(height: 12),
+          if (_phase == _Phase.fighting) question,
+          const SizedBox(height: 12),
+          if (_phase == _Phase.fighting)
+            LayoutBuilder(
+              builder: (context, box) {
+                final w = (box.maxWidth - 10) / 2;
+                return Wrap(
+                  spacing: 10,
+                  runSpacing: 6,
+                  children: [
+                    for (final o in _options)
+                      SizedBox(
+                        width: w,
+                        child: GameButton(
+                          key: ValueKey(
+                            o == _answer ? 'option-correct' : 'option-$o',
+                          ),
+                          label: _name(kLetters[o]),
+                          semanticLabel: s.adOption(_name(kLetters[o])),
+                          color: p.panel,
+                          onPressed: () => _pick(o),
                         ),
-                        label: _name(kLetters[o]),
-                        semanticLabel: s.adOption(_name(kLetters[o])),
-                        color: p.panel,
-                        onPressed: () => _pick(o),
                       ),
-                    ),
-                ],
-              );
-            },
-          )
-        else
-          Align(
-            alignment: Alignment.centerLeft,
-            child: GameButton(
-              label: s.adAgain,
-              icon: Icons.replay,
-              color: c,
-              onPressed: _restart,
-            ),
-          ),
-        if (_feedback != null) ...[
-          const SizedBox(height: 10),
-          Semantics(
-            liveRegion: true,
-            child: Text(
-              _feedback!,
-              style: hudStyle(
-                size: 12,
-                color: _lastRight ? p.mint : p.danger,
-                height: 1.6,
+                  ],
+                );
+              },
+            )
+          else
+            Align(
+              alignment: Alignment.centerLeft,
+              child: GameButton(
+                label: s.adAgain,
+                icon: Icons.replay,
+                color: c,
+                onPressed: _restart,
               ),
             ),
-          ),
+          if (_feedback != null) ...[
+            const SizedBox(height: 10),
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                _feedback!,
+                style: hudStyle(
+                  size: 12,
+                  color: _lastRight ? p.mint : p.danger,
+                  height: 1.6,
+                ),
+              ),
+            ),
+          ],
         ],
-      ],
+      ),
     );
   }
 }

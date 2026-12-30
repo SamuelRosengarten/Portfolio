@@ -14,9 +14,11 @@ import '../widgets/site_header.dart';
 import 'about_section.dart' show PlayerCardWindow;
 import 'contact_section.dart';
 import 'popups.dart';
+import 'projects_gallery.dart';
 import 'world_alef.dart';
 import 'world_canada.dart';
 import 'world_centuries.dart';
+import 'world_layout.dart' show OpenAtGame;
 import 'world_synapse.dart';
 
 /// The whole page is the game: a pinned HUD above the dungeon, filling the
@@ -38,6 +40,7 @@ class _HomeState extends State<Home> {
   final _active = ValueNotifier(SiteSection.dungeon);
   final _burst = ValueNotifier(0);
   final _dungeonFocus = FocusNode(debugLabel: 'dungeon');
+  final _dungeon = GlobalKey<DungeonSectionState>();
 
   static const _code = [
     LogicalKeyboardKey.arrowUp,
@@ -92,21 +95,22 @@ class _HomeState extends State<Home> {
 
   /// Opens a window over the game and waits for it to close. Only one at a
   /// time, and the game takes the keyboard back afterwards.
-  Future<void> _window(
+  Future<T?> _window<T>(
     SiteSection section,
     Widget child,
     Color accent,
     String label,
   ) async {
-    if (_windowOpen || !mounted) return;
+    if (_windowOpen || !mounted) return null;
     _windowOpen = true;
+    _dungeon.currentState?.covered(true);
     _active.value = section;
     final game = GameScope.read(context);
     final world = worldOf(section);
     if (world != null) game.visit(world);
     if (section == SiteSection.contact) game.unlock(Achievement.savePoint);
     try {
-      await showGameWindow(
+      return await showGameWindow<T>(
         context,
         child: child,
         accent: accent,
@@ -115,26 +119,53 @@ class _HomeState extends State<Home> {
     } finally {
       _windowOpen = false;
       if (mounted) {
+        _dungeon.currentState?.covered(false);
         _active.value = SiteSection.dungeon;
         _dungeonFocus.requestFocus();
       }
     }
   }
 
-  Future<void> _openWorld(World w) {
+  /// Opens a project; with [play], scrolled to its mini-game.
+  Future<void> _openWorld(World w, {bool play = false}) {
     final p = paletteOf(context);
     final s = stringsOf(context);
-    return _window(sectionOf(w), switch (w) {
-      World.synapse => const SynapseWorld(),
-      World.centuries => const CenturiesWorld(),
-      World.canada => const CanadaWorld(),
-      World.alef => const AlefWorld(),
-    }, p.world(w), s.worldName(w));
+    return _window<void>(
+      sectionOf(w),
+      OpenAtGame(
+        play: play,
+        child: switch (w) {
+          World.synapse => const SynapseWorld(),
+          World.centuries => const CenturiesWorld(),
+          World.canada => const CanadaWorld(),
+          World.alef => const AlefWorld(),
+        },
+      ),
+      p.world(w),
+      s.worldName(w),
+    );
+  }
+
+  /// The gallery, and whatever is opened from it. Closing a project comes
+  /// back here; closing the gallery goes back to the game.
+  Future<void> _openGallery() async {
+    final color = paletteOf(context).coin;
+    final label = stringsOf(context).navProjects;
+    while (mounted) {
+      final pick = await _window<GalleryPick>(
+        SiteSection.projects,
+        const ProjectsGallery(),
+        color,
+        label,
+      );
+      if (pick == null || !mounted) return;
+      await _openWorld(pick.world, play: pick.play);
+    }
   }
 
   Future<void> _openContact() {
     final p = paletteOf(context);
-    return _window(
+    return _window<void>(
       SiteSection.contact,
       const ContactSection(),
       p.pink,
@@ -149,14 +180,17 @@ class _HomeState extends State<Home> {
     switch (section) {
       case SiteSection.contact:
         return _openContact();
+      case SiteSection.projects:
+        return _openGallery();
       case SiteSection.about:
-        return _window(
+        return _window<void>(
           section,
           const PlayerCardWindow(),
           p.coin,
           navLabel(languageOf(context), section),
         );
       default:
+        _dungeon.currentState?.start();
         _dungeonFocus.requestFocus();
         return Future.value();
     }
@@ -177,9 +211,14 @@ class _HomeState extends State<Home> {
                   builder: (context, constraints) => ViewportHeight(
                     height: constraints.maxHeight,
                     child: DungeonSection(
+                      key: _dungeon,
                       focusNode: _dungeonFocus,
                       onEnterWorld: _openWorld,
                       onSave: _openContact,
+                      onProjects: _openGallery,
+                      onStart: () =>
+                          GameScope.read(context)
+                              .unlock(Achievement.pressStart),
                     ),
                   ),
                 ),

@@ -8,6 +8,7 @@ import 'package:portfolio/dungeon/dungeon_map.dart';
 import 'package:portfolio/dungeon/dungeon_view.dart';
 import 'package:portfolio/main.dart';
 import 'package:portfolio/pages/contact_section.dart';
+import 'package:portfolio/pages/world_alef.dart';
 import 'package:portfolio/pages/world_synapse.dart';
 import 'package:portfolio/theme/palette.dart';
 
@@ -37,10 +38,18 @@ void main() {
     await tester.pumpWidget(const MyApp());
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 800));
+    // Leave the title screen, where there is a game to play.
+    final play = find.byKey(const ValueKey('intro-play'));
+    if (play.evaluate().isNotEmpty) {
+      await tester.tap(play);
+      await tester.pump();
+    }
     return tester.state<DungeonSectionState>(find.byType(DungeonSection));
   }
 
-  testWidgets('the game is the whole page and has the keyboard', (tester) async {
+  testWidgets('the game is the whole page and has the keyboard', (
+    tester,
+  ) async {
     desktop(tester);
     final dungeon = await start(tester);
     expect(FocusManager.instance.primaryFocus?.debugLabel, 'dungeon');
@@ -147,6 +156,68 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.keyE);
     await _frames(tester, 6);
     expect(dungeon.engine.map.isHub, isTrue);
+  });
+
+  testWidgets('V opens the project at a portal, even a sealed one', (
+    tester,
+  ) async {
+    desktop(tester);
+    final dungeon = await start(tester);
+    final portal = dungeon.engine.map.portalOf(World.alef);
+    _place(dungeon.engine, portal.at.x + 0.5, portal.at.y + 1.35);
+    await _frames(tester, 2);
+    expect(find.text('VIEW THE PROJECT'), findsOneWidget);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyV);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(AlefWorld), findsOneWidget);
+    expect(dungeon.engine.paused, isTrue);
+
+    await tester.tap(find.byTooltip('Close').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(dungeon.engine.paused, isFalse);
+    expect(dungeon.engine.map.isHub, isTrue);
+  });
+
+  testWidgets('a window opened from the header freezes the fight', (
+    tester,
+  ) async {
+    desktop(tester);
+    final dungeon = await start(tester);
+    expect(dungeon.engine.paused, isFalse);
+    await tester.tap(find.text('Projects').first);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(dungeon.engine.paused, isTrue);
+    await tester.tap(find.byTooltip('Close').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(dungeon.engine.paused, isFalse);
+  });
+
+  testWidgets('clicking a portal opens its project', (tester) async {
+    desktop(tester);
+    final dungeon = await start(tester);
+    final box = tester.getRect(find.byType(DungeonSection));
+    final tile = DungeonSectionState.tileFor(box.size, hub: true);
+    final e = dungeon.engine;
+    for (final (w, type) in [
+      (World.synapse, SynapseWorld),
+      (World.alef, AlefWorld),
+    ]) {
+      final at = e.map.portalOf(w).at;
+      await tester.tapAt(
+        box.topLeft + (Offset(at.x + 0.5, at.y + 0.05) - e.camera) * tile,
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byType(type), findsOneWidget, reason: '$w');
+      await tester.tap(find.byTooltip('Close').last);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+    }
   });
 
   testWidgets('the sage talks, page by page', (tester) async {
@@ -261,6 +332,9 @@ void main() {
     addTearDown(tester.view.reset);
     await start(tester);
     expect(find.text('Best played on a computer'), findsOneWidget);
+    // There is no game to start, so nothing offers to.
+    expect(find.byKey(const ValueKey('intro-play')), findsNothing);
+    expect(find.byKey(const ValueKey('intro-projects')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

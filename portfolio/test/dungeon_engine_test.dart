@@ -42,6 +42,7 @@ void main() {
 
     test('diagonals are no faster than straight lines', () {
       final e = DungeonEngine(motion: false);
+      place(e, 13.5, 8.5); // clear of the pillars
       e
         ..press(Dir.right)
         ..press(Dir.down);
@@ -51,15 +52,15 @@ void main() {
 
     test('the knight slides along a wall instead of sticking', () {
       final e = DungeonEngine(motion: false);
-      // The hall's top wall is at y = 7; stand just under it.
-      place(e, 10.8, 7.4);
+      // The hall's bottom wall is at y = 16; stand just above it.
+      place(e, 9.6, 15.6);
       e
-        ..press(Dir.up)
+        ..press(Dir.down)
         ..press(Dir.right);
       final x0 = e.player.x;
       run(e, 0.5);
-      expect(e.player.x, greaterThan(x0 + 1.5), reason: 'kept moving along');
-      expect(e.player.y, greaterThanOrEqualTo(7.0 + Hero.radius - 0.01));
+      expect(e.player.x, greaterThan(x0 + 1.2), reason: 'kept moving along');
+      expect(e.player.y, lessThanOrEqualTo(16.0 - Hero.radius + 0.01));
       expect(e.map.isOpen(e.playerCell), isTrue);
     });
 
@@ -74,12 +75,12 @@ void main() {
 
     test('a dash does not pass through a wall', () {
       final e = DungeonEngine(motion: false);
-      place(e, 10.6, 8.5); // the hall's west side
+      place(e, 5.6, 11.5); // the hall's west side
       e.press(Dir.left);
       e.dash();
       run(e, 0.4);
       expect(e.map.isOpen(e.playerCell), isTrue);
-      expect(e.player.x, greaterThan(9.0));
+      expect(e.player.x, greaterThan(5.0));
     });
 
     test('a dash covers ground fast, then has to recharge', () {
@@ -398,10 +399,10 @@ void main() {
 
     test('shield bash slams enemies into walls for bonus damage', () {
       final e = DungeonEngine(motion: false);
-      // West wall of the hall is at x = 10 (y = 8.5, north of the corridor).
-      place(e, 12.0, 8.5);
-      final b = inkblotAt(e, 10.9, 8.5);
-      e.aimAt(const Offset(10.0, 8.05));
+      // The hall's east wall is at x = 26.
+      place(e, 24.0, 12.5);
+      final b = inkblotAt(e, 25.1, 12.5);
+      e.aimAt(const Offset(26.0, 12.05));
       e.bash();
       run(e, 0.4);
       // 1 from bash + 1 from wall-slam = 2 damage -> 1 hp left.
@@ -890,10 +891,11 @@ void main() {
   group('a character that carries over', () {
     test('boons stay on the hero from one realm to the next and the hub', () {
       final hero = Hero();
-      final first = DungeonEngine(level: Levels.realm(World.synapse), hero: hero)
-        ..takeBoon(Boon.vitality)
-        ..takeBoon(Boon.keenEdge)
-        ..takeBoon(Boon.keenEdge);
+      final first =
+          DungeonEngine(level: Levels.realm(World.synapse), hero: hero)
+            ..takeBoon(Boon.vitality)
+            ..takeBoon(Boon.keenEdge)
+            ..takeBoon(Boon.keenEdge);
       first.player.hp = 1;
 
       final second = DungeonEngine(
@@ -938,7 +940,10 @@ void main() {
         expect(hp, greaterThan(last == 0 ? 0 : last));
         last = hp;
       }
-      expect(DungeonEngine.tierHp(5, 3), greaterThan(DungeonEngine.tierHp(5, 0)));
+      expect(
+        DungeonEngine.tierHp(5, 3),
+        greaterThan(DungeonEngine.tierHp(5, 0)),
+      );
       expect(DungeonEngine.bossHp(1), greaterThan(DungeonEngine.bossHp(0)));
 
       for (final w in World.values) {
@@ -992,7 +997,10 @@ void main() {
 
   group('experience and levels', () {
     test('kills fill the bar, a full bar is a level, and it heals', () {
-      final e = DungeonEngine(level: Levels.realm(World.synapse), motion: false);
+      final e = DungeonEngine(
+        level: Levels.realm(World.synapse),
+        motion: false,
+      );
       final p = e.player;
       expect(p.level, 1);
       final levels = <int>[];

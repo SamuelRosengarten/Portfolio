@@ -1,0 +1,312 @@
+<!doctype html>
+<meta charset="utf-8">
+<body style="margin:0;background:transparent">
+<script type="importmap">{"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}</script>
+<script type="module">
+// Models and renders the realm furniture. render.mjs opens this page once,
+// calls window.shoot(name, layer) for each picture and saves what comes back.
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+
+const SIZE = 512;          // canvas, px
+const PPM = 128 * 2;       // pixels per metre, twice the size the game uses
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(2);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.88;
+document.body.append(renderer.domElement);
+const pm = new THREE.PMREMGenerator(renderer);
+const env = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+
+const loader = new THREE.TextureLoader();
+const load = (url, color) => new Promise((ok) => loader.load(url, (t) => {
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 8;
+  if (color) t.colorSpace = THREE.SRGBColorSpace;
+  ok(t);
+}));
+const tex = {};
+for (const n of ['hub_floor', 'hub_wall', 'centuries_floor', 'canada_floor', 'synapse_floor', 'alef_floor', 'alef_wall']) {
+  tex[n] = await load(`/stone/${n}.webp`, true);
+  tex[n + '_h'] = await load(`/stone/${n}_h.webp`, false);
+}
+
+const rnd = ((s) => () => (s = (s * 16807) % 2147483647) / 2147483647)(4711);
+const rand = (a, b) => a + (b - a) * rnd();
+
+// Stone with its texture laid on from the three axes, so any shape can wear it.
+function stone(name, { tint = 0xffffff, scale = 1.1, rough = 0.85, bump = 1.6, metal = 0 } = {}) {
+  const m = new THREE.MeshStandardMaterial({ color: tint, roughness: rough, metalness: metal });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.tCol = { value: tex[name] };
+    sh.uniforms.tH = { value: tex[name + '_h'] };
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vP; varying vec3 vN;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = (modelMatrix * vec4(position,1.)).xyz; vN = normalize(mat3(modelMatrix) * normal);');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+        varying vec3 vP; varying vec3 vN; uniform sampler2D tCol; uniform sampler2D tH;
+        vec3 tw() { vec3 w = pow(abs(vN), vec3(5.)); return w / (w.x + w.y + w.z); }
+        vec4 tri(sampler2D t, vec3 p) { vec3 w = tw(); p *= ${scale.toFixed(3)};
+          return texture2D(t, p.zy) * w.x + texture2D(t, p.xz) * w.y + texture2D(t, p.xy) * w.z; }`)
+      .replace('#include <map_fragment>', `
+        float hh = tri(tH, vP).r;
+        diffuseColor.rgb *= tri(tCol, vP).rgb * (0.55 + 0.75 * hh);`)
+      .replace('#include <normal_fragment_maps>', `
+        float e = 0.012; float s = ${bump.toFixed(2)} * 0.02;
+        vec3 g = vec3(tri(tH, vP + vec3(e,0.,0.)).r, tri(tH, vP + vec3(0.,e,0.)).r, tri(tH, vP + vec3(0.,0.,e)).r) - hh;
+        vec3 gv = (viewMatrix * vec4(g / e * s, 0.)).xyz;
+        normal = normalize(normal - gv + normal * dot(gv, normal));`);
+  };
+  m.customProgramCacheKey = () => name + scale + bump;
+  return m;
+}
+const metal = (c, rough = 0.32) => new THREE.MeshStandardMaterial({ color: c, metalness: 1, roughness: rough });
+const paint = (c, rough = 0.8) => new THREE.MeshStandardMaterial({ color: c, roughness: rough });
+const glow = (c, k = 1) => { const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k) }); m.userData.glow = true; return m; };
+const gold = () => metal(0xe0a94a, 0.3);
+const iron = () => metal(0x2b2623, 0.55);
+
+const mesh = (g, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = !m.userData.glow; return o; };
+const box = (w, h, d, m, x, y, z, r = 0.025) => mesh(new RoundedBoxGeometry(w, h, d, 3, r), m, x, y, z);
+const cyl = (a, b, h, m, x, y, z, n = 40) => mesh(new THREE.CylinderGeometry(a, b, h, n), m, x, y, z);
+const lathe = (pts, m, n = 64) => mesh(new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), n), m);
+
+// Knocks a mesh about, so nothing looks turned on a lathe yesterday.
+function wear(o, amount, freq = 6) {
+  o.geometry = mergeVertices(o.geometry.toNonIndexed ? o.geometry : o.geometry);
+  const p = o.geometry.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const n = Math.sin(x * freq + y * 2.1) * Math.cos(z * freq - y * 1.7) + 0.5 * Math.sin(y * freq * 2.3 + x * 5);
+    const k = 1 + n * amount;
+    p.setXYZ(i, x * k, y, z * k);
+  }
+  o.geometry.computeVertexNormals();
+  return o;
+}
+function flutes(o, count, depth) {
+  const p = o.geometry.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), z = p.getZ(i), r = Math.hypot(x, z);
+    if (r < 1e-4) continue;
+    const a = Math.atan2(z, x);
+    const k = 1 - depth * Math.pow(Math.abs(Math.sin(a * count / 2)), 0.6);
+    p.setX(i, x * k); p.setZ(i, z * k);
+  }
+  o.geometry.computeVertexNormals();
+  return o;
+}
+function rock(r, m, x, y, z, sy = 0.7, seed = 1) {
+  const g = mergeVertices(new THREE.IcosahedronGeometry(r, 4).deleteAttribute('uv').deleteAttribute('normal'));
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const v = new THREE.Vector3().fromBufferAttribute(p, i).divideScalar(r);
+    let k = 1;
+    for (let f = 1; f < 4; f++) k += 0.16 / f * Math.sin(v.x * 2.7 * f + seed * 3.1) * Math.cos(v.y * 3.1 * f + seed) * Math.sin(v.z * 2.3 * f + seed * 1.7) * 2;
+    v.multiplyScalar(r * k); p.setXYZ(i, v.x, v.y * sy, v.z);
+  }
+  g.computeVertexNormals();
+  return mesh(g, m, x, y, z);
+}
+
+const snow = () => new THREE.MeshStandardMaterial({ color: 0xeef4fb, roughness: 0.7 });
+
+const models = {
+  // The hall: a fluted column on a stepped base, brass at the neck.
+hub_pillar() {
+    const g = new THREE.Group(), s = stone('canada_floor', { tint: 0xc9b8a6, scale: 0.55, bump: 0.7 });
+    g.add(box(0.92, 0.18, 0.92, s, 0, 0.09, 0), box(0.76, 0.12, 0.76, s, 0, 0.24, 0));
+    g.add(lathe([[0, .3], [.35, .3], [.37, .35], [.35, .4], [.29, .43], [.31, .48], [.28, .52], [0, .52]], s));
+    g.add(flutes(cyl(0.22, 0.265, 1.75, s, 0, 1.38, 0, 220), 16, 0.11));
+    g.add(lathe([[.24, .54], [.285, .55], [.285, .6], [.24, .61]], gold()));
+    g.add(lathe([[.21, 2.16], [.262, 2.18], [.262, 2.23], [.21, 2.25]], gold()));
+    g.add(lathe([[0, 2.24], [.22, 2.24], [.26, 2.32], [.33, 2.38], [0, 2.38]], s));
+    g.add(box(0.68, 0.1, 0.68, s, 0, 2.43, 0));
+    return g;
+  },
+  // Synapse OS: a black server monolith, signals running in its seams.
+  synapse_pillar() {
+    const g = new THREE.Group();
+    const s = stone('synapse_floor', { tint: 0x8d86b8, scale: 0.6, rough: 0.5, bump: 0.8 });
+    const body = new THREE.MeshPhysicalMaterial({ color: 0x15121f, roughness: 0.28, metalness: 0.6, clearcoat: 1, clearcoatRoughness: 0.2 });
+    const v = glow(0xa78bfa, 1.7), w = glow(0xffffff, 1.4), c = glow(0x5cc8ff, 1.4);
+    g.add(box(1.0, 0.18, 1.0, s, 0, 0.09, 0), box(0.86, 0.1, 0.86, s, 0, 0.23, 0));
+    g.add(box(0.64, 2.05, 0.64, body, 0, 1.3, 0, 0.05));
+    for (let i = 0; i < 9; i++) {
+      const y = 0.5 + i * 0.2;
+      g.add(box(0.655, 0.018, 0.655, v, 0, y, 0, 0.004));
+      for (let k = 0; k < 6; k++) if (rnd() > 0.35)
+        g.add(box(rand(0.03, 0.08), 0.03, 0.02, rnd() > 0.6 ? c : rnd() > 0.5 ? w : v, -0.24 + k * 0.095, y + 0.1, 0.325, 0.004));
+    }
+    g.add(box(0.72, 0.08, 0.72, metal(0x4a4560, 0.35), 0, 2.36, 0), box(0.26, 0.02, 0.26, v, 0, 2.41, 0, 0.005));
+    g.add(box(0.72, 0.08, 0.72, metal(0x4a4560, 0.35), 0, 0.32, 0));
+    return g;
+  },
+  // Shared Centuries: a marble column with an armillary sphere on top.
+  centuries_pillar() {
+    const g = new THREE.Group();
+    const s = stone('canada_floor', { tint: 0xf3ecdf, scale: 0.45, rough: 0.35, bump: 0.35 });
+    g.add(box(0.96, 0.16, 0.96, s, 0, 0.08, 0));
+    g.add(lathe([[0, .16], [.42, .16], [.44, .22], [.4, .28], [.32, .31], [.34, .37], [.3, .41], [0, .41]], s));
+    g.add(flutes(cyl(0.24, 0.28, 1.15, s, 0, 0.98, 0, 220), 18, 0.09));
+    g.add(lathe([[.26, .42], [.3, .43], [.3, .47], [.26, .48]], gold()), lathe([[.23, 1.5], [.28, 1.52], [.28, 1.57], [.23, 1.58]], gold()));
+    g.add(lathe([[0, 1.56], [.25, 1.56], [.36, 1.68], [.4, 1.74], [0, 1.74]], s), box(0.8, 0.09, 0.8, s, 0, 1.78, 0));
+    const a = new THREE.Group(); a.position.y = 2.16;
+    const ring = (r, t, x, y) => { const o = mesh(new THREE.TorusGeometry(r, t, 14, 90), gold()); o.rotation.set(x, y, 0); a.add(o); };
+    ring(.3, .018, 0, 0.3); ring(.3, .018, 1.5708, 0); ring(.27, .014, 0.5, 1.2); ring(.33, .02, 1.1, 0.25);
+    a.add(mesh(new THREE.SphereGeometry(0.095, 32, 20), glow(0x6fd0ff, 1.5)));
+    a.add(cyl(0.02, 0.05, 0.16, gold(), 0, -0.34, 0));
+    g.add(a);
+    return g;
+  },
+  // Across Canada: a snow-laden spruce.
+  canada_pillar() {
+    const g = new THREE.Group();
+    g.add(wear(cyl(0.07, 0.12, 0.7, paint(0x4a3222, 0.95), 0, 0.3, 0, 24), 0.06, 14));
+    const leaf = [paint(0x1d4030, 0.9), paint(0x24503a, 0.9), paint(0x173528, 0.9)];
+    const white = snow();
+    // Every bough is a flattened cone, with a cap of snow riding on it.
+    for (let tier = 0; tier < 9; tier++) {
+      const y = 0.42 + tier * 0.225, r = 0.62 * (1 - tier / 9.6) + 0.04, n = Math.max(5, Math.round(15 * (1 - tier / 11)));
+      for (let i = 0; i < n; i++) {
+        const a = (i + (tier % 2) * 0.5) / n * Math.PI * 2 + rand(-0.12, 0.12), len = r * rand(0.88, 1.1);
+        const bough = new THREE.Group();
+        const c = mesh(new THREE.ConeGeometry(0.115 * (0.55 + r), len, 7), leaf[i % 3]); c.scale.z = 0.5; c.rotation.z = -Math.PI / 2; c.position.x = len / 2;
+        const cap = mesh(new THREE.ConeGeometry(0.085 * (0.55 + r), len * 0.84, 7), white); cap.scale.z = 0.42; cap.rotation.z = -Math.PI / 2; cap.position.set(len * 0.44, 0.036, 0);
+        bough.add(c); if (rnd() > 0.12) bough.add(cap);
+        bough.position.set(0, y + rand(-0.02, 0.02), 0); bough.rotation.set(0, a, 0); bough.rotateZ(-0.42);
+        g.add(bough);
+      }
+      const core = mesh(new THREE.ConeGeometry(r * 0.55, 0.34, 14), leaf[tier % 3], 0, y + 0.06, 0); g.add(core);
+    }
+    g.add(mesh(new THREE.ConeGeometry(0.05, 0.22, 8), white, 0, 2.52, 0));
+    const drift = rock(0.42, white, 0, 0.0, 0, 0.26, 3); g.add(drift);
+    return g;
+  },
+  // Alef Delve: a leaning stele with a letter burning in it.
+  alef_pillar() {
+    const g = new THREE.Group(), s = stone('alef_wall', { tint: 0xb79a80, scale: 0.6, bump: 2.2 });
+    const slab = wear(box(0.8, 1.9, 0.4, s, 0, 1.05, 0, 0.09), 0.016, 7);
+    const top = wear(mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.4, 48), s, 0, 1.98, 0), 0.01, 7); top.rotation.x = Math.PI / 2;
+    g.add(slab, top, wear(box(1.0, 0.24, 0.72, s, 0, 0.12, 0, 0.05), 0.02, 6));
+    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 1024;
+    const c = cv.getContext('2d'); c.fillStyle = '#ffb45a'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.font = '900 430px "Times New Roman", serif'; c.fillText('א', 256, 330);
+    c.font = '700 120px "Times New Roman", serif'; c.fillText('בגד', 256, 640); c.fillText('הוז', 256, 790);
+    c.lineWidth = 12; c.strokeStyle = '#ffb45a'; c.beginPath(); c.arc(256, 300, 232, Math.PI, 0); c.lineTo(488, 980); c.lineTo(24, 980); c.closePath(); c.stroke();
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+    const m = new THREE.MeshBasicMaterial({ map: t, transparent: true, color: new THREE.Color(1.6, 1.1, 0.7) }); m.userData.glow = true;
+    g.add(mesh(new THREE.PlaneGeometry(0.68, 1.36), m, 0, 1.36, 0.222));
+    for (let i = 0; i < 5; i++) g.add(rock(rand(0.07, 0.15), s, rand(-0.5, 0.5), 0.05, rand(0.3, 0.5), 0.7, i + 2));
+    return g;
+  },
+  // A gate for the portals: dressed stone, brass bands, a gem at the crown.
+  gate() {
+    const g = new THREE.Group(), s = stone('hub_wall', { tint: 0xcfc4bb, scale: 0.9, bump: 1.6 }), R = 1.0;
+    for (let i = 0; i < 18; i++) {
+      const a = i / 18 * Math.PI * 2, big = i % 3 === 0;
+      const b = box(big ? 0.37 : 0.27, 0.335, big ? 0.42 : 0.3, s, Math.cos(a) * R, Math.sin(a) * R, 0, 0.03); b.rotation.z = a; g.add(b);
+      if (big) { const n = box(0.12, 0.12, 0.06, gold(), Math.cos(a) * R, Math.sin(a) * R, 0.21, 0.01); n.rotation.z = a + Math.PI / 4; g.add(n); }
+    }
+    for (const [r, t] of [[0.84, 0.026], [1.155, 0.02]]) { const o = mesh(new THREE.TorusGeometry(r, t, 14, 140), gold()); o.position.z = 0.15; g.add(o); }
+    return g;
+  },
+  // Set dressing.
+  synapse_rack() {
+    const g = new THREE.Group(), b = new THREE.MeshPhysicalMaterial({ color: 0x1b1826, roughness: 0.35, metalness: 0.6, clearcoat: 0.6 });
+    g.add(box(0.7, 1.15, 0.5, b, 0, 0.6, 0, 0.03));
+    for (let i = 0; i < 6; i++) {
+      g.add(box(0.6, 0.12, 0.03, metal(0x3a3550, 0.5), 0, 0.2 + i * 0.165, 0.25, 0.01));
+      for (let k = 0; k < 5; k++) if (rnd() > 0.3) g.add(box(0.045, 0.028, 0.02, glow(rnd() > 0.65 ? 0x4ade9f : rnd() > 0.5 ? 0x5cc8ff : 0xa78bfa, 1.8), -0.22 + k * 0.1, 0.2 + i * 0.165, 0.272, 0.004));
+    }
+    return g;
+  },
+  synapse_shard() {
+    const g = new THREE.Group(), s = stone('synapse_floor', { tint: 0x8d86b8 });
+    const m = new THREE.MeshPhysicalMaterial({ color: 0x8f6df5, roughness: 0.08, metalness: 0.1, clearcoat: 1, emissive: 0x3a1fa0, emissiveIntensity: 0.7 });
+    for (const [x, z, h, r, tilt] of [[0, 0, 1.0, .15, .05], [.2, .06, .62, .11, -.35], [-.19, .1, .7, .11, .32], [.05, .2, .4, .08, -.12], [-.08, -.14, .55, .09, .2]]) {
+      const o = mesh(new THREE.CylinderGeometry(r * .8, r, h, 6), m, x, h / 2, z); const tip = mesh(new THREE.ConeGeometry(r * .8, r * 1.8, 6), m, 0, h / 2 + r * .9, 0); o.add(tip); o.rotation.z = tilt; g.add(o);
+    }
+    for (let i = 0; i < 6; i++) g.add(rock(rand(.07, .15), s, rand(-.38, .38), 0.03, rand(-.1, .34), .6, i));
+    return g;
+  },
+  centuries_urn() {
+    const g = new THREE.Group(), clay = paint(0xa8593a, 0.75), dark = paint(0x2a1a18, 0.7);
+    const urn = (x, z, k) => {
+      const u = new THREE.Group();
+      u.add(lathe([[0, 0], [.1, 0], [.12, .03], [.09, .07], [.2, .26], [.24, .44], [.2, .58], [.1, .68], [.085, .78], [.13, .83], [.1, .82], [.07, .76]], clay));
+      u.add(lathe([[.215, .33], [.232, .37], [.222, .41]], dark), lathe([[.238, .46], [.236, .485]], gold()));
+      for (const s of [-1, 1]) { const h = mesh(new THREE.TorusGeometry(.1, .02, 10, 24, Math.PI), clay, s * .16, .66, 0); h.rotation.z = -s * Math.PI / 2; u.add(h); }
+      u.position.set(x, 0, z); u.scale.setScalar(k); g.add(u); };
+    urn(-.16, 0, 1.15); urn(.26, .14, .8);
+    return g;
+  },
+  centuries_books() {
+    const g = new THREE.Group(), cols = [0x5a2430, 0x23405e, 0x31503a, 0x6b4a22, 0x3a2c56]; let y = 0;
+    for (let i = 0; i < 6; i++) {
+      const h = rand(.07, .12), w = rand(.42, .56), d = rand(.3, .38), b = new THREE.Group();
+      b.add(box(w, h, d, paint(cols[i % 5], .6), 0, h / 2, 0, .012), box(w * .94, h * .72, d * .97, paint(0xe6d9bb, .9), w * .04, h / 2, .012, .005));
+      b.add(box(.02, h + .004, d + .004, gold(), -w * .3, h / 2, 0, .003), box(.02, h + .004, d + .004, gold(), -w * .12, h / 2, 0, .003));
+      b.position.set(rand(-.04, .04), y, 0); b.rotation.y = rand(-.4, .4); g.add(b); y += h;
+    }
+    const roll = cyl(.055, .055, .5, paint(0xe2cfa2, .85), .42, .055, .16); roll.rotation.set(Math.PI / 2, 0, .8); g.add(roll);
+    return g;
+  },
+  canada_inukshuk() {
+    const g = new THREE.Group(), s = stone('canada_floor', { tint: 0xaeb4bd, scale: 0.8 }), w = snow();
+    const put = (a, b, c, x, y, z, r = 0) => { const o = wear(box(a, b, c, s, x, y, z, .05), .03, 9); o.rotation.z = r; g.add(o); const t = rock(a * .4, w, x, y + b / 2, z, .16, a * 9); t.scale.z = c / a; g.add(t); };
+    put(.2, .42, .24, -.2, .21, 0, .04); put(.2, .44, .24, .2, .22, 0, -.05); put(.66, .17, .3, 0, .51, 0); put(.34, .3, .26, 0, .74, 0); put(.98, .15, .27, 0, .96, 0, .02); put(.28, .22, .24, .01, 1.15, 0);
+    g.add(rock(.5, w, 0, 0, 0, .14, 2));
+    return g;
+  },
+  canada_spruce() { const g = models.canada_pillar(); g.scale.setScalar(0.62); return g; },
+  alef_jars() {
+    const g = new THREE.Group(), s = paint(0x9a6a44, .85), d = paint(0x6f4a30, .9);
+    const jar = (x, z, k, m) => { const j = lathe([[0, 0], [.13, 0], [.2, .14], [.22, .34], [.18, .5], [.12, .56], [.14, .6], [.12, .61], [.1, .56]], m); j.position.set(x, 0, z); j.scale.setScalar(k); g.add(j); const lid = cyl(.13 * k, .14 * k, .05 * k, d, x, .62 * k, z); g.add(lid); };
+    jar(-.2, 0, 1.2, s); jar(.22, -.02, .95, d); jar(.06, .28, .7, s);
+    return g;
+  },
+  alef_ember() {
+    const g = new THREE.Group(), s = stone('alef_floor', { tint: 0x8a6f5c, scale: 0.8 });
+    for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283; g.add(rock(rand(.1, .16), s, Math.cos(a) * .36, .05, Math.sin(a) * .36, .75, i)); }
+    for (let i = 0; i < 9; i++) g.add(rock(rand(.05, .1), i % 2 ? glow(0xff6a1c, 1.8) : glow(0xffb040, 1.8), rand(-.2, .2), .05, rand(-.2, .2), .6, i));
+    return g;
+  },
+};
+
+const blackout = new THREE.MeshBasicMaterial({ color: 0x000000 });
+window.names = Object.keys(models);
+const made = {};
+window.shoot = (name, layer) => {
+  const scene = new THREE.Scene();
+  scene.environment = env;
+  scene.environmentIntensity = 0.55;
+  const g = (made[name] ??= models[name]());
+  scene.add(g);
+  const sun = new THREE.DirectionalLight(0xfff0dc, 3.6);
+  sun.position.set(-2.6, 5, 3.4); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 5; sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.02;
+  Object.assign(sun.shadow.camera, { left: -2, right: 2, top: 3, bottom: -2 });
+  scene.add(sun, new THREE.HemisphereLight(0xbfd0ff, 0x30241c, 0.55));
+  const back = new THREE.DirectionalLight(0x9fb6ff, 1.1); back.position.set(3, 2.4, -3); scene.add(back);
+  const gate = name === 'gate';
+  const w = gate ? 640 : SIZE, h = gate ? 640 : 700;
+  renderer.setSize(w, h);
+  const cam = new THREE.OrthographicCamera(-w / PPM / 2, w / PPM / 2, h / PPM / 2, -h / PPM / 2, 0.1, 50);
+  const el = gate ? 0.16 : 50 * Math.PI / 180, look = new THREE.Vector3(0, gate ? 0 : 1.1, 0);
+  cam.position.set(0, look.y + Math.sin(el) * 12, Math.cos(el) * 12); cam.lookAt(look); cam.updateMatrixWorld();
+  g.traverse((o) => { if (!o.isMesh) return; o.userData.m ??= o.material;
+    const lit = o.userData.m.userData.glow;
+    o.visible = !(lit && layer === 'base' && o.userData.m.transparent);
+    o.material = layer === 'glow' ? (lit ? o.userData.m : blackout) : (lit ? blackout : o.userData.m); });
+  renderer.setClearColor(0x000000, layer === 'glow' ? 1 : 0);
+  renderer.render(scene, cam);
+  const p = new THREE.Vector3(0, 0, 0).project(cam);
+  return { png: renderer.domElement.toDataURL('image/png'), pivot: [(p.x + 1) / 2 * w * 2, (1 - p.y) / 2 * h * 2] };
+};
+window.ready = true;
+</script>
