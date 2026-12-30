@@ -289,6 +289,7 @@ class _ButtonFace extends StatelessWidget {
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
             if (icon != null) ...[
               Icon(icon, size: compact ? 15 : 18, color: ink),
@@ -404,12 +405,14 @@ class GameLinkButton extends StatelessWidget {
     required this.uri,
     this.color,
     this.icon = Icons.open_in_new,
+    this.compact = false,
   });
 
   final String label;
   final Uri uri;
   final Color? color;
   final IconData? icon;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -423,6 +426,7 @@ class GameLinkButton extends StatelessWidget {
         pressed: false,
         highlighted: highlighted,
         icon: icon,
+        compact: compact,
       ),
     );
   }
@@ -562,6 +566,7 @@ class SectionFrame extends StatelessWidget {
     required this.child,
     this.background,
     this.backdrop,
+    this.tight = false,
   });
 
   final Widget child;
@@ -569,6 +574,9 @@ class SectionFrame extends StatelessWidget {
 
   /// Painted behind the content, edge to edge.
   final Widget? backdrop;
+
+  /// Less air above and below, for a window rather than a page.
+  final bool tight;
 
   @override
   Widget build(BuildContext context) {
@@ -580,7 +588,7 @@ class SectionFrame extends StatelessWidget {
         child: Padding(
           padding: EdgeInsets.symmetric(
             horizontal: pageGutter(width),
-            vertical: phone ? 56 : 104,
+            vertical: phone ? 44 : (tight ? 48 : 104),
           ),
           child: child,
         ),

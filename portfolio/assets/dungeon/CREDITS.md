@@ -37,6 +37,11 @@ Blender for this project, as were the gate spikes and the portal arch; the
 pillar wears Poly Haven's Large Sandstone Blocks, the spikes its Metal Plate
 and the arch its Castle Wall Slates (Rob Tuytel).
 
+The realm furniture (columns, the server monolith, spruces, inukshuk, stele,
+urns, books, jars, embers and the portal gate) was modelled and rendered for
+this project with three.js, by `tools/realm_props/`. Its stone wears the same
+textures as the floors.
+
 ## Effects (`vfx/`)
 
 Sword streaks, rings, runes, flames, blood and soot, made from noise for
@@ -57,3 +62,6 @@ Patterned Slate Tiles and Rustic Stone Wall (Dimitrios Savva), Large
 Sandstone Blocks, Large Sandstone Blocks 01, Castle Wall Slates, Rocks
 Ground 02 and Rock Ground (Rob Tuytel), Stone Tiles 02 and Old Stone Wall
 (Charlotte Baglioni).
+
+The relief maps beside each texture (`*_h.webp`) are derived from it by
+`tools/make_heights.py`; `vfx/noise.webp` comes from `tools/make_noise.py`.

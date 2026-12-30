@@ -89,5 +89,108 @@
    194.01
   ],
   "meters_per_px": 0.007823789248099695
+ },
+ "hub_pillar": {
+  "pivot": [
+   61.0,
+   238.5
+  ],
+  "meters_per_px": 0.0078125
+ },
+ "synapse_pillar": {
+  "pivot": [
+   67.0,
+   234.5
+  ],
+  "meters_per_px": 0.0078125,
+  "glow": true
+ },
+ "centuries_pillar": {
+  "pivot": [
+   64.0,
+   214.5
+  ],
+  "meters_per_px": 0.0078125,
+  "glow": true
+ },
+ "canada_pillar": {
+  "pivot": [
+   78.0,
+   218.5
+  ],
+  "meters_per_px": 0.0078125
+ },
+ "alef_pillar": {
+  "pivot": [
+   67.0,
+   218.5
+  ],
+  "meters_per_px": 0.0078125,
+  "glow": true
+ },
+ "gate": {
+  "pivot": [
+   154.0,
+   149.0
+  ],
+  "meters_per_px": 0.0078125
+ },
+ "synapse_rack": {
+  "pivot": [
+   47.0,
+   122.5
+  ],
+  "meters_per_px": 0.0078125,
+  "glow": true
+ },
+ "synapse_shard": {
+  "pivot": [
+   67.0,
+   106.5
+  ],
+  "meters_per_px": 0.0078125
+ },
+ "centuries_urn": {
+  "pivot": [
+   64.0,
+   95.5
+  ],
+  "meters_per_px": 0.0078125
+ },
+ "centuries_books": {
+  "pivot": [
+   43.0,
+   64.5
+  ],
+  "meters_per_px": 0.0078125
+ },
+ "canada_inukshuk": {
+  "pivot": [
+   67.0,
+   115.5
+  ],
+  "meters_per_px": 0.0078125
+ },
+ "canada_spruce": {
+  "pivot": [
+   49.0,
+   136.5
+  ],
+  "meters_per_px": 0.0078125
+ },
+ "alef_jars": {
+  "pivot": [
+   62.0,
+   81.5
+  ],
+  "meters_per_px": 0.0078125
+ },
+ "alef_ember": {
+  "pivot": [
+   62.0,
+   57.5
+  ],
+  "meters_per_px": 0.0078125,
+  "glow": true
  }
 }

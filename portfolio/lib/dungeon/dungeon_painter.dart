@@ -4,11 +4,15 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart' hide Hero;
 
 import '../theme/palette.dart';
+import '../widgets/arcade.dart' show hudStyle;
 import 'dungeon_engine.dart';
 import 'dungeon_map.dart';
 import 'dungeon_models.dart';
 import 'dungeon_sprites.dart';
 import 'dungeon_vfx.dart';
+import 'portal_shade.dart';
+import 'wall_banner.dart';
+import 'world_shade.dart';
 
 /// The pictures the dungeon draws with. Any of them may still be loading, in
 /// which case a simple shape stands in.
@@ -19,15 +23,12 @@ class DungeonArt {
   ui.Image? wisp;
   final Map<World, ui.Image> portals = {};
 
-  /// Scanned stone, lit and baked in Blender, keyed like 'hub_floor',
-  /// 'alef_wall' or 'top'. Each covers one metre (one tile) in
-  /// [envPxPerTile] pixels and tiles seamlessly.
+  /// Scanned stone, keyed like 'hub_floor' or 'alef_wall', with its relief
+  /// under the same name and `_h`. 128 pixels to a tile, tiling seamlessly.
   final Map<String, ui.Image> env = {};
 
   /// Sword streaks, rings, flames and the like.
   final Vfx vfx = Vfx();
-
-  static const double envPxPerTile = 256;
 
   /// Rendered models of the furniture, keyed by name ('pillar', 'chest').
   final Map<String, PropSprite> props = {};
@@ -36,9 +37,12 @@ class DungeonArt {
 /// One rendered prop: its picture, where its base sits in it, and how many
 /// metres one of its pixels covers.
 class PropSprite {
-  PropSprite(this.image, this.pivot, this.metersPerPx);
+  PropSprite(this.image, this.pivot, this.metersPerPx, {this.glow});
 
   final ui.Image image;
+
+  /// The parts that give off light, on the same crop, or null.
+  final ui.Image? glow;
   final Offset pivot;
   final double metersPerPx;
 }
@@ -54,40 +58,23 @@ class _Decor {
 
 final Map<String, List<_Decor>> _decorCache = {};
 
-/// The floor and walls never change, so they are recorded once per level,
-/// tile size and theme and replayed every frame.
-///
-/// Replaying the whole level's picture each frame repaints every stone under
-/// several blended passes, so it is also cut into [chunk]-sized squares,
-/// each painted once into an image at the screen's resolution, and only the
-/// squares in view are drawn.
+/// The plain floor and walls, drawn while the world shader and its stone are
+/// loading and wherever shaders are unavailable. Recorded once per level,
+/// tile size and theme.
 class _StaticLayer {
   _StaticLayer(this.key, this.picture);
   final String key;
   final ui.Picture picture;
 
-  static const double chunk = 512;
-
-  /// Painted squares, keyed by their column and row.
-  final Map<(int, int), ui.Image> chunks = {};
-
-  /// Device pixels per logical pixel the squares were painted at.
-  double scale = 0;
-
-  void drop() {
-    for (final i in chunks.values) {
-      i.dispose();
-    }
-    chunks.clear();
-  }
-
-  void dispose() {
-    drop();
-    picture.dispose();
-  }
+  void dispose() => picture.dispose();
 }
 
 final Map<String, _StaticLayer> _staticCache = {};
+
+/// Baked light, by level. A level is baked again when a portal in it opens;
+/// the old light stays up until the new one is ready.
+final Map<String, (String, LevelLight)> _bakedLight = {};
+final Map<String, (String, LevelLight)> _nextLight = {};
 
 /// Unit-radius (100px) pre-recorded radial pictures so `_lighting`, `_flame`,
 /// and `_projectiles` do zero `RadialGradient.createShader` allocations per
@@ -187,6 +174,16 @@ ui.Picture _getShadowPicture(int level) {
 final Map<String, ui.Picture> _vignetteCache = {};
 final Map<String, TextPainter> _popTextCache = {};
 
+bool _watchingFonts = false;
+
+/// Text laid out before its typeface arrived would keep the stand-in for
+/// good, so the cache is dropped whenever a font lands.
+void _watchFonts() {
+  if (_watchingFonts) return;
+  _watchingFonts = true;
+  PaintingBinding.instance.systemFonts.addListener(_popTextCache.clear);
+}
+
 /// The full-screen pass over the scene (see shaders/scene.frag): the
 /// darkness and every light, their glow, fog, grain, the vignette and the
 /// hurt edge in one draw. It loads once in the background; until it has,
@@ -204,7 +201,10 @@ class SceneShade {
   static late ui.UniformVec4Slot fog;
   static late ui.UniformVec4Slot lift;
   static late ui.UniformVec4Slot hurt;
+  static late ui.UniformVec4Slot level;
+  static late ui.UniformVec4Slot air;
   static ui.Image? _noise;
+  static ui.Image? _light;
 
   /// For tests: draw the old way.
   static bool enabled = true;
@@ -212,7 +212,10 @@ class SceneShade {
   static const int maxLights = 32;
 
   /// The shader with [noise] bound, or null while it loads.
-  static ui.FragmentShader? ready(ui.Image? noise) {
+  ///
+  /// [baked] is the level's baked light, which colours the fog; without it
+  /// the noise is bound in its place and `uLevel` says to ignore it.
+  static ui.FragmentShader? ready(ui.Image? noise, ui.Image? baked) {
     if (!_tried) {
       _tried = true;
       ui.FragmentProgram.fromAsset('shaders/scene.frag').then((p) {
@@ -227,7 +230,10 @@ class SceneShade {
         fog = sh.getUniformVec4('uFog');
         lift = sh.getUniformVec4('uLift');
         hurt = sh.getUniformVec4('uHurt');
+        level = sh.getUniformVec4('uLevel');
+        air = sh.getUniformVec4('uAir');
         _shader = sh;
+        ShadeNews.instance.ring();
       }, onError: (Object _) {});
     }
     final sh = _shader;
@@ -235,6 +241,11 @@ class SceneShade {
     if (!identical(_noise, noise)) {
       sh.setImageSampler(0, noise, filterQuality: FilterQuality.medium);
       _noise = noise;
+    }
+    final l = baked ?? noise;
+    if (!identical(_light, l)) {
+      sh.setImageSampler(1, l, filterQuality: FilterQuality.low);
+      _light = l;
     }
     return sh;
   }
@@ -291,7 +302,8 @@ class DungeonPainter extends CustomPainter {
     if (off.isNotEmpty) SpriteShading.enabled = !off.contains('spriteshade');
     canvas.save();
     canvas.translate(origin.dx, origin.dy);
-    if (!off.contains('static')) _drawStatic(canvas, size, origin, T);
+    _lit = false;
+    if (!off.contains('static')) _drawWorld(canvas, size, origin);
     _decals(canvas);
     _floorGlow(canvas);
     if (!off.contains('drawables')) _drawables(canvas, size, origin);
@@ -301,7 +313,7 @@ class DungeonPainter extends CustomPainter {
     // One pass for the lights, fog and vignette where the shader runs.
     final scene = off.contains('scene')
         ? null
-        : SceneShade.ready(art.vfx.images['macro']);
+        : SceneShade.ready(art.vfx.images['noise'], _baked?.light);
     if (!off.contains('light')) {
       if (scene != null) {
         _sceneShade(scene, canvas, size, origin);
@@ -310,10 +322,15 @@ class DungeonPainter extends CustomPainter {
       }
     }
     _lightShafts(canvas, size, origin);
+    if (map.isHub) _nameplates(canvas, origin);
     _bars(canvas, origin);
     _pops(canvas, origin);
     _reticle(canvas, origin);
-    if (!off.contains('grade')) _grade(canvas, size, lift: scene == null);
+    // The world shader grades itself; a blend over the whole frame costs a
+    // copy of it.
+    if (!_lit && !off.contains('grade')) {
+      _grade(canvas, size, lift: scene == null);
+    }
     if (scene == null) {
       if (!off.contains('vignette')) _vignette(canvas, size);
     }
@@ -327,9 +344,7 @@ class DungeonPainter extends CustomPainter {
   // Static layer ---------------------------------------------------------------
 
   _StaticLayer _staticLayer(double T) {
-    final key =
-        '${map.id}:${T.toStringAsFixed(2)}:${palette.dark}:${art.env.length}:'
-        '${art.vfx.images.containsKey('macro')}';
+    final key = '${map.id}:${T.toStringAsFixed(2)}:${palette.dark}';
     final cached = _staticCache[key];
     if (cached != null) return cached;
     if (_staticCache.length >= 6) {
@@ -337,92 +352,290 @@ class DungeonPainter extends CustomPainter {
     }
     final rec = ui.PictureRecorder();
     final canvas = Canvas(rec);
-    _paintStatic(canvas, T);
+    _paintDrawnFloor(canvas, T);
+    _paintWallsAndShade(canvas, T);
     final layer = _StaticLayer(key, rec.endRecording());
     _staticCache[key] = layer;
     return layer;
   }
 
-  /// The floor and walls, from painted squares where they are ready. One
-  /// square is painted a frame; the rest of the view replays the
-  /// picture until its turn comes.
-  void _drawStatic(Canvas canvas, Size size, Offset origin, double T) {
-    final layer = _staticLayer(T);
-    if (labOff.contains('chunks')) {
-      canvas.drawPicture(layer.picture);
-      return;
+  /// Whether this frame's floor came from the world shader, already lit. If
+  /// not, the scene is drawn flat and the darkness is laid over it after.
+  bool _lit = false;
+  LevelLight? _baked;
+  List<GlowLight> _moving = const [];
+
+  /// The floor and walls, lit by the world shader once it, the stone and the
+  /// level's baked light are there; until then the plain picture.
+  void _drawWorld(Canvas canvas, Size size, Offset origin) {
+    final T = tile;
+    WorldShade.load();
+    _baked = WorldShade.loaded ? _levelLight() : null;
+    final baked = _baked;
+    if (baked != null) {
+      _moving = _movingLights();
+      final p = engine.player;
+      final flick = engine.motion
+          ? 0.94 + 0.04 * math.sin(t * 11) + 0.03 * math.sin(t * 5.7)
+          : 1.0;
+      _lit = WorldShade.paint(
+        canvas,
+        view: ((-origin) & size).inflate(T),
+        map: map,
+        baked: baked,
+        stone: art.env,
+        noise: art.vfx.images['noise'],
+        tile: T,
+        time: engine.motion ? t : 0,
+        accent: _realmColor,
+        mood: Mood.of(map.realm),
+        dark: palette.dark,
+        hero: Offset(p.x, p.y),
+        lamp: GlowLight(
+          engine.wisp.dx,
+          engine.wisp.dy + 0.9,
+          5.4 * flick,
+          1,
+          1,
+          1,
+        ),
+        dynamic: _moving,
+        inlays: _inlays(),
+      );
+      WorldShade.lit = _lit;
+      if (_lit) return;
     }
-    final dpr =
-        (ui.PlatformDispatcher.instance.implicitView?.devicePixelRatio ?? 1)
-            .clamp(1.0, 2.0);
-    if (layer.scale != dpr) {
-      layer.drop();
-      layer.scale = dpr;
+    canvas.drawPicture(_staticLayer(T).picture);
+  }
+
+  /// The level's baked light, baking it the first time and whenever a portal
+  /// has opened since.
+  LevelLight? _levelLight() {
+    final key = [
+      for (final p in map.props)
+        if (p.kind == PropKind.portal) _sealed(p) ? '0' : '1',
+    ].join();
+    final have = _bakedLight[map.id];
+    final next = _nextLight[map.id];
+    if (next != null && next.$2.ready) {
+      _nextLight.remove(map.id);
+      have?.$2.dispose();
+      _bakedLight[map.id] = next;
+      return next.$2;
     }
-    const c = _StaticLayer.chunk;
-    // A tile of margin for the camera's punch and shake.
-    final view = Rect.fromLTWH(
-      -origin.dx,
-      -origin.dy,
-      size.width,
-      size.height,
-    ).inflate(T);
-    final level = Rect.fromLTWH(0, 0, map.width * T, map.height * T)
-        .inflate(T * 2);
-    final area = view.intersect(level);
-    if (area.isEmpty) return;
-    final paint = Paint()
-      ..filterQuality = FilterQuality.medium
-      // Hard edges, so neighbouring squares meet without a seam.
-      ..isAntiAlias = false;
-    var painted = 0;
-    for (var cy = (area.top / c).floor(); cy * c < area.bottom; cy++) {
-      for (var cx = (area.left / c).floor(); cx * c < area.right; cx++) {
-        final rect = Rect.fromLTWH(cx * c, cy * c, c, c);
-        var img = layer.chunks[(cx, cy)];
-        // Painting a square reads it back from the GPU on the web, so one
-        // a frame at most, to keep that from showing as a hitch.
-        if (img == null && painted < 1) {
-          painted++;
-          final px = (c * dpr).round();
-          final rec = ui.PictureRecorder();
-          Canvas(rec)
-            ..scale(px / c)
-            ..translate(-rect.left, -rect.top)
-            ..drawPicture(layer.picture);
-          final pic = rec.endRecording();
-          img = layer.chunks[(cx, cy)] = pic.toImageSync(px, px);
-          pic.dispose();
-        }
-        if (img == null) {
-          canvas.save();
-          canvas.clipRect(rect);
-          canvas.drawPicture(layer.picture);
-          canvas.restore();
-          continue;
-        }
-        canvas.drawImageRect(
-          img,
-          Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
-          rect,
-          paint,
+    if (next == null && have?.$1 != key) {
+      if (_bakedLight.length >= 3 && have == null) {
+        final old = _bakedLight.keys.firstWhere((k) => k != 'hub');
+        _bakedLight.remove(old)!.$2.dispose();
+      }
+      _nextLight[map.id] = (key, LevelLight.bake(map, _fixedLights()));
+    }
+    return have?.$2;
+  }
+
+  /// The lights that never move, for the bake.
+  List<GlowLight> _fixedLights() => [
+    for (final c in map.torches)
+      GlowLight.of(
+        c.x + 0.5,
+        c.y + 1.18,
+        4.6,
+        const Color(0xFFFFB168),
+        2.7,
+        height: 0.95,
+      ),
+    for (final p in map.props)
+      ...switch (p.kind) {
+        PropKind.brazier => [
+          GlowLight.of(
+            p.at.x + 0.5,
+            p.at.y + 0.6,
+            5.6,
+            const Color(0xFFFFA558),
+            3.4,
+            height: 0.8,
+          ),
+        ],
+        PropKind.portal => [
+          GlowLight.of(
+            p.at.x + 0.5,
+            p.at.y + 1.0,
+            _sealed(p) ? 4.4 : 5.4,
+            palette.world(p.world!),
+            _sealed(p) ? 2.6 : 5.0,
+            height: 0.8,
+            shadows: false,
+          ),
+        ],
+        PropKind.crystal => [
+          GlowLight.of(
+            p.at.x + 0.5,
+            p.at.y + 0.9,
+            5.0,
+            palette.pink,
+            4.2,
+            height: 0.9,
+            shadows: false,
+          ),
+        ],
+        _ => const <GlowLight>[],
+      },
+  ];
+
+  /// The short-lived lights of a fight, nearest the hero first.
+  List<GlowLight> _movingLights() {
+    final out = <GlowLight>[];
+    for (final q in engine.projectiles) {
+      out.add(GlowLight.of(q.x, q.y, 2.6, q.color, 2.0, height: 0.5));
+    }
+    for (final f in engine.fx) {
+      final a = 1 - f.t;
+      final (double r, double k) = switch (f.kind) {
+        FxKind.nova => (2.6 + f.size * 1.2, 2.2),
+        FxKind.arcanePulse => (2.4 + f.size, 3.2),
+        FxKind.slam => (3.6, 3.4),
+        FxKind.lightning => (3.2, 4.2),
+        FxKind.slash || FxKind.crossSlash || FxKind.thrust => (2.8, 1.8),
+        FxKind.bash => (2.6, 1.6),
+        FxKind.ring => (2.4, 1.4),
+        FxKind.ghost => (0.0, 0.0),
+      };
+      if (r <= 0) continue;
+      final reach = f.kind == FxKind.slash || f.kind == FxKind.thrust ? 0.8 : 0;
+      out.add(
+        GlowLight.of(
+          f.x + math.cos(f.angle) * reach,
+          f.y + math.sin(f.angle) * reach,
+          r,
+          f.color,
+          k * a,
+          height: 0.7,
+        ),
+      );
+    }
+    for (final b in engine.blasts) {
+      out.add(
+        GlowLight.of(
+          b.x,
+          b.y,
+          2.8,
+          const Color(0xFFFF8A3C),
+          1 + 3 * b.progress,
+        ),
+      );
+    }
+    for (final e in engine.enemies) {
+      if (!e.alive || e.passive || e.dummy) continue;
+      if (e.boss) {
+        final mad = e.hp <= e.maxHp / 2;
+        out.add(
+          GlowLight.of(
+            e.x,
+            e.y + 0.2,
+            4.4,
+            mad ? const Color(0xFFFF5A3C) : _realmColor,
+            mad ? 2.6 : 1.7,
+          ),
+        );
+      } else if (e.burn > 0) {
+        out.add(GlowLight.of(e.x, e.y, 2.4, const Color(0xFFFF8A3C), 1.8));
+      } else if (e.elite) {
+        out.add(GlowLight.of(e.x, e.y, 2.0, _affixColor(e.affix), 1.1));
+      } else if (e.kind == EnemyKind.wisp) {
+        out.add(GlowLight.of(e.x, e.y, 2.4, const Color(0xFFB7A6FF), 1.1));
+      }
+    }
+    if (engine.gate > 0 && engine.gateChamber >= 0) {
+      final gates = map.chambers[engine.gateChamber].gates;
+      for (var i = 0; i < gates.length; i += 3) {
+        final c = gates[math.min(i + 1, gates.length - 1)];
+        out.add(
+          GlowLight.of(
+            c.x + 0.5,
+            c.y + 0.5,
+            2.6,
+            _realmColor,
+            1.6 * engine.gate,
+          ),
         );
       }
     }
-    // Forget squares far from the view once there are many.
-    if (layer.chunks.length > 36) {
-      final mid = view.center;
-      final far = layer.chunks.keys.toList()
-        ..sort((a, b) {
-          double d((int, int) k) =>
-              (Offset((k.$1 + 0.5) * c, (k.$2 + 0.5) * c) - mid)
-                  .distanceSquared;
-          return d(b).compareTo(d(a));
-        });
-      for (final k in far.take(layer.chunks.length - 30)) {
-        layer.chunks.remove(k)?.dispose();
-      }
+    if (out.length > WorldShade.maxDynamic) {
+      final p = engine.player;
+      double far(GlowLight l) =>
+          (l.x - p.x) * (l.x - p.x) + (l.y - p.y) * (l.y - p.y);
+      out.sort((a, b) => far(a).compareTo(far(b)));
     }
+    return out;
+  }
+
+  /// The circle inlaid in each room's floor: where, how big, how bright.
+  List<(double, double, double, double)> _inlays() {
+    if (map.isHub) return const [(15.5, 11.4, 3.1, 0)];
+    return [
+      for (final (i, ch) in map.chambers.indexed)
+        (
+          ch.area.center.dx,
+          ch.area.center.dy,
+          math.min(ch.area.right - ch.area.left, ch.area.bottom - ch.area.top) *
+              0.36,
+          engine.chamberDone(i)
+              ? 0.8
+              : engine.active == i
+              ? 0.5
+              : 0.16,
+        ),
+    ];
+  }
+
+  /// How brightly something standing at a point in tiles is lit, for the
+  /// sprite shader and [_propArt]. Null when the scene is drawn flat.
+  (double, double, double)? _litAt(double x, double y) {
+    final baked = _baked;
+    if (!_lit || baked == null) return null;
+    // Just in front of the feet, clear of the thing's own shadow.
+    var (r, g, b) = baked.at(x, y + 0.25);
+    final (r2, g2, b2) = baked.at(x, y - 0.45);
+    r = math.max(r, r2);
+    g = math.max(g, g2);
+    b = math.max(b, b2);
+    void add(
+      double dx,
+      double dy,
+      double radius,
+      double lr,
+      double lg,
+      double lb,
+    ) {
+      final f = 1 - (dx * dx + dy * dy + 0.2) / (radius * radius);
+      if (f <= 0) return;
+      r += lr * f * f;
+      g += lg * f * f;
+      b += lb * f * f;
+    }
+
+    final mood = Mood.of(map.realm);
+    final p = engine.player;
+    final h = mood.hero;
+    add(p.x - x, p.y - y, 6.5, 0.72 * h, 0.8 * h, h);
+    final w = engine.wisp;
+    final k = mood.lamp;
+    add(w.dx - x, w.dy + 0.9 - y, 5.4, k * 0.8, k * 0.5, k * 0.24);
+    for (final l in _moving) {
+      add(l.x - x, l.y - y, l.radius, l.r * 0.7, l.g * 0.7, l.b * 0.7);
+    }
+    final day = palette.dark ? 1.6 : 3.4;
+    r += mood.r * day;
+    g += mood.g * day;
+    b += mood.b * day;
+    // Half way back toward grey, so a face stays a face in coloured light.
+    final m = (r + g + b) / 3;
+    double tone(double v) {
+      final c = (v * 0.62 + m * 0.38) * 1.35;
+      return math.sqrt(c / (1 + 0.38 * c)).clamp(0.0, 1.5);
+    }
+
+    return (tone(r), tone(g), tone(b));
   }
 
   Color _roomTint(Cell c) {
@@ -468,102 +681,6 @@ class DungeonPainter extends CustomPainter {
       };
 
   String get _biome => map.realm?.name ?? 'hub';
-
-  /// A paint that fills with one of the baked stone textures at tile scale.
-  Paint? _texPaint(
-    String key,
-    double T, {
-    Offset at = Offset.zero,
-    double sy = 1,
-  }) {
-    final img = art.env[key];
-    if (img == null) return null;
-    final k = T / DungeonArt.envPxPerTile;
-    final m = Matrix4.identity()
-      ..translateByDouble(at.dx, at.dy, 0, 1)
-      ..scaleByDouble(k, k * sy, 1, 1);
-    return Paint()
-      ..filterQuality = FilterQuality.medium
-      ..shader = ImageShader(
-        img,
-        TileMode.repeated,
-        sy == 1 ? TileMode.repeated : TileMode.clamp,
-        m.storage,
-        filterQuality: FilterQuality.medium,
-      );
-  }
-
-  void _paintStatic(Canvas canvas, double T) {
-    final floorTex = _texPaint('${_biome}_floor', T);
-    if (floorTex != null) {
-      _paintTexturedFloor(canvas, T, floorTex);
-    } else {
-      _paintDrawnFloor(canvas, T);
-    }
-    _paintWallsAndShade(canvas, T);
-  }
-
-  /// Photographed stone over every floor cell, with a faint wash of the
-  /// realm's colour and some broad patches of grime so the repeat hides.
-  void _paintTexturedFloor(Canvas canvas, double T, Paint stone) {
-    final floor = Path();
-    for (var y = 0; y < map.height; y++) {
-      var run = -1;
-      for (var x = 0; x <= map.width; x++) {
-        final open = x < map.width && map.isFloor(Cell(x, y));
-        if (open && run < 0) run = x;
-        if (!open && run >= 0) {
-          floor.addRect(Rect.fromLTRB(run * T, y * T, x * T, (y + 1) * T));
-          run = -1;
-        }
-      }
-    }
-    canvas.drawPath(floor, stone);
-    canvas.save();
-    canvas.clipPath(floor);
-    // Two broad brightness maps at unrelated scales and angles, so the
-    // stone's own repeat never lines up with anything.
-    final macro = art.vfx.images['macro'];
-    if (macro != null) {
-      final bounds = Rect.fromLTWH(0, 0, map.width * T, map.height * T);
-      for (final (tiles, turn, strength) in const [
-        (17.0, 0.0, 1.0),
-        (6.3, 0.62, 0.8),
-      ]) {
-        final k = T * tiles / macro.width;
-        final m = Matrix4.identity()
-          ..rotateZ(turn)
-          ..scaleByDouble(k, k, 1, 1);
-        canvas.drawRect(
-          bounds,
-          Paint()
-            ..blendMode = BlendMode.modulate
-            ..shader = ImageShader(
-              macro,
-              TileMode.repeated,
-              TileMode.repeated,
-              m.storage,
-              filterQuality: FilterQuality.medium,
-            )
-            ..color = Colors.white.withValues(alpha: strength),
-        );
-      }
-    }
-    final realm = map.realm;
-    if (realm != null) {
-      canvas.drawRect(
-        Rect.fromLTWH(0, 0, map.width * T, map.height * T),
-        Paint()..color = palette.world(realm).withValues(alpha: 0.05),
-      );
-    }
-    canvas.restore();
-    if (map.isHub) {
-      _carpet(canvas, T);
-      _sigils(canvas, T);
-    } else {
-      _chamberSigils(canvas, T);
-    }
-  }
 
   void _paintDrawnFloor(Canvas canvas, double T) {
     final (base, _, _, _) = _biomeColors();
@@ -782,17 +899,6 @@ class DungeonPainter extends CustomPainter {
   }
 
   void _wall(Canvas canvas, Cell c, double T) {
-    final topTex = _texPaint('top', T);
-    final faceTex = _texPaint(
-      '${_biome}_wall',
-      T,
-      at: Offset(0, c.y * T + T * 0.36),
-      sy: 0.64,
-    );
-    if (topTex != null && faceTex != null) {
-      _texturedWall(canvas, c, T, topTex, faceTex);
-      return;
-    }
     final x = c.x * T;
     final y = c.y * T;
     final r = math.Random(c.x * 31337 + c.y * 7331);
@@ -870,57 +976,6 @@ class DungeonPainter extends CustomPainter {
       Paint()
         ..color = trim
         ..strokeWidth = math.max(1.5, T * 0.035),
-    );
-  }
-
-  /// A wall cell in baked stone: rough rock on top and, where the floor
-  /// below can see it, a masonry face foreshortened by the camera.
-  void _texturedWall(Canvas canvas, Cell c, double T, Paint top, Paint face) {
-    final x = c.x * T;
-    final y = c.y * T;
-    final cell = Rect.fromLTWH(x, y, T, T);
-    canvas.drawRect(cell, top);
-    canvas.drawRect(
-      cell,
-      Paint()..color = Colors.black.withValues(alpha: 0.35),
-    );
-    final rim = Paint()
-      ..color = const Color(0xFF6B6258).withValues(alpha: 0.55)
-      ..strokeWidth = math.max(1, T * 0.025);
-    if (map.isFloor(Cell(c.x - 1, c.y))) {
-      canvas.drawLine(Offset(x, y), Offset(x, y + T), rim);
-    }
-    if (map.isFloor(Cell(c.x + 1, c.y))) {
-      canvas.drawLine(Offset(x + T, y), Offset(x + T, y + T), rim);
-    }
-    if (map.isFloor(Cell(c.x, c.y - 1))) {
-      canvas.drawLine(Offset(x, y), Offset(x + T, y), rim);
-    }
-    if (!map.isFloor(Cell(c.x, c.y + 1))) return;
-
-    final faceRect = Rect.fromLTWH(x, y + T * 0.36, T, T * 0.64);
-    canvas.drawRect(faceRect, face);
-    // Darker toward the floor, with a lit lip along the top.
-    canvas.drawRect(
-      faceRect,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            Colors.white.withValues(alpha: 0.05),
-            Colors.black.withValues(alpha: 0.15),
-            Colors.black.withValues(alpha: 0.6),
-          ],
-          stops: const [0, 0.45, 1],
-        ).createShader(faceRect),
-    );
-    canvas.drawLine(
-      faceRect.topLeft,
-      faceRect.topRight,
-      Paint()
-        ..color = const Color(0xFFCFC2AE).withValues(alpha: 0.35)
-        ..strokeWidth = math.max(1, T * 0.02),
     );
   }
 
@@ -1128,6 +1183,24 @@ class DungeonPainter extends CustomPainter {
       if (!e.alive && e.dying > (_enemySheet(e) != null ? 2.0 : 0.5)) continue;
       items.add((e.y, () => _enemy(canvas, e)));
     }
+    if (_lit) {
+      for (final c in map.banners) {
+        if (!view.contains(Offset(c.x.toDouble(), c.y.toDouble()))) continue;
+        items.add((
+          c.y + 0.9,
+          () => WallBanner.paint(
+            canvas,
+            foot: Offset((c.x + 0.5) * T, (c.y + 1) * T),
+            tile: T,
+            realm: map.realm,
+            color: map.realm == null ? const Color(0xFF8A2438) : _realmColor,
+            time: engine.motion ? t : 0,
+            phase: c.x * 1.7,
+            light: _litAt(c.x + 0.5, c.y + 1.3) ?? (1, 1, 1),
+          ),
+        ));
+      }
+    }
     for (final torch in map.torches) {
       if (!view.contains(Offset(torch.x.toDouble(), torch.y.toDouble()))) {
         continue;
@@ -1163,6 +1236,29 @@ class DungeonPainter extends CustomPainter {
   List<(Offset, double)>? _casterCache;
   Offset _wispWas = Offset.zero;
 
+  /// Which way, and how far in model heights, a thing at [feet] throws its
+  /// shadow: away from the nearer lights, longer the lower and closer they
+  /// are.
+  Offset _cast(Offset feet) {
+    final T = tile;
+    if (_casterCache == null || _wispWas != engine.wisp) {
+      _casterCache = _casters;
+      _wispWas = engine.wisp;
+    }
+    var push = Offset.zero;
+    for (final (at, k) in _casterCache!) {
+      final d = Offset(feet.dx / T - at.dx, feet.dy / T - at.dy);
+      final dist = d.distance;
+      if (dist > 7 || dist < 0.05) continue;
+      push += d / dist * (k / (1 + dist * dist * 0.35));
+    }
+    final n = push.distance;
+    if (n < 0.02) return Offset.zero;
+    return Offset(push.dx, push.dy * 0.7) /
+        n *
+        (0.35 + 0.5 * n.clamp(0.0, 1.0));
+  }
+
   /// A contact shadow right under [feet] and a longer one thrown away from
   /// the nearby lights, so everything standing on the floor sits in it.
   void _shadow(Canvas canvas, Offset feet, double w, [double a = 0.5]) {
@@ -1185,8 +1281,13 @@ class DungeonPainter extends CustomPainter {
     }
     final rx = (w * T) / 2;
 
-    void ellipse(Offset at, double radiusX, double radiusY, double angle,
-        double alpha) {
+    void ellipse(
+      Offset at,
+      double radiusX,
+      double radiusY,
+      double angle,
+      double alpha,
+    ) {
       final level = (alpha.clamp(0.0, 1.0) * 8).round();
       if (level <= 0) return;
       canvas.save();
@@ -1263,6 +1364,19 @@ class DungeonPainter extends CustomPainter {
     final sheet = SpriteBank.get(SpriteBank.heroId(p.heroClass));
     if (sheet != null) {
       final (anim, frame) = SpriteBank.heroPose(sheet, engine);
+      final cast = _cast(feet);
+      if (_lit && cast != Offset.zero) {
+        sheet.drawShadow(
+          canvas,
+          anim,
+          frame,
+          p.face,
+          feet,
+          T,
+          cast,
+          opacity: 0.5 * opacity,
+        );
+      }
       sheet.draw(
         canvas,
         anim,
@@ -1274,7 +1388,10 @@ class DungeonPainter extends CustomPainter {
         flash: const Color(0xFFFF5A5A),
         flashAmount: dead ? 0 : (p.hurt / 0.3) * 0.55,
         rims: _rims(feet),
-        look: SpriteLook(ambient: _ambient),
+        look: SpriteLook(
+          ambient: _ambient,
+          lit: _litAt(feet.dx / T, feet.dy / T),
+        ),
       );
     } else {
       DungeonModels.drawHero(
@@ -1388,7 +1505,7 @@ class DungeonPainter extends CustomPainter {
       canvas.save();
       canvas.translate(feet.dx, feet.dy);
       canvas.rotate(e.wobble * 0.5);
-      _propArt(canvas, 'dummy', Offset.zero);
+      _propArt(canvas, 'dummy', Offset.zero, at: feet);
       canvas.restore();
       return;
     }
@@ -1404,6 +1521,20 @@ class DungeonPainter extends CustomPainter {
           ? 0.0
           : ((e.dying - 0.9) / 0.75).clamp(0.0, 1.0);
       final enraged = e.boss && e.hp <= e.maxHp / 2;
+      final cast = _cast(feet);
+      if (_lit && e.alive && cast != Offset.zero) {
+        sheet.drawShadow(
+          canvas,
+          anim,
+          frame,
+          e.face,
+          feet,
+          T,
+          cast,
+          scale: _enemyScale(e),
+          opacity: 0.46 * appear,
+        );
+      }
       sheet.draw(
         canvas,
         anim,
@@ -1418,6 +1549,7 @@ class DungeonPainter extends CustomPainter {
         rims: _rims(feet, scale: _enemyScale(e)),
         look: SpriteLook(
           ambient: _ambient,
+          lit: _litAt(e.x, e.y),
           burn: burn,
           burnColor: spawning
               ? const Color(0xFFB7A6FF)
@@ -1779,9 +1911,41 @@ class DungeonPainter extends CustomPainter {
 
   double _ease(double x) => 1 - math.pow(1 - x, 3).toDouble();
 
+  /// A flash and crossed streaks where a blow has just landed, turned a
+  /// different way each time.
+  void _impacts(Canvas canvas) {
+    if (!engine.motion) return;
+    final T = tile;
+    final vfx = art.vfx;
+    for (final e in engine.enemies) {
+      final k = (e.flash / 0.14).clamp(0.0, 1.0);
+      if (k <= 0.02 || e.dummy && e.flash <= 0) continue;
+      final big = e.boss ? 1.7 : (e.kind == EnemyKind.sentinel ? 1.3 : 1.0);
+      final c = Offset(e.x * T, (e.y - 0.55 * big) * T);
+      final hot = Color.lerp(classTint, Colors.white, 0.45)!;
+      vfx.stamp(canvas, 'glow', c, T * 2.4 * big, T * 2.4 * big, hot, alpha: k);
+      final open = (1.25 - 0.55 * k) * big;
+      final turn = e.phase * 5 + e.hp * 1.9;
+      for (var i = 0; i < 3; i++) {
+        final a = turn + i * 1.05;
+        final d = Offset(math.cos(a), math.sin(a)) * T * open;
+        vfx.beam(canvas, c - d, c, T * 0.20 * k, hot, alpha: k);
+        vfx.beam(canvas, c + d, c, T * 0.20 * k, hot, alpha: k);
+      }
+    }
+  }
+
+  /// The colour of the hero's class, for the marks their blows leave.
+  Color get classTint => switch (engine.player.heroClass) {
+    HeroClass.vanguard => const Color(0xFFFFD878),
+    HeroClass.arcanist => const Color(0xFF9CD4FF),
+    HeroClass.shadow => const Color(0xFFDE8BFF),
+  };
+
   void _fx(Canvas canvas) {
     final T = tile;
     final vfx = art.vfx;
+    _impacts(canvas);
     for (final f in engine.fx) {
       final body = Offset(f.x * T, (f.y - 0.5) * T);
       final ground = Offset(f.x * T, f.y * T);
@@ -1896,6 +2060,27 @@ class DungeonPainter extends CustomPainter {
           );
         case FxKind.nova:
           final r = f.size * T * _ease(f.t);
+          // A column of light from above, and a shock running ahead of it.
+          final shaft = T * 1.5 * (1 - f.t * 0.7);
+          for (final (w, k) in [(1.0, 0.35), (0.42, 0.7)]) {
+            vfx.beam(
+              canvas,
+              ground - Offset(0, T * 7),
+              ground,
+              shaft * w,
+              Color.lerp(f.color, Colors.white, k * 0.7)!,
+              alpha: a * k,
+            );
+          }
+          vfx.stamp(
+            canvas,
+            'ring',
+            ground,
+            r * 3.0,
+            r * 1.95,
+            f.color,
+            alpha: 0.55 * a * a,
+          );
           vfx.stamp(
             canvas,
             'glow',
@@ -2197,7 +2382,7 @@ class DungeonPainter extends CustomPainter {
 
   void _torch(Canvas canvas, Cell c) {
     final T = tile;
-    final base = Offset((c.x + 0.5) * T, (c.y + 0.78) * T);
+    final base = Offset((c.x + 0.5) * T, (c.y + (_lit ? 0.42 : 0.78)) * T);
     final bracket = Paint()..color = const Color(0xFF1E1A22);
     canvas.drawRect(
       Rect.fromCenter(center: base, width: T * 0.1, height: T * 0.22),
@@ -2266,12 +2451,16 @@ class DungeonPainter extends CustomPainter {
 
   /// Draws a rendered prop with its base on [feet]. False if it has not
   /// loaded, so the caller can draw its stand-in.
+  ///
+  /// [at] is where it stands in the level, when [feet] is not: on a canvas
+  /// that has already been moved there.
   bool _propArt(
     Canvas canvas,
     String name,
     Offset feet, {
     double scale = 1,
     bool flip = false,
+    Offset? at,
   }) {
     final art = this.art.props[name];
     if (art == null) return false;
@@ -2279,11 +2468,32 @@ class DungeonPainter extends CustomPainter {
     canvas.save();
     canvas.translate(feet.dx, feet.dy);
     canvas.scale(flip ? -k : k, k);
-    canvas.drawImage(
-      art.image,
-      -art.pivot,
-      Paint()..filterQuality = FilterQuality.medium,
-    );
+    final paint = Paint()..filterQuality = FilterQuality.medium;
+    final w = (at ?? feet) / tile;
+    final lit = _litAt(w.dx, w.dy);
+    if (lit != null) {
+      // Props were rendered bright; hold them down to the room's light.
+      double c(double v) => (v * 0.92).clamp(0.0, 1.0);
+      paint.colorFilter = ColorFilter.mode(
+        Color.from(alpha: 1, red: c(lit.$1), green: c(lit.$2), blue: c(lit.$3)),
+        BlendMode.modulate,
+      );
+    }
+    canvas.drawImage(art.image, -art.pivot, paint);
+    final glow = art.glow;
+    if (glow != null) {
+      final breath = engine.motion
+          ? 0.82 + 0.18 * math.sin(t * 1.7 + w.dx)
+          : 1.0;
+      canvas.drawImage(
+        glow,
+        -art.pivot,
+        Paint()
+          ..filterQuality = FilterQuality.medium
+          ..blendMode = BlendMode.plus
+          ..color = Color.fromRGBO(255, 255, 255, breath),
+      );
+    }
     canvas.restore();
     return true;
   }
@@ -2300,14 +2510,23 @@ class DungeonPainter extends CustomPainter {
           for (var dx = -2; dx <= 2; dx++) Cell(p.at.x + dx, p.at.y + dy),
     };
     final out = <_Decor>[];
-    const kinds = [
-      'wine_barrel',
-      'crate',
-      'rock_a',
-      'rock_b',
-      'rock_c',
-      'candles',
-    ];
+    final kinds = switch (map.realm) {
+      null => const ['wine_barrel', 'crate', 'centuries_books', 'candles'],
+      World.synapse => const ['synapse_rack', 'synapse_rack', 'synapse_shard'],
+      World.centuries => const [
+        'centuries_urn',
+        'centuries_books',
+        'wine_barrel',
+        'candles',
+      ],
+      World.canada => const [
+        'canada_spruce',
+        'canada_spruce',
+        'canada_inukshuk',
+        'rock_b',
+      ],
+      World.alef => const ['alef_jars', 'alef_ember', 'alef_jars', 'rock_a'],
+    };
     for (var y = 1; y < map.height; y++) {
       for (var x = 1; x < map.width - 1; x++) {
         final c = Cell(x, y);
@@ -2318,7 +2537,8 @@ class DungeonPainter extends CustomPainter {
           continue;
         }
         if (!map.isFloor(Cell(x, y + 1)) || taken.contains(c)) continue;
-        if (r.nextDouble() > 0.2) continue;
+        if (map.torches.contains(Cell(x, y - 1))) continue;
+        if (r.nextDouble() > 0.42) continue;
         final name = kinds[r.nextInt(kinds.length)];
         out.add(
           _Decor(
@@ -2337,8 +2557,10 @@ class DungeonPainter extends CustomPainter {
     final T = tile;
     final x = prop.at.x * T;
     final y = prop.at.y * T;
-    _shadow(canvas, Offset(x + T / 2, y + T * 0.92), 1.1, 0.6);
-    if (_propArt(canvas, 'pillar', Offset(x + T / 2, y + T * 0.85))) return;
+    _shadow(canvas, Offset(x + T / 2, y + T * 0.8), 1.3, 0.6);
+    if (_propArt(canvas, '${_biome}_pillar', Offset(x + T / 2, y + T * 0.66))) {
+      return;
+    }
     final shaft = Rect.fromLTRB(
       x + T * 0.24,
       y - T * 0.75,
@@ -2432,7 +2654,11 @@ class DungeonPainter extends CustomPainter {
   void _portal(Canvas canvas, Prop prop, {bool sealed = false}) {
     final T = tile;
     final world = prop.world!;
-    final color = sealed ? const Color(0xFF6B6577) : palette.world(world);
+    // A sealed portal is dimmer, not greyed out: its project is one click
+    // away all the same.
+    final color = sealed
+        ? Color.lerp(palette.world(world), const Color(0xFF55506A), 0.45)!
+        : palette.world(world);
     final cx = (prop.at.x + 0.5) * T;
     final cy = (prop.at.y + 0.05) * T;
     final R = T * 0.78;
@@ -2454,73 +2680,42 @@ class DungeonPainter extends CustomPainter {
           colors: [Color(0xFF5E5568), Color(0xFF2B2631)],
         ).createShader(plinth),
     );
-    // The vortex, with the project's picture swirling inside it.
-    final inner = Rect.fromCircle(center: center, radius: R - T * 0.08);
-    canvas.save();
-    canvas.clipPath(Path()..addOval(inner));
-    canvas.drawRect(
-      inner,
-      Paint()..color = Color.lerp(color, Colors.black, 0.75)!,
-    );
-    final img = art.portals[world];
-    if (img != null) {
-      final scale =
-          math.max(inner.width / img.width, inner.height / img.height) * 1.15;
-      final w = img.width * scale;
-      final h = img.height * scale;
-      canvas.save();
-      canvas.translate(center.dx, center.dy);
-      if (engine.motion) canvas.rotate(math.sin(t * 0.4) * 0.05);
-      canvas.drawImageRect(
-        img,
-        Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
-        Rect.fromCenter(center: Offset.zero, width: w, height: h),
-        Paint()
-          ..filterQuality = FilterQuality.medium
-          ..color = Colors.white.withValues(
-            alpha: sealed
-                ? 0.25
-                : (engine.cleared.contains(world) ? 0.85 : 0.6),
-          ),
+    // The view through it, and light spilling from an open one.
+    if (!sealed) {
+      art.vfx.stamp(
+        canvas,
+        'glow',
+        center,
+        T * 3.4,
+        T * 3.4,
+        color,
+        alpha: 0.32 + (engine.motion ? 0.06 * math.sin(t * 2.1) : 0),
       );
-      canvas.restore();
     }
-    canvas.drawCircle(
-      center,
-      inner.width / 2,
-      Paint()
-        ..shader = SweepGradient(
-          colors: [
-            color.withValues(alpha: 0),
-            color.withValues(alpha: 0.55),
-            Colors.white.withValues(alpha: 0.25),
-            color.withValues(alpha: 0),
-            color.withValues(alpha: 0.45),
-            color.withValues(alpha: 0),
-          ],
-          transform: GradientRotation(t * 1.6),
-        ).createShader(inner),
+    final drawn = PortalShade.paint(
+      canvas,
+      id: '${map.id}:${world.name}',
+      center: center,
+      radius: R - T * 0.05,
+      picture: art.portals[world],
+      noise: art.vfx.images['noise'],
+      color: color,
+      power: sealed ? 0.55 : 1,
+      time: engine.motion ? t + prop.at.x * 7.0 : 0,
     );
-    canvas.drawCircle(
-      center,
-      inner.width / 2,
-      Paint()
-        ..shader = RadialGradient(
-          colors: [
-            Colors.white.withValues(alpha: 0.35),
-            color.withValues(alpha: 0.15),
-            Colors.black.withValues(alpha: 0.55),
-          ],
-          stops: const [0, 0.55, 1],
-        ).createShader(inner),
-    );
-    canvas.restore();
+    if (!drawn) _plainVortex(canvas, world, color, center, R, sealed);
 
     // The stone ring, its highlight and its runes.
     canvas.save();
     canvas.translate(center.dx, center.dy);
     canvas.scale(1, 1.07);
-    final ringDrawn = _propArt(canvas, 'arch', Offset.zero, scale: 0.8);
+    final ringDrawn = _propArt(
+      canvas,
+      'gate',
+      Offset.zero,
+      scale: 0.72,
+      at: Offset(cx, (prop.at.y + 1.1) * T),
+    );
     canvas.restore();
     if (!ringDrawn) {
       canvas.drawCircle(
@@ -2566,18 +2761,18 @@ class DungeonPainter extends CustomPainter {
       canvas.drawCircle(
         center,
         R - T * 0.08,
-        Paint()..color = Colors.black.withValues(alpha: 0.38),
+        Paint()..color = Colors.black.withValues(alpha: 0.12),
       );
       final lock = Rect.fromCenter(
-        center: center + Offset(0, T * 0.06),
-        width: T * 0.34,
-        height: T * 0.28,
+        center: center + Offset(0, T * 0.5),
+        width: T * 0.24,
+        height: T * 0.19,
       );
       canvas.drawArc(
         Rect.fromCenter(
           center: lock.topCenter,
-          width: T * 0.22,
-          height: T * 0.3,
+          width: T * 0.15,
+          height: T * 0.21,
         ),
         math.pi,
         math.pi,
@@ -2597,6 +2792,79 @@ class DungeonPainter extends CustomPainter {
         Paint()..color = const Color(0xFF2B2631),
       );
     }
+  }
+
+  /// The vortex without its shader: the project's picture under turning
+  /// gradients.
+  void _plainVortex(
+    Canvas canvas,
+    World world,
+    Color color,
+    Offset center,
+    double R,
+    bool sealed,
+  ) {
+    final T = tile;
+    final inner = Rect.fromCircle(center: center, radius: R - T * 0.08);
+    canvas.save();
+    canvas.clipPath(Path()..addOval(inner));
+    canvas.drawRect(
+      inner,
+      Paint()..color = Color.lerp(color, Colors.black, 0.75)!,
+    );
+    final img = art.portals[world];
+    if (img != null) {
+      final scale =
+          math.max(inner.width / img.width, inner.height / img.height) * 1.15;
+      final w = img.width * scale;
+      final h = img.height * scale;
+      canvas.save();
+      canvas.translate(center.dx, center.dy);
+      if (engine.motion) canvas.rotate(math.sin(t * 0.4) * 0.05);
+      canvas.drawImageRect(
+        img,
+        Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
+        Rect.fromCenter(center: Offset.zero, width: w, height: h),
+        Paint()
+          ..filterQuality = FilterQuality.medium
+          ..color = Colors.white.withValues(
+            alpha: sealed
+                ? 0.55
+                : (engine.cleared.contains(world) ? 0.95 : 0.85),
+          ),
+      );
+      canvas.restore();
+    }
+    canvas.drawCircle(
+      center,
+      inner.width / 2,
+      Paint()
+        ..shader = SweepGradient(
+          colors: [
+            color.withValues(alpha: 0),
+            color.withValues(alpha: 0.55),
+            Colors.white.withValues(alpha: 0.25),
+            color.withValues(alpha: 0),
+            color.withValues(alpha: 0.45),
+            color.withValues(alpha: 0),
+          ],
+          transform: GradientRotation(t * 1.6),
+        ).createShader(inner),
+    );
+    canvas.drawCircle(
+      center,
+      inner.width / 2,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            Colors.white.withValues(alpha: 0.35),
+            color.withValues(alpha: 0.15),
+            Colors.black.withValues(alpha: 0.55),
+          ],
+          stops: const [0, 0.55, 1],
+        ).createShader(inner),
+    );
+    canvas.restore();
   }
 
   void _sage(Canvas canvas, Prop prop) {
@@ -2619,7 +2887,10 @@ class DungeonPainter extends CustomPainter {
         feet,
         T,
         rims: _rims(feet),
-        look: SpriteLook(ambient: _ambient),
+        look: SpriteLook(
+          ambient: _ambient,
+          lit: _litAt(feet.dx / T, feet.dy / T),
+        ),
       );
       return;
     }
@@ -3045,9 +3316,7 @@ class DungeonPainter extends CustomPainter {
       ));
     }
 
-    return lights
-        .where((l) => full.inflate(l.$2 * T).contains(l.$1))
-        .toList();
+    return lights.where((l) => full.inflate(l.$2 * T).contains(l.$1)).toList();
   }
 
   Color get _darkness =>
@@ -3063,7 +3332,10 @@ class DungeonPainter extends CustomPainter {
     Offset origin,
   ) {
     final T = tile;
-    var lights = _lights(size, origin);
+    // A lit world needs no darkness laid over it, only its fog and frame.
+    var lights = _lit
+        ? const <(Offset, double, Color?)>[]
+        : _lights(size, origin);
     if (lights.length > SceneShade.maxLights) {
       // Keep the ones nearest the middle of the screen.
       final mid = size.center(Offset.zero);
@@ -3086,7 +3358,7 @@ class DungeonPainter extends CustomPainter {
       final c = color ?? const Color(0xFFFFFFFF);
       SceneShade.tint[i].set(c.r, c.g, c.b, 1);
     }
-    final dark = _darkness;
+    final dark = _lit ? const Color(0x00000000) : _darkness;
     final boss = engine.boss;
     final enraged = boss != null && boss.hp <= boss.maxHp / 2;
     final fogTint = enraged
@@ -3099,15 +3371,18 @@ class DungeonPainter extends CustomPainter {
     final low = p.hp <= 1 && !engine.dead;
     final red = engine.motion
         ? (p.hurt / 0.3).clamp(0.0, 1.0) * 0.5 +
-              (low ? 0.12 + 0.06 * math.sin(t * 6) : 0)
-        : 0.0;
+              (low ? 0.12 + 0.06 * math.sin(t * 6) : 0) +
+              (enraged && _lit ? 0.12 + 0.04 * math.sin(t * 3) : 0)
+        : (enraged && _lit ? 0.12 : 0.0);
     SceneShade.size.set(size.width, size.height);
     SceneShade.time.set(t);
     SceneShade.cam.set(-origin.dx, -origin.dy);
     SceneShade.dark.set(dark.r, dark.g, dark.b, dark.a);
     SceneShade.count.set(lights.length.toDouble());
     SceneShade.fog.set(fogTint.r, fogTint.g, fogTint.b, engine.motion ? 1 : 0);
-    SceneShade.lift.set(lift.r, lift.g, lift.b, 1);
+    SceneShade.lift.set(lift.r, lift.g, lift.b, _lit ? 0.25 : 1);
+    SceneShade.air.set(map.realm == null ? 0 : map.realm!.index + 1.0, T, 0, 0);
+    SceneShade.level.set(map.width * T, map.height * T, _lit ? 1 : 0, 0);
     SceneShade.hurt.set(
       red,
       engine.motion ? (p.hurt / 0.3).clamp(0.0, 1.0) : 0,
@@ -3207,9 +3482,9 @@ class DungeonPainter extends CustomPainter {
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [
-              tint.withValues(alpha: 0.5),
+              tint.withValues(alpha: 0.28),
               const Color(0x00000000),
-              const Color(0xFFFFB45A).withValues(alpha: 0.4),
+              const Color(0xFFFFB45A).withValues(alpha: 0.2),
             ],
             stops: const [0.0, 0.5, 1.0],
           ).createShader(full),
@@ -3222,10 +3497,7 @@ class DungeonPainter extends CustomPainter {
             ..blendMode = BlendMode.plus
             ..shader = RadialGradient(
               radius: 0.65,
-              colors: [
-                tint.withValues(alpha: 0.07),
-                const Color(0x00000000),
-              ],
+              colors: [tint.withValues(alpha: 0.07), const Color(0x00000000)],
             ).createShader(full),
         );
       }
@@ -3239,9 +3511,8 @@ class DungeonPainter extends CustomPainter {
         full,
         Paint()
           ..blendMode = BlendMode.softLight
-          ..color = const Color(0xFFFF2A3A).withValues(
-            alpha: 0.16 + 0.05 * math.sin(t * 3),
-          ),
+          ..color = const Color(0xFFFF2A3A)
+              .withValues(alpha: 0.16 + 0.05 * math.sin(t * 3)),
       );
     }
   }
@@ -3291,6 +3562,68 @@ class DungeonPainter extends CustomPainter {
       );
     }
   }
+
+  /// Each portal's project, by name, over its arch, so the hall reads as a
+  /// contents page before anyone has moved.
+  void _nameplates(Canvas canvas, Offset origin) {
+    _watchFonts();
+    final T = tile;
+    for (final p in map.props) {
+      final w = p.world;
+      if (w == null) continue;
+      final sealed = _sealed(p);
+      // On dark plates in both themes.
+      final color = Color.lerp(
+        const AppPalette(dark: true).world(w),
+        Colors.white,
+        0.25,
+      )!;
+      final fs = (T * 0.225).roundToDouble();
+      final key = 'plate:${w.name}:$fs';
+      var tp = _popTextCache[key];
+      if (tp == null) {
+        if (_popTextCache.length > 96) _popTextCache.clear();
+        tp = _popTextCache[key] = TextPainter(
+          text: TextSpan(
+            text: _plates[w]!.toUpperCase(),
+            style: hudStyle(
+              size: fs,
+              color: color,
+              letterSpacing: 1.1,
+              shadows: const [
+                Shadow(color: Colors.black, blurRadius: 6),
+                Shadow(color: Colors.black, blurRadius: 2),
+              ],
+            ),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+      }
+      final c = Offset((p.at.x + 0.5) * T, (p.at.y - 1.14) * T) + origin;
+      final plate = Rect.fromCenter(
+        center: c,
+        width: tp.width + T * 0.36,
+        height: tp.height + T * 0.12,
+      );
+      final shape = RRect.fromRectAndRadius(plate, Radius.circular(T * 0.06));
+      canvas.drawRRect(shape, Paint()..color = const Color(0xD90C0912));
+      canvas.drawRRect(
+        shape,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.3
+          ..color = color.withValues(alpha: sealed ? 0.45 : 0.9),
+      );
+      tp.paint(canvas, c - Offset(tp.width / 2, tp.height / 2));
+    }
+  }
+
+  static const _plates = {
+    World.synapse: 'Synapse OS',
+    World.centuries: 'Shared Centuries',
+    World.canada: 'Across Canada',
+    World.alef: 'Alef Delve',
+  };
 
   /// Health bars over wounded enemies, drawn above the darkness.
   void _bars(Canvas canvas, Offset origin) {

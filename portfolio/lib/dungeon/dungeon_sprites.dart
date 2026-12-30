@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/painting.dart';
@@ -139,16 +140,7 @@ class SpriteSheet {
   }) {
     final c = clips[anim] ?? clips['idle'];
     if (c == null || opacity <= 0 || look.burn >= 1) return;
-    final step = 2 * math.pi / dirs;
-    var d = (angle / step).round() % dirs;
-    if (d < 0) d += dirs;
-    var row = rows.indexOf(d);
-    var flip = false;
-    if (row < 0) {
-      row = rows.indexOf(((dirs ~/ 2) - d) % dirs);
-      flip = true;
-      if (row < 0) row = 0;
-    }
+    final (row, flip) = _row(angle);
     final f = frame.clamp(0, c.frames - 1);
     final src = Rect.fromLTWH(f * c.cellW, row * c.cellH, c.cellW, c.cellH);
     final dst = Rect.fromLTWH(-c.pivotX, -c.pivotY, c.cellW, c.cellH);
@@ -156,13 +148,22 @@ class SpriteSheet {
 
     final shader = SpriteShading.take(c.image);
     if (shader != null) {
-      _drawShaded(shader, canvas, c, src, flip, feet, s, tile,
-          opacity: opacity,
-          shade: shade,
-          flash: flash,
-          flashAmount: flashAmount,
-          rims: rims,
-          look: look);
+      _drawShaded(
+        shader,
+        canvas,
+        c,
+        src,
+        flip,
+        feet,
+        s,
+        tile,
+        opacity: opacity,
+        shade: shade,
+        flash: flash,
+        flashAmount: flashAmount,
+        rims: rims,
+        look: look,
+      );
       return;
     }
     // Until the shader has loaded, and wherever shaders are unavailable:
@@ -237,6 +238,60 @@ class SpriteSheet {
     canvas.restore();
   }
 
+  /// The model's shadow thrown along [toward]: its own outline, laid flat on
+  /// the floor from the feet. [toward] is in model heights.
+  void drawShadow(
+    Canvas canvas,
+    String anim,
+    int frame,
+    double angle,
+    Offset feet,
+    double tile,
+    Offset toward, {
+    double scale = 1,
+    double opacity = 0.5,
+  }) {
+    final c = clips[anim] ?? clips['idle'];
+    if (c == null || opacity <= 0.02) return;
+    final (row, flip) = _row(angle);
+    final f = frame.clamp(0, c.frames - 1);
+    final s = metersPerPx * tile / metersPerTile * scale;
+    // A shadow seen edge-on would vanish; keep it a little open.
+    var vy = toward.dy;
+    if (vy.abs() < 0.16) vy = vy < 0 ? -0.16 : 0.16;
+    canvas.save();
+    canvas.transform(
+      Float64List.fromList([
+        flip ? -s : s, 0, 0, 0, //
+        -s * toward.dx, -s * vy, 0, 0, //
+        0, 0, 1, 0, //
+        feet.dx, feet.dy, 0, 1,
+      ]),
+    );
+    canvas.drawImageRect(
+      c.image,
+      Rect.fromLTWH(f * c.cellW, row * c.cellH, c.cellW, c.cellH),
+      Rect.fromLTWH(-c.pivotX, -c.pivotY, c.cellW, c.cellH),
+      Paint()
+        ..filterQuality = FilterQuality.low
+        ..colorFilter = ColorFilter.mode(
+          const Color(0xFF020104).withValues(alpha: opacity.clamp(0.0, 1.0)),
+          BlendMode.srcIn,
+        ),
+    );
+    canvas.restore();
+  }
+
+  /// The atlas row for a facing, and whether to mirror it.
+  (int, bool) _row(double angle) {
+    final step = 2 * math.pi / dirs;
+    var d = (angle / step).round() % dirs;
+    if (d < 0) d += dirs;
+    final row = rows.indexOf(d);
+    if (row >= 0) return (row, false);
+    return (math.max(0, rows.indexOf(((dirs ~/ 2) - d) % dirs)), true);
+  }
+
   /// One draw through the sprite shader. Local coordinates are set to atlas
   /// pixels, so the shader reads its frame directly.
   void _drawShaded(
@@ -309,6 +364,11 @@ class SpriteSheet {
     put(look.ambient.g);
     put(look.ambient.b);
     put(look.ambient.a);
+    final lit = look.lit;
+    put(lit?.$1 ?? 1);
+    put(lit?.$2 ?? 1);
+    put(lit?.$3 ?? 1);
+    put(lit == null ? 0 : 1);
 
     canvas.save();
     canvas.translate(feet.dx, feet.dy);
@@ -329,6 +389,7 @@ class SpriteLook {
     this.ambient = const Color(0x2E7A6CFF),
     this.knee = 0.55,
     this.volume = 0.32,
+    this.lit,
   });
 
   /// The outline's colour; its alpha is how strongly it shows.
@@ -350,6 +411,10 @@ class SpriteLook {
 
   /// How much the side facing the lamp lifts and the far side falls away.
   final double volume;
+
+  /// The light falling where the model stands, red, green and blue, 1 being
+  /// the light it was rendered in. Null leaves it as rendered.
+  final (double, double, double)? lit;
 }
 
 /// The sprite shader, and a pool of its instances per atlas.
@@ -372,10 +437,8 @@ class SpriteShading {
   static void load() {
     if (_tried) return;
     _tried = true;
-    ui.FragmentProgram.fromAsset('shaders/sprite.frag').then(
-      (p) => _program = p,
-      onError: (Object _) {},
-    );
+    ui.FragmentProgram.fromAsset('shaders/sprite.frag')
+        .then((p) => _program = p, onError: (Object _) {});
   }
 
   /// Starts a new frame of draws.

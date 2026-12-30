@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:portfolio/game/game_state.dart';
 import 'package:portfolio/main.dart';
 import 'package:portfolio/pages/world_alef.dart';
+import 'package:portfolio/pages/world_centuries.dart';
 
 GameState _game(WidgetTester tester) =>
     GameScope.read(tester.element(find.byType(Scaffold).first));
@@ -50,6 +51,54 @@ void main() {
     await _tapVisible(tester, find.byKey(const ValueKey('dispatch-2')));
     expect(find.text('★ SEASON READY!'), findsOneWidget);
     expect(_game(tester).unlocked, contains(Achievement.dispatcher));
+  });
+
+  testWidgets('dispatch: the later days open and can be solved', (
+    tester,
+  ) async {
+    await _start(tester, 'Synapse OS');
+    Future<void> set(int i, int taps) async {
+      for (var k = 0; k < taps; k++) {
+        await _tapVisible(tester, find.byKey(ValueKey('dispatch-$i')));
+      }
+    }
+
+    await set(1, 1);
+    await set(2, 1);
+    await _tapVisible(tester, find.byKey(const ValueKey('dispatch-next')));
+    expect(find.text('DAY 2/3'), findsOneWidget);
+    expect(find.text('★ SEASON READY!'), findsNothing);
+    // Marc, Amira, Léa, Marc, Amira covers day two.
+    await set(1, 1);
+    await set(2, 3);
+    await set(3, 2);
+    expect(find.text('★ SEASON READY!'), findsOneWidget);
+    await _tapVisible(tester, find.byKey(const ValueKey('dispatch-next')));
+    expect(find.text('DAY 3/3'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('put in order: only the oldest era left is accepted', (
+    tester,
+  ) async {
+    await _start(tester, 'Shared Centuries');
+    await _tapVisible(tester, find.byKey(const ValueKey('time-order')));
+    final eras = [
+      for (var i = 0; i < 8; i++)
+        if (find.byKey(ValueKey('era-card-$i')).evaluate().isNotEmpty) i,
+    ];
+    expect(eras, hasLength(EraOrder.count));
+
+    await _tapVisible(tester, find.byKey(ValueKey('era-card-${eras.last}')));
+    expect(find.textContaining('Not yet'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 500));
+    for (final e in eras) {
+      await _tapVisible(tester, find.byKey(ValueKey('era-card-$e')));
+    }
+    expect(find.text('★ TIMELINE RESTORED!'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('time warp: seeing all eight eras unlocks the achievement', (
@@ -159,9 +208,7 @@ void main() {
     await tester.pump(const Duration(seconds: 4));
   });
 
-  testWidgets('opening all four projects unlocks World tour', (
-    tester,
-  ) async {
+  testWidgets('opening all four projects unlocks World tour', (tester) async {
     await _start(tester);
     for (final name in [
       'Synapse OS',

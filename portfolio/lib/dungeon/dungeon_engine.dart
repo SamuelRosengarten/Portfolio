@@ -3144,7 +3144,7 @@ class DungeonEngine {
     }
     for (final t in map.torches) {
       if (seen(t.x + 0.5, t.y + 0.5) && _rnd.nextDouble() < dt * 3) {
-        _ember(t.x + 0.5, t.y + 0.45, 0.6);
+        _ember(t.x + 0.5, t.y + 0.12, 0.6);
       }
     }
     // Dust drifting through the lamp light.
@@ -3191,7 +3191,13 @@ class DungeonEngine {
     final p = player;
     final goal = Offset(
       axis(p.x + math.cos(p.aim) * 0.35, view.width, map.width),
-      axis(p.y - 0.6 + math.sin(p.aim) * 0.25, view.height, map.height),
+      // The hall is watched from a little further up, so the portals on its
+      // back wall are in view from the start.
+      axis(
+        p.y - (map.isHub ? 1.9 : 0.6) + math.sin(p.aim) * 0.25,
+        view.height,
+        map.height,
+      ),
     );
     if (!motion || !_cameraPlaced || _camSnap) {
       camera = goal;

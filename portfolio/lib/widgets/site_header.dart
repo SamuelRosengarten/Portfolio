@@ -10,7 +10,16 @@ import 'arcade.dart';
 
 /// The sections of the page, in the order they are stacked. `Home` anchors one
 /// section to each value.
-enum SiteSection { about, dungeon, synapse, centuries, canada, alef, contact }
+enum SiteSection {
+  about,
+  dungeon,
+  projects,
+  synapse,
+  centuries,
+  canada,
+  alef,
+  contact,
+}
 
 /// The section that holds [w]'s level.
 SiteSection sectionOf(World w) => switch (w) {
@@ -33,6 +42,7 @@ String navLabel(AppLanguage lang, SiteSection section) {
   return switch (section) {
     SiteSection.about => fr ? 'À propos' : 'About',
     SiteSection.dungeon => fr ? 'Donjon' : 'Dungeon',
+    SiteSection.projects => fr ? 'Projets' : 'Projects',
     SiteSection.synapse => 'Synapse OS',
     SiteSection.centuries => 'Shared Centuries',
     SiteSection.canada => 'Across Canada',
@@ -424,6 +434,11 @@ class _DesktopNav extends StatelessWidget {
               navLabel(lang, SiteSection.dungeon),
               selected: current == SiteSection.dungeon,
               onTap: () => onSelected(SiteSection.dungeon),
+            ),
+            _NavText(
+              navLabel(lang, SiteSection.projects),
+              selected: current == SiteSection.projects,
+              onTap: () => onSelected(SiteSection.projects),
             ),
             for (final w in World.values)
               _WorldSquare(

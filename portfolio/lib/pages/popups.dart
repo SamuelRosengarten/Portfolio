@@ -8,13 +8,13 @@ import '../widgets/arcade.dart';
 /// Opens [child] in a framed window over the game, and completes when it is
 /// closed. The window scrolls on its own, shows [accent] on its frame, and
 /// anything inside that asks to go "back to the dungeon" just closes it.
-Future<void> showGameWindow(
+Future<T?> showGameWindow<T>(
   BuildContext context, {
   required Widget child,
   required Color accent,
   required String label,
 }) {
-  return showGeneralDialog<void>(
+  return showGeneralDialog<T>(
     context: context,
     barrierDismissible: true,
     barrierLabel: label,
@@ -70,11 +70,17 @@ class _GameWindow extends StatelessWidget {
               explicitChildNodes: true,
               namesRoute: true,
               label: label,
-              child: DecoratedBox(
+              child: Container(
+                foregroundDecoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: accent.withValues(alpha: 0.9),
+                    width: 2,
+                  ),
+                ),
                 decoration: BoxDecoration(
                   color: p.bg,
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: accent.withValues(alpha: 0.9), width: 2),
                   boxShadow: [
                     BoxShadow(
                       color: accent.withValues(alpha: 0.35),

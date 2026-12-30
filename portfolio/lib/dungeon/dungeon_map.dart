@@ -20,9 +20,18 @@ enum Dir {
   Cell from(Cell c) => Cell(c.x + dx, c.y + dy);
 }
 
-/// The named areas of the hub. The four world rooms each hold the portal to
+/// The named areas of the hub. The four world alcoves each hold the portal to
 /// one realm; the hall is where the player starts.
-enum Room { hall, shrine, synapse, centuries, canada, alef, corridor }
+enum Room {
+  hall,
+  shrine,
+  undercroft,
+  synapse,
+  centuries,
+  canada,
+  alef,
+  corridor,
+}
 
 Room? roomOfWorld(World w) => switch (w) {
   World.synapse => Room.synapse,
@@ -132,6 +141,21 @@ class LevelMap {
   /// Hub only: harmless inkblots to squash.
   final List<Spawn> critters = [];
 
+  /// Cloth banners on the walls that face the camera, clear of the torches.
+  late final List<Cell> banners = [
+    for (var y = 0; y < height; y++)
+      for (var x = 1; x < width - 1; x++)
+        if (x % 4 == 3 && _hangs(x, y)) Cell(x, y),
+  ];
+
+  bool _hangs(int x, int y) {
+    for (var i = -1; i <= 1; i++) {
+      if (isFloor(Cell(x + i, y)) || !isFloor(Cell(x + i, y + 1))) return false;
+    }
+    return !torches.contains(Cell(x, y)) &&
+        !props.any((p) => (p.at.x - x).abs() <= 1 && p.at.y == y + 1);
+  }
+
   /// The hall runner, in the hub.
   Area? carpet;
 
@@ -233,99 +257,85 @@ class Levels {
 
   // The hub --------------------------------------------------------------------
 
+  /// One great hall that fits in the opening view. Along its back wall five
+  /// alcoves hold the four portals and, in the middle, the save crystal. A
+  /// stair south leads to the undercroft, where the bugs and coins are.
   static LevelMap _buildHub() {
-    final m = LevelMap._('hub', 31, 23);
+    final m = LevelMap._('hub', 31, 26);
     m.rooms.addAll({
-      Room.synapse: const Area(1, 1, 7, 6),
-      Room.centuries: const Area(23, 1, 29, 6),
-      Room.canada: const Area(1, 16, 7, 21),
-      Room.alef: const Area(23, 16, 29, 21),
-      Room.shrine: const Area(12, 1, 18, 4),
-      Room.hall: const Area(10, 7, 20, 15),
+      Room.synapse: const Area(6, 5, 8, 6),
+      Room.centuries: const Area(10, 5, 12, 6),
+      Room.shrine: const Area(14, 5, 16, 6),
+      Room.canada: const Area(18, 5, 20, 6),
+      Room.alef: const Area(22, 5, 24, 6),
+      Room.hall: const Area(5, 7, 25, 15),
+      Room.undercroft: const Area(8, 19, 22, 23),
     });
-    m.corridors.addAll(const [
-      Area(14, 5, 16, 6),
-      Area(3, 7, 5, 15),
-      Area(25, 7, 27, 15),
-      Area(6, 10, 9, 12),
-      Area(21, 10, 24, 12),
-    ]);
+    m.corridors.add(const Area(14, 16, 16, 18));
     for (final a in [...m.rooms.values, ...m.corridors]) {
       m._carve(a);
     }
-    m.spawn = const Offset(15.5, 12.6);
-    m.dummy = const Offset(11.5, 12.5);
-    m.carpet = const Area(15, 5, 15, 14);
+    m.spawn = const Offset(15.5, 10.9);
+    m.dummy = const Offset(8.5, 11.6);
+    m.carpet = const Area(15, 7, 15, 15);
     m.torches.addAll(const [
-      Cell(2, 0),
-      Cell(6, 0),
-      Cell(24, 0),
-      Cell(28, 0),
-      Cell(13, 0),
-      Cell(17, 0),
-      Cell(11, 6),
-      Cell(19, 6),
-      Cell(1, 15),
-      Cell(7, 15),
-      Cell(23, 15),
-      Cell(29, 15),
-      Cell(7, 9),
-      Cell(23, 9),
+      Cell(5, 6),
+      Cell(9, 6),
+      Cell(13, 6),
+      Cell(17, 6),
+      Cell(21, 6),
+      Cell(25, 6),
+      Cell(11, 18),
+      Cell(19, 18),
     ]);
     m.coins.addAll(const [
-      Cell(2, 5),
-      Cell(6, 3),
-      Cell(28, 5),
-      Cell(24, 3),
-      Cell(2, 17),
-      Cell(6, 20),
-      Cell(28, 17),
-      Cell(24, 20),
-      Cell(15, 5),
-      Cell(4, 12),
-      Cell(26, 12),
-      Cell(17, 15),
+      Cell(6, 14),
+      Cell(24, 14),
+      Cell(10, 9),
+      Cell(20, 9),
+      Cell(15, 13),
+      Cell(15, 17),
+      Cell(10, 20),
+      Cell(12, 22),
+      Cell(15, 21),
+      Cell(18, 22),
+      Cell(20, 20),
+      Cell(15, 23),
     ]);
     for (final c in const [
-      Cell(6, 5),
-      Cell(24, 5),
-      Cell(2, 19),
-      Cell(28, 19),
-      Cell(19, 13),
+      Cell(22, 11),
+      Cell(10, 21),
+      Cell(13, 20),
+      Cell(17, 20),
+      Cell(20, 22),
     ]) {
       m.critters.add(Spawn(EnemyKind.inkblot, c.x + 0.5, c.y + 0.5));
     }
 
-    m._put(const Prop(PropKind.portal, Cell(4, 2), world: World.synapse));
-    m._put(const Prop(PropKind.portal, Cell(26, 2), world: World.centuries));
-    m._put(const Prop(PropKind.portal, Cell(4, 19), world: World.canada));
-    m._put(const Prop(PropKind.portal, Cell(26, 19), world: World.alef));
-    m._put(const Prop(PropKind.crystal, Cell(15, 2)));
+    m._put(const Prop(PropKind.portal, Cell(7, 5), world: World.synapse));
+    m._put(const Prop(PropKind.portal, Cell(11, 5), world: World.centuries));
+    m._put(const Prop(PropKind.portal, Cell(19, 5), world: World.canada));
+    m._put(const Prop(PropKind.portal, Cell(23, 5), world: World.alef));
+    m._put(const Prop(PropKind.crystal, Cell(15, 5)));
     m._put(const Prop(PropKind.sage, Cell(12, 8)));
     m._put(const Prop(PropKind.chest, Cell(18, 8)));
     for (final c in const [
-      Cell(12, 10),
-      Cell(18, 10),
+      Cell(8, 14),
       Cell(12, 14),
       Cell(18, 14),
+      Cell(22, 14),
     ]) {
       m._put(Prop(PropKind.pillar, c));
     }
     for (final c in const [
-      Cell(10, 7),
-      Cell(20, 7),
-      Cell(10, 15),
-      Cell(20, 15),
-      Cell(1, 1),
-      Cell(7, 1),
-      Cell(23, 1),
-      Cell(29, 1),
-      Cell(1, 21),
-      Cell(7, 21),
-      Cell(23, 21),
-      Cell(29, 21),
-      Cell(12, 1),
-      Cell(18, 1),
+      Cell(5, 9),
+      Cell(25, 9),
+      Cell(5, 15),
+      Cell(25, 15),
+      Cell(8, 19),
+      Cell(22, 19),
+      Cell(8, 23),
+      Cell(22, 23),
     ]) {
       m._put(Prop(PropKind.brazier, c));
     }
