@@ -1,6 +1,4 @@
-import 'dart:convert';
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
@@ -12,17 +10,21 @@ import '../game/game_state.dart';
 import '../i18n/strings.dart';
 import '../pages/about_section.dart' show kInventory;
 import '../pages/intro.dart';
+import '../pixel/pixel_stage.dart';
+import '../pixel/realm_game.dart';
+import '../realms/canada_race.dart';
+import '../realms/centuries_platformer.dart';
+import '../realms/synapse_defence.dart';
 import '../theme/palette.dart';
 import '../widgets/arcade.dart';
 import 'dungeon_engine.dart';
 import 'dungeon_map.dart';
-import 'dungeon_painter.dart';
 import 'dungeon_sprites.dart';
-import 'dungeon_vfx.dart';
 import 'boon_picker.dart';
 import 'dungeon_hud.dart';
+import 'pixel_dungeon.dart';
 import 'realm_reward_card.dart';
-import 'world_shade.dart';
+import 'world_shade.dart' show ShadeNews;
 
 /// Lets a world section send the visitor back into the dungeon. `Home`
 /// provides it.
@@ -92,19 +94,18 @@ class _Results {
     required this.elapsed,
     required this.kills,
     required this.hits,
-    this.unlockedNext,
   });
 
   final World world;
   final double elapsed;
   final int kills;
   final int hits;
-  final World? unlockedNext;
 }
 
-/// The playable action-RPG dungeon: a hub with portals to four combat realms,
-/// each guarding one portfolio project. Clearing every chamber in a realm
-/// unseals its exit onto the project and unlocks the next realm.
+/// The playable hall: a dungeon with portals to four realms, each guarding one
+/// portfolio project and each a different kind of game. Alef Delve is the
+/// dungeon crawl; the others are a [RealmGame] played over the hall. All four
+/// are open from the start, and winning one opens its project.
 ///
 /// Under it, a row of plain buttons reaches every project without playing.
 class DungeonSection extends StatefulWidget {
@@ -139,7 +140,6 @@ class DungeonSection extends StatefulWidget {
 class DungeonSectionState extends State<DungeonSection>
     with SingleTickerProviderStateMixin {
   final Set<World> _cleared = {};
-  final Set<World> _announcedUnlocks = {};
 
   /// The one knight, handed to every level so boons stay on the character.
   final Hero _hero = Hero();
@@ -148,7 +148,14 @@ class DungeonSectionState extends State<DungeonSection>
   );
   late DungeonEngine engine = _hub;
 
-  final DungeonArt _art = DungeonArt();
+  /// Paints [engine]'s level. The hall's is kept, as it is always there to
+  /// come back to.
+  late final PixelDungeon _hall = PixelDungeon(_hub, dark: true);
+  late PixelDungeon _scene = _hall;
+
+  /// The realm being played as a game of its own, over the hall, or null.
+  World? _playing;
+  final _playFocus = FocusNode(debugLabel: 'realm game');
   late final Ticker _ticker = createTicker(_tick);
   final _frame = _Frame();
   Duration? _last;
@@ -187,6 +194,10 @@ class DungeonSectionState extends State<DungeonSection>
 
   Size _view = Size.zero;
   double _tile = 64;
+  double _devicePixels = 1;
+
+  /// Device pixels to one of the dungeon's.
+  int _zoom = 4;
 
   /// For tests: the player's tile.
   @visibleForTesting
@@ -196,8 +207,8 @@ class DungeonSectionState extends State<DungeonSection>
   void initState() {
     super.initState();
     widget.focusNode.addListener(_onFocus);
+    StageShaders.instance.addListener(_frame.ping);
     ShadeNews.instance.addListener(_frame.ping);
-    _loadArt();
     _syncSprites();
     if (_lab) _openLabScene();
   }
@@ -216,9 +227,7 @@ class DungeonSectionState extends State<DungeonSection>
 
   void _openLabScene() {
     final q = Uri.base.queryParameters;
-    // `&off=rims,light` leaves those passes out, to time what each costs;
     // `&perf=1` prints frame build and raster times every few seconds.
-    DungeonPainter.labOff = (q['off'] ?? '').split(',').toSet();
     if (q['perf'] == '1') _reportTimings();
     _labWorld = World.values.where((w) => w.name == q['start']).firstOrNull;
     if (q.containsKey('start') || q.containsKey('play')) _intro = false;
@@ -328,15 +337,7 @@ class DungeonSectionState extends State<DungeonSection>
         engine.takeBoon(Boon.keenEdge);
         _boonChoice = engine.rollBoons();
       } else {
-        _results = _Results(
-          world: w,
-          elapsed: 142.6,
-          kills: 31,
-          hits: 4,
-          unlockedNext: w.index + 1 < World.values.length
-              ? World.values[w.index + 1]
-              : null,
-        );
+        _results = _Results(world: w, elapsed: 142.6, kills: 31, hits: 4);
       }
       _syncPaused();
     });
@@ -345,7 +346,6 @@ class DungeonSectionState extends State<DungeonSection>
   DungeonEngine _attach(DungeonEngine e) => e
     ..motion = _motion
     ..onUse = _onUse
-    ..onLocked = _onLocked
     ..onChamberStart = _onChamberStart
     ..onChamberClear = _onChamberClear
     ..onRealmClear = _onRealmClear
@@ -378,7 +378,11 @@ class DungeonSectionState extends State<DungeonSection>
       _menuDisabled = false;
       BrowserContextMenu.enableContextMenu();
     }
+    StageShaders.instance.removeListener(_frame.ping);
     ShadeNews.instance.removeListener(_frame.ping);
+    if (_scene != _hall) _scene.dispose();
+    _hall.dispose();
+    _playFocus.dispose();
     widget.focusNode.removeListener(_onFocus);
     _scroll?.removeListener(_checkVisible);
     _ticker.dispose();
@@ -432,99 +436,6 @@ class DungeonSectionState extends State<DungeonSection>
     SpriteBank.preload(keep);
   }
 
-  /// Fetches the pictures, everything at once; each shows up as it lands.
-  Future<void> _loadArt() async {
-    Future<ui.Image?> load(String asset, {bool half = false}) async {
-      try {
-        final data = await rootBundle.load(asset);
-        final bytes = data.buffer.asUint8List();
-        final codec = half
-            ? await ui.instantiateImageCodecWithSize(
-                await ui.ImmutableBuffer.fromUint8List(bytes),
-                getTargetSize: (w, h) =>
-                    ui.TargetImageSize(width: w ~/ 2, height: h ~/ 2),
-              )
-            : await ui.instantiateImageCodec(bytes);
-        return (await codec.getNextFrame()).image;
-      } catch (_) {
-        return null;
-      }
-    }
-
-    void put(Future<ui.Image?> image, void Function(ui.Image) set) {
-      image.then((img) {
-        if (img == null) return;
-        if (!mounted) return img.dispose();
-        set(img);
-        _frame.ping();
-      });
-    }
-
-    // The stone for every biome: colour at half size, to match its relief.
-    for (final biome in ['hub', for (final w in World.values) w.name]) {
-      for (final part in ['floor', 'wall']) {
-        final key = '${biome}_$part';
-        put(
-          load('assets/dungeon/env/$key.webp', half: true),
-          (i) => _art.env[key] = i,
-        );
-        put(
-          load('assets/dungeon/env/${key}_h.webp'),
-          (i) => _art.env['${key}_h'] = i,
-        );
-      }
-    }
-    for (final name in Vfx.names) {
-      put(
-        load('assets/dungeon/vfx/$name.webp'),
-        (i) => _art.vfx.images[name] = i,
-      );
-    }
-    put(load('assets/worlds/alef_hero.webp'), (i) => _art.hero = i);
-    put(load('assets/dungeon/sage.webp'), (i) => _art.sage = i);
-    put(load('assets/dungeon/bug.webp'), (i) => _art.bug = i);
-    put(load('assets/dungeon/wisp.webp'), (i) => _art.wisp = i);
-    for (final (w, asset) in const [
-      (World.synapse, 'assets/worlds/synapse_today.webp'),
-      (World.centuries, 'assets/shared_centuries/rome.webp'),
-      (World.canada, 'assets/worlds/canada_rockies.webp'),
-      (World.alef, 'assets/worlds/alef_caves.webp'),
-    ]) {
-      put(load(asset), (i) => _art.portals[w] = i);
-    }
-
-    // The rendered furniture.
-    try {
-      final meta = jsonDecode(
-        await rootBundle.loadString('assets/dungeon/props/props.json'),
-      ) as Map<String, dynamic>;
-      for (final e in meta.entries) {
-        final m = e.value as Map<String, dynamic>;
-        final pivot = (m['pivot'] as List).cast<num>();
-        Future<void> prop() async {
-          final (img, glow) = await (
-            load('assets/dungeon/props/${e.key}.webp'),
-            m['glow'] == true
-                ? load('assets/dungeon/props/${e.key}_glow.webp')
-                : Future<ui.Image?>.value(),
-          ).wait;
-          if (img == null || !mounted) return;
-          _art.props[e.key] = PropSprite(
-            img,
-            Offset(pivot[0].toDouble(), pivot[1].toDouble()),
-            (m['meters_per_px'] as num).toDouble(),
-            glow: glow,
-          );
-          _frame.ping();
-        }
-
-        prop();
-      }
-    } catch (_) {
-      // The drawn shapes stand in.
-    }
-  }
-
   // Running ---------------------------------------------------------------------
 
   void _checkVisible() {
@@ -554,7 +465,10 @@ class DungeonSectionState extends State<DungeonSection>
   Size get _viewTiles => Size(_view.width / _tile, _view.height / _tile);
 
   void _syncView() {
-    if (_view != Size.zero) _tile = tileFor(_view, hub: engine.map.isHub);
+    if (_view != Size.zero) {
+      _zoom = zoomFor(_view, _devicePixels, hub: engine.map.isHub);
+      _tile = kTile * _zoom / _devicePixels;
+    }
     if (_view != Size.zero) engine.follow(_viewTiles, 0);
   }
 
@@ -586,7 +500,7 @@ class DungeonSectionState extends State<DungeonSection>
       if (prop.kind != PropKind.portal && prop.kind != PropKind.crystal) {
         continue;
       }
-      if ((at - Offset(prop.at.x + 0.5, prop.at.y + 0.05)).distance < 0.95) {
+      if ((at - Offset(prop.at.x + 0.5, prop.at.y - 0.5)).distance < 1.2) {
         return prop;
       }
     }
@@ -606,7 +520,8 @@ class DungeonSectionState extends State<DungeonSection>
         _paused ||
         _popupOpen ||
         _results != null ||
-        _boonChoice != null;
+        _boonChoice != null ||
+        _playing != null;
     engine.paused = p;
     if (p) engine.releaseAll();
   }
@@ -616,7 +531,7 @@ class DungeonSectionState extends State<DungeonSection>
         ? 1 / 60
         : ((elapsed - _last!).inMicroseconds / 1e6).clamp(0.0, 0.05);
     _last = elapsed;
-    WorldShade.pace(dt);
+    StageShaders.pace(dt);
     if (_lab) dt *= _labSpeed;
     _uiTime += dt;
 
@@ -647,7 +562,7 @@ class DungeonSectionState extends State<DungeonSection>
     if (_flash != null) {
       // Once the level has changed, stay at the flash's height until the new
       // one has been lit, but never for long.
-      if (_flashT < 0.36 || WorldShade.lit || _flashHeld > 1.2) {
+      if (_flashT < 0.36 || _scene.ready || _flashHeld > 1.2) {
         _flashT += dt;
       } else {
         _flashHeld += dt;
@@ -656,8 +571,6 @@ class DungeonSectionState extends State<DungeonSection>
         final after = _afterFlash!;
         _afterFlash = null;
         _flashHeld = 0;
-        // Nothing to wait for where the shader never loads.
-        WorldShade.lit = !WorldShade.loaded;
         after();
       }
       if (_flashT > 0.75) setState(() => _flash = null);
@@ -721,6 +634,16 @@ class DungeonSectionState extends State<DungeonSection>
         _paused = false;
         _results = null;
         _boonChoice = null;
+        _banner = null;
+        if (w != World.alef) {
+          // A game of its own kind: the hall waits underneath.
+          _playing = w;
+          _syncPaused();
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && _playing != null) _playFocus.requestFocus();
+          });
+          return;
+        }
         engine = _attach(
           DungeonEngine(
             level: Levels.realm(w),
@@ -729,6 +652,7 @@ class DungeonSectionState extends State<DungeonSection>
             hero: _hero,
           )..setHeroClass(_heroClass),
         );
+        _scene = PixelDungeon(engine, dark: _hall.dark);
         _syncView();
         _syncSprites();
         _showBanner(
@@ -739,9 +663,13 @@ class DungeonSectionState extends State<DungeonSection>
         _controlsUntil = _uiTime + 9;
       });
       _wake();
+      if (_playing != null) return;
       if (_lab && _labWorld == w) _playLabScene();
     });
   }
+
+  /// The realm being played, whichever kind of game it is.
+  World? get _realmHere => _playing ?? engine.map.realm;
 
   void _returnToHub({World? near}) {
     _hub
@@ -759,18 +687,41 @@ class DungeonSectionState extends State<DungeonSection>
         ..bashT = 99
         ..dashT = 0;
     }
+    if (_scene != _hall) _scene.dispose();
     setState(() {
       _paused = false;
       _results = null;
       _boonChoice = null;
       _talk = null;
       _banner = null;
+      _playing = null;
+      _scene = _hall;
       engine = _hub;
       _room = engine.room;
       _syncView();
     });
     _syncSprites();
+    widget.focusNode.requestFocus();
     _wake();
+  }
+
+  /// A realm's own game has been won.
+  void _onGameWon(World w, RealmStats stats) {
+    if (!mounted || _playing != w) return;
+    _cleared.add(w);
+    if (_cleared.length == World.values.length) {
+      GameScope.read(context).unlock(Achievement.champion);
+    }
+    GameScope.read(context).addBonus(100);
+    setState(() {
+      _results = _Results(
+        world: w,
+        elapsed: stats.elapsed,
+        kills: stats.score,
+        hits: stats.hits,
+      );
+      _syncPaused();
+    });
   }
 
   void _finishRealm(World w, {required bool goToProject}) {
@@ -786,16 +737,6 @@ class DungeonSectionState extends State<DungeonSection>
 
   void _onStateEvent() {
     if (mounted) setState(() {});
-  }
-
-  void _onLocked(Prop prop) {
-    final w = prop.world;
-    if (w == null || w.index == 0) return;
-    final prev = World.values[w.index - 1];
-    final s = stringsOf(context);
-    setState(() {
-      _showBanner(title: s.dungeonSealed(prev), color: _hud.dim, duration: 2.2);
-    });
   }
 
   void _onChamberStart(int i) {
@@ -856,7 +797,15 @@ class DungeonSectionState extends State<DungeonSection>
 
   /// Freezes the fight while a window opened from the header covers it.
   void covered(bool on) {
-    if (!mounted || _popupOpen == on) return;
+    if (!mounted) return;
+    // Home hands the keyboard to the hall as its window closes; a game that
+    // was running wants it back.
+    if (!on && _playing != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _playing != null) _playFocus.requestFocus();
+      });
+    }
+    if (_popupOpen == on) return;
     setState(() {
       _popupOpen = on;
       _syncPaused();
@@ -964,11 +913,6 @@ class DungeonSectionState extends State<DungeonSection>
           _enterRealm(w);
         } else {
           engine.celebrate(prop.at, p.world(w));
-          World? unlockedNext;
-          if (w.index + 1 < World.values.length) {
-            final next = World.values[w.index + 1];
-            if (_announcedUnlocks.add(next)) unlockedNext = next;
-          }
           setState(() {
             _banner = null;
             _results = _Results(
@@ -976,7 +920,6 @@ class DungeonSectionState extends State<DungeonSection>
               elapsed: engine.elapsed,
               kills: engine.kills,
               hits: engine.hitsTaken,
-              unlockedNext: unlockedNext,
             );
             _syncPaused();
           });
@@ -989,7 +932,7 @@ class DungeonSectionState extends State<DungeonSection>
           _Talk(
             name: s.sageName,
             lines: s.sageLines,
-            portrait: 'assets/dungeon/sage.webp',
+            portrait: 'assets/pixel/portrait_archivist.webp',
           ),
         );
       case PropKind.chest:
@@ -1087,6 +1030,15 @@ class DungeonSectionState extends State<DungeonSection>
       _ => null,
     };
 
+    // The realm's game has the keys; what it leaves is not the hall's.
+    if (_playing != null) {
+      if (event is KeyDownEvent && k == LogicalKeyboardKey.escape) {
+        _togglePause();
+        return KeyEventResult.handled;
+      }
+      return KeyEventResult.ignored;
+    }
+
     if (event is KeyDownEvent) {
       if (_intro && !_touch) {
         // Tab walks the title screen's buttons and Enter presses them. Any
@@ -1120,10 +1072,7 @@ class DungeonSectionState extends State<DungeonSection>
         } else if (_results != null || _boonChoice != null) {
           return KeyEventResult.handled;
         } else if (!engine.map.isHub) {
-          setState(() {
-            _paused = !_paused;
-            _syncPaused();
-          });
+          _togglePause();
         } else {
           node.unfocus();
         }
@@ -1208,6 +1157,44 @@ class DungeonSectionState extends State<DungeonSection>
     return KeyEventResult.ignored;
   }
 
+  void _togglePause() {
+    if (_results != null) return;
+    setState(() {
+      _paused = !_paused;
+      _syncPaused();
+    });
+    if (!_paused) _focusGame();
+  }
+
+  void _focusGame() =>
+      (_playing != null ? _playFocus : widget.focusNode).requestFocus();
+
+  Widget _game(World w) {
+    final frozen = _paused || _popupOpen || _results != null;
+    void done(RealmStats stats) => _onGameWon(w, stats);
+    return switch (w) {
+      World.synapse => SynapseDefence(
+        focusNode: _playFocus,
+        paused: frozen,
+        onDone: done,
+        onPause: _togglePause,
+      ),
+      World.centuries => CenturiesPlatformer(
+        focusNode: _playFocus,
+        paused: frozen,
+        onDone: done,
+        onPause: _togglePause,
+      ),
+      World.canada => CanadaRally(
+        focusNode: _playFocus,
+        paused: frozen,
+        onDone: done,
+        onPause: _togglePause,
+      ),
+      World.alef => throw StateError('Alef Delve is played in the dungeon'),
+    };
+  }
+
   void _aimAt(Offset local) {
     engine.aimAt(local / _tile + engine.camera);
   }
@@ -1241,17 +1228,30 @@ class DungeonSectionState extends State<DungeonSection>
 
   // Build -------------------------------------------------------------------------
 
-  /// The tile size for a viewport: big on desktop, smaller on a phone.
-  /// The hall is fitted across the window, so all four portals are in view.
-  static double tileFor(Size view, {bool hub = false}) => math
-      .min(view.height / 12, view.width / (hub ? 21.4 : 13))
-      .clamp(44.0, 72.0);
+  /// How many device pixels one of the dungeon's takes: a whole number, so
+  /// they all stay square. The hall is fitted across the window, so all four
+  /// portals are in view.
+  static int zoomFor(Size view, double devicePixels, {bool hub = false}) {
+    final w = view.width * devicePixels / kTile;
+    final h = view.height * devicePixels / kTile;
+    return math.max(
+      1,
+      math.min((h / 12.4 + 0.35).floor(), w ~/ (hub ? 20 : 14)),
+    );
+  }
+
+  /// A tile's size on screen, in logical pixels.
+  static double tileFor(
+    Size view, {
+    bool hub = false,
+    double devicePixels = 1,
+  }) => kTile * zoomFor(view, devicePixels, hub: hub) / devicePixels;
 
   @override
   Widget build(BuildContext context) {
     final p = _hud;
     final s = stringsOf(context);
-    final game = GameScope.of(context);
+    _scene.dark = paletteOf(context).dark;
     final phone = isPhone(context);
     final touch =
         phone ||
@@ -1267,8 +1267,10 @@ class DungeonSectionState extends State<DungeonSection>
       child: LayoutBuilder(
         builder: (context, box) {
           final size = box.biggest;
-          if (size != _view) {
+          final dpr = MediaQuery.devicePixelRatioOf(context);
+          if (size != _view || dpr != _devicePixels) {
             _view = size;
+            _devicePixels = dpr;
             _syncView();
           }
           final overlayOpen =
@@ -1318,20 +1320,28 @@ class DungeonSectionState extends State<DungeonSection>
                         onPointerCancel: touch
                             ? null
                             : (_) => engine.attackHeld = false,
-                        child: RepaintBoundary(
-                          child: CustomPaint(
-                            isComplex: true,
-                            willChange: true,
-                            painter: DungeonPainter(
-                              engine: engine,
-                              art: _art,
-                              palette: paletteOf(context),
-                              tile: _tile,
-                              visited: {...game.visited},
-                              repaint: _frame,
-                            ),
-                            child: const SizedBox.expand(),
-                          ),
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            // A realm's own game covers the hall: no need to
+                            // light and film it underneath.
+                            if (_playing == null) ...[
+                              PixelStage(
+                                paint: _scene.paint,
+                                repaint: _frame,
+                                zoom: _zoom,
+                              ),
+                              RepaintBoundary(
+                                child: CustomPaint(
+                                  painter: DungeonLabels(
+                                    dungeon: _scene,
+                                    tile: _tile,
+                                    repaint: _frame,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
                         ),
                       ),
                     ),
@@ -1344,8 +1354,7 @@ class DungeonSectionState extends State<DungeonSection>
                     child: ListenableBuilder(
                       listenable: _frame,
                       builder: (context, _) {
-                        if (_litAt == null &&
-                            (WorldShade.shown || _uiTime > 2.5)) {
+                        if (_litAt == null && (_scene.ready || _uiTime > 2.5)) {
                           _litAt = _uiTime;
                         }
                         final since = _litAt;
@@ -1370,6 +1379,11 @@ class DungeonSectionState extends State<DungeonSection>
                       onContact: () => _showPopup(widget.onSave),
                     ),
                   ),
+                if (_playing != null)
+                  Positioned.fill(
+                    key: const ValueKey('realm-game'),
+                    child: _game(_playing!),
+                  ),
                 // The HUD's own type is already large; big system text grows it
                 // only as far as it still fits beside the fight.
                 if (!touch && !_intro)
@@ -1378,62 +1392,62 @@ class DungeonSectionState extends State<DungeonSection>
                       maxScaleFactor: 1.25,
                       child: Stack(
                         children: [
-                          Positioned.fill(
-                            child: ListenableBuilder(
-                              listenable: _frame,
-                              builder: (context, _) => Stack(
+                          if (_playing == null)
+                            Positioned.fill(
+                              child: ListenableBuilder(
+                                listenable: _frame,
+                                builder: (context, _) => Stack(
+                                  children: [
+                                    ?_prompt(context),
+                                    ?_bannerOverlay(context),
+                                    ?_bossBar(context),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          if (_playing == null)
+                            Positioned(
+                              left: 18,
+                              bottom: 16,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  ?_prompt(context),
-                                  ?_bannerOverlay(context),
-                                  ?_bossBar(context),
+                                  ListenableBuilder(
+                                    listenable: _frame,
+                                    builder: (context, _) => HeroStatus(
+                                      room: _room,
+                                      engine: engine,
+                                      clearedCount: _cleared.length,
+                                    ),
+                                  ),
+                                  if (!overlayOpen) ...[
+                                    const SizedBox(height: 8),
+                                    ClassSelector(
+                                      selected: _heroClass,
+                                      onSelect: _selectClass,
+                                    ),
+                                  ],
                                 ],
                               ),
                             ),
-                          ),
-                          Positioned(
-                            left: 18,
-                            bottom: 16,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                ListenableBuilder(
-                                  listenable: _frame,
-                                  builder: (context, _) => HeroStatus(
-                                    room: _room,
-                                    engine: engine,
-                                    clearedCount: _cleared.length,
-                                  ),
-                                ),
-                                if (!overlayOpen) ...[
-                                  const SizedBox(height: 8),
-                                  ClassSelector(
-                                    selected: _heroClass,
-                                    onSelect: _selectClass,
-                                  ),
-                                ],
-                              ],
+                          if (_playing == null)
+                            Positioned(
+                              right: 18,
+                              bottom: 16,
+                              child: RealmMinimap(
+                                engine: engine,
+                                frame: _frame,
+                              ),
                             ),
-                          ),
-                          Positioned(
-                            right: 18,
-                            bottom: 16,
-                            child: RealmMinimap(engine: engine, frame: _frame),
-                          ),
-                          if (!engine.map.isHub && _results == null)
+                          if ((_playing != null || !engine.map.isHub) &&
+                              _results == null)
                             Positioned(
                               right: 18,
                               top: 16,
-                              child: PauseButton(
-                                onPressed: () {
-                                  setState(() {
-                                    _paused = !_paused;
-                                    _syncPaused();
-                                  });
-                                },
-                              ),
+                              child: PauseButton(onPressed: _togglePause),
                             ),
-                          if (!overlayOpen)
+                          if (!overlayOpen && _playing == null)
                             Positioned(
                               left: 236,
                               right: 236,
@@ -1450,7 +1464,7 @@ class DungeonSectionState extends State<DungeonSection>
                                 ),
                               ),
                             ),
-                          if (!_focused && !overlayOpen)
+                          if (!_focused && !overlayOpen && _playing == null)
                             Positioned(
                               left: 0,
                               right: 0,
@@ -1505,23 +1519,20 @@ class DungeonSectionState extends State<DungeonSection>
                               bottom: 22,
                               child: Center(child: _dialogue(context, _talk!)),
                             ),
-                          if (_paused && engine.map.realm != null)
+                          if (_paused && _realmHere != null)
                             Positioned.fill(
                               child: PauseOverlay(
-                                world: engine.map.realm!,
-                                onResume: () {
-                                  setState(() {
-                                    _paused = false;
-                                    _syncPaused();
-                                  });
-                                  widget.focusNode.requestFocus();
+                                world: _realmHere!,
+                                onResume: _togglePause,
+                                onLeave: () {
+                                  final w = _realmHere!;
+                                  _flashThen(
+                                    p.world(w),
+                                    () => _returnToHub(near: w),
+                                  );
                                 },
-                                onLeave: () => _flashThen(
-                                  p.world(engine.map.realm!),
-                                  () => _returnToHub(near: engine.map.realm!),
-                                ),
                                 onSkip: () => _finishRealm(
-                                  engine.map.realm!,
+                                  _realmHere!,
                                   goToProject: true,
                                 ),
                               ),
@@ -1541,7 +1552,6 @@ class DungeonSectionState extends State<DungeonSection>
                                 elapsed: _results!.elapsed,
                                 kills: _results!.kills,
                                 hits: _results!.hits,
-                                unlockedNext: _results!.unlockedNext,
                                 onViewProject: () => _finishRealm(
                                   _results!.world,
                                   goToProject: true,
@@ -1613,33 +1623,20 @@ class DungeonSectionState extends State<DungeonSection>
     if (prop == null) return null;
     final p = _hud;
     final s = stringsOf(context);
-    final sealed =
-        prop.kind == PropKind.portal &&
-        engine.map.isHub &&
-        !engine.unlocked(prop.world!);
-
     final (
       String name,
       String kind,
       String verb,
       Color color,
     ) = switch (prop.kind) {
-      PropKind.portal =>
-        sealed
-            ? (
-                s.worldName(prop.world!),
-                s.dungeonSealed(World.values[prop.world!.index - 1]),
-                s.questLocked,
-                p.dim,
-              )
-            : (
-                s.worldName(prop.world!),
-                engine.map.isHub
-                    ? s.worldKind(prop.world!)
-                    : s.realmClearedTitle,
-                engine.map.isHub ? s.dungeonEnter : s.viewProject,
-                p.world(prop.world!),
-              ),
+      PropKind.portal => (
+        s.worldName(prop.world!),
+        engine.map.isHub ? s.worldKind(prop.world!) : s.realmClearedTitle,
+        engine.map.isHub
+            ? '${s.dungeonEnter} · ${s.worldGenre(prop.world!)}'
+            : s.viewProject,
+        p.world(prop.world!),
+      ),
       PropKind.crystal => (
         s.crystalName,
         s.crystalKind,
@@ -1655,15 +1652,15 @@ class DungeonSectionState extends State<DungeonSection>
       _ => (s.chestName, s.chestKind, s.dungeonOpen, p.coin),
     };
     final above = switch (prop.kind) {
-      PropKind.portal => 1.0,
-      PropKind.crystal => 1.9,
+      PropKind.portal => 2.2,
+      PropKind.crystal => 2.0,
       PropKind.sage => 1.25,
       _ => 0.2,
     };
     final x = (prop.at.x + 0.5 - engine.camera.dx) * _tile;
     final y = (prop.at.y - above - engine.camera.dy) * _tile;
     final w = math.min(250.0, _view.width - 16);
-    final blurb = prop.world != null && engine.map.isHub && !sealed
+    final blurb = prop.world != null && engine.map.isHub
         ? s.worldBlurb(prop.world!)
         : null;
     final project = prop.kind == PropKind.portal && engine.map.isHub;
@@ -1674,7 +1671,6 @@ class DungeonSectionState extends State<DungeonSection>
       blurb: blurb,
       verb: verb,
       color: color,
-      locked: sealed,
       alternative: project ? s.viewProject : null,
       onAlternative: () => _openProp(prop),
       onTap: () {
@@ -1824,7 +1820,11 @@ class DungeonSectionState extends State<DungeonSection>
                     ),
                     border: Border.all(color: p.edge.withValues(alpha: 0.6)),
                   ),
-                  child: Image.asset(talk.portrait!, fit: BoxFit.contain),
+                  child: Image.asset(
+                    talk.portrait!,
+                    fit: BoxFit.contain,
+                    filterQuality: FilterQuality.none,
+                  ),
                 ),
                 const SizedBox(width: 18),
               ],

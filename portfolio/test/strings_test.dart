@@ -74,8 +74,6 @@ Map<String, String> _all(Strings s) => {
   'statTime': s.statTime,
   'statDefeated': s.statDefeated,
   'statHits': s.statHits,
-  'dungeonSealed': s.dungeonSealed(World.synapse),
-  'dungeonUnlocked': s.dungeonUnlocked,
   'dungeonFell': s.dungeonFell,
   'dungeonFellHint': s.dungeonFellHint,
   'abilityBlade': s.abilityBlade,

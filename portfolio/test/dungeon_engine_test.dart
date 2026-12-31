@@ -304,35 +304,20 @@ void main() {
         expect(realm.exitActive, isTrue);
         expect(realmDone, 1);
         expect(cleared, {World.synapse});
-
-        final hub = DungeonEngine(motion: false, cleared: cleared);
-        expect(hub.unlocked(World.synapse), isTrue);
-        expect(hub.unlocked(World.centuries), isTrue);
-        expect(hub.unlocked(World.canada), isFalse);
-        expect(hub.unlocked(World.alef), isFalse);
       },
     );
 
-    test('a sealed portal refuses entry', () {
-      final e = DungeonEngine(motion: false);
-      final used = <Prop>[];
-      final refused = <Prop>[];
-      e
-        ..onUse = used.add
-        ..onLocked = refused.add;
-      final p = e.map.portalOf(World.centuries);
-      place(e, p.at.x + 0.5, p.at.y + 1.4);
-      expect(e.nearby, p);
-      expect(e.interact(), isTrue);
-      expect(used, isEmpty);
-      expect(refused.single, p);
-
-      // The first realm is open from the start.
-      final first = e.map.portalOf(World.synapse);
-      place(e, first.at.x + 0.5, first.at.y + 1.4);
-      run(e, 1);
-      e.interact();
-      expect(used.single, first);
+    test('every portal in the hall is open from the start', () {
+      for (final w in World.values) {
+        final e = DungeonEngine(motion: false);
+        final used = <Prop>[];
+        e.onUse = used.add;
+        final p = e.map.portalOf(w);
+        place(e, p.at.x + 0.5, p.at.y + 1.4);
+        expect(e.nearby, p);
+        expect(e.interact(), isTrue);
+        expect(used.single, p, reason: w.name);
+      }
     });
 
     test('walking into an open portal goes through it', () {

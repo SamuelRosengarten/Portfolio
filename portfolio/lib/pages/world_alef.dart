@@ -199,7 +199,7 @@ class _LetterBattleState extends State<LetterBattle>
 
     final stage = Container(
       clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(borderRadius: BorderRadius.circular(8)),
+      decoration: BoxDecoration(borderRadius: BorderRadius.zero),
       child: AspectRatio(
         aspectRatio: 16 / 10,
         child: LayoutBuilder(
@@ -388,7 +388,7 @@ class _LetterBattleState extends State<LetterBattle>
         gradient: const LinearGradient(
           colors: [Color(0xFFF9F0DB), Color(0xFFE9D8B2)],
         ),
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.zero,
         border: Border.all(color: c, width: 2),
       ),
       child: Row(

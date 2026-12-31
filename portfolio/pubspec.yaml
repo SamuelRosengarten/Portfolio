@@ -64,33 +64,22 @@ flutter:
   uses-material-design: true
 
   shaders:
-    - shaders/scene.frag
-    - shaders/world.frag
-    - shaders/portal.frag
-    - shaders/sprite.frag
+    - shaders/pixel_light.frag
+    - shaders/pixel_lens.frag
 
   assets:
+    - assets/pixel/
+    - assets/pixel/sprites/vanguard/
+    - assets/pixel/sprites/arcanist/
+    - assets/pixel/sprites/shadow/
+    - assets/pixel/sprites/archivist/
+    - assets/pixel/sprites/shade/
+    - assets/pixel/sprites/wisp/
+    - assets/pixel/sprites/sentinel/
+    - assets/pixel/sprites/hollow/
+    - assets/pixel/sprites/beetle/
     - assets/shared_centuries/
     - assets/worlds/
-    - assets/dungeon/
-    - assets/dungeon/env/
-    - assets/dungeon/props/
-    - assets/dungeon/relics/
-    - assets/dungeon/vfx/
-    - assets/dungeon/sprites/vanguard/
-    - assets/dungeon/sprites/arcanist/
-    - assets/dungeon/sprites/shadow/
-    - assets/dungeon/sprites/ghoul/
-    - assets/dungeon/sprites/warlock/
-    - assets/dungeon/sprites/brute/
-    - assets/dungeon/sprites/warlord/
-    - assets/dungeon/sprites/maw/
-    - assets/dungeon/sprites/demon/
-    - assets/dungeon/sprites/heraklios/
-    - assets/dungeon/sprites/parasite/
-    - assets/dungeon/sprites/warzombie/
-    - assets/dungeon/sprites/goblin/
-    - assets/dungeon/sprites/archivist/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

@@ -222,7 +222,7 @@ class _DispatchBoardState extends State<DispatchBoard>
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(
                 color: count == 0 ? p.mint : p.inset,
-                borderRadius: BorderRadius.circular(6),
+                borderRadius: BorderRadius.zero,
               ),
               child: Text(
                 count == 0 ? '★ ${s.synReady}' : '⚠ ${s.synWarnings(count)}',
@@ -253,7 +253,7 @@ class _DispatchBoardState extends State<DispatchBoard>
                 padding: const EdgeInsets.fromLTRB(14, 10, 12, 10),
                 decoration: BoxDecoration(
                   color: p.inset,
-                  borderRadius: BorderRadius.circular(6),
+                  borderRadius: BorderRadius.zero,
                   border: Border.all(
                     color: warnings[i] == null
                         ? p.faint
@@ -361,7 +361,7 @@ class _Timeline extends StatelessWidget {
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
           color: p.inset,
-          borderRadius: BorderRadius.circular(6),
+          borderRadius: BorderRadius.zero,
           border: Border.all(color: p.faint),
         ),
         child: LayoutBuilder(
@@ -425,7 +425,7 @@ class _Timeline extends StatelessWidget {
                       child: AnimatedContainer(
                         duration: const Duration(milliseconds: 200),
                         decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(5),
+                          borderRadius: BorderRadius.zero,
                           color: lead[i] == null
                               ? p.faint
                               : clash(i)

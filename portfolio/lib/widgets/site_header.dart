@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../game/game_state.dart';
 import '../i18n/app_language.dart';
 import '../i18n/strings.dart';
+import '../pixel/pixel_stage.dart' show AtlasPicture;
 import '../theme/palette.dart';
 import '../theme/theme_controller.dart';
 import 'arcade.dart';
@@ -60,6 +61,11 @@ class SiteHeader extends StatelessWidget {
   final ValueListenable<SiteSection> active;
   final ValueChanged<SiteSection> onSelected;
 
+  /// The name, the coins and the language are marks rather than reading, so
+  /// big system text grows them only as far as the bar has room for.
+  static Widget _mark(Widget child) =>
+      MediaQuery.withClampedTextScaling(maxScaleFactor: 1.3, child: child);
+
   @override
   Widget build(BuildContext context) {
     final p = paletteOf(context);
@@ -68,23 +74,8 @@ class SiteHeader extends StatelessWidget {
 
     return DecoratedBox(
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: p.dark
-              ? const [Color(0xFF1A1620), Color(0xFF0F0D14)]
-              : const [Color(0xFFF8F1E2), Color(0xFFEDE3CF)],
-        ),
-        border: Border(
-          bottom: BorderSide(color: p.edge.withValues(alpha: 0.7)),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: p.dark ? 0.5 : 0.12),
-            blurRadius: 18,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        color: p.dark ? const Color(0xFF1E1628) : const Color(0xFFF3EAD6),
+        border: Border(bottom: BorderSide(color: p.edge, width: 3)),
       ),
       child: SafeArea(
         bottom: false,
@@ -107,8 +98,8 @@ class SiteHeader extends StatelessWidget {
                       children: [
                         Flexible(
                           flex: phone ? 1 : 0,
-                          child: _Logo(
-                            onTap: () => onSelected(SiteSection.about),
+                          child: _mark(
+                            _Logo(onTap: () => onSelected(SiteSection.about)),
                           ),
                         ),
                         if (!phone)
@@ -120,8 +111,8 @@ class SiteHeader extends StatelessWidget {
                           )
                         else
                           const SizedBox(width: 8),
-                        const _CoinCounter(),
-                        const _LanguageToggleButton(),
+                        _mark(const _CoinCounter()),
+                        _mark(const _LanguageToggleButton()),
                         const _ThemeToggleButton(),
                         if (phone) const _MenuButton(),
                       ],
@@ -158,27 +149,8 @@ class _Logo extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Transform.rotate(
-                angle: 0.785,
-                child: Container(
-                  width: 16,
-                  height: 16,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    border: Border.all(color: p.coin, width: 1.5),
-                    boxShadow: p.dark
-                        ? [
-                            BoxShadow(
-                              color: p.coin.withValues(alpha: 0.4),
-                              blurRadius: 10,
-                            ),
-                          ]
-                        : null,
-                  ),
-                  child: Container(width: 6, height: 6, color: p.coin),
-                ),
-              ),
-              const SizedBox(width: 14),
+              AtlasPicture('icons', 'shield', scale: isPhone(context) ? 1 : 2),
+              const SizedBox(width: 10),
               Flexible(
                 child: Text(
                   'SAMUEL.R',
@@ -218,10 +190,7 @@ class _CoinCounter extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Transform.rotate(
-                  angle: 0.785,
-                  child: Container(width: 9, height: 9, color: p.coin),
-                ),
+                const AtlasPicture('dungeon', 'coin', scale: 1),
                 const SizedBox(width: 8),
                 Text(
                   game.coins.toString().padLeft(4, '0'),
@@ -309,25 +278,8 @@ class _AchievementRow extends StatelessWidget {
           height: 30,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: unlocked
-                ? RadialGradient(
-                    colors: [Color.lerp(p.coin, Colors.white, 0.4)!, p.coin],
-                  )
-                : null,
-            color: unlocked ? null : p.inset,
-            border: Border.all(
-              color: p.edge.withValues(alpha: 0.7),
-              width: 1.5,
-            ),
-            boxShadow: unlocked && p.dark
-                ? [
-                    BoxShadow(
-                      color: p.coin.withValues(alpha: 0.45),
-                      blurRadius: 10,
-                    ),
-                  ]
-                : null,
+            color: unlocked ? p.coin : p.inset,
+            border: Border.all(color: p.edge.withValues(alpha: 0.7), width: 2),
           ),
           child: Text(
             unlocked ? '★' : '?',
@@ -674,7 +626,7 @@ class _JumpPill extends StatelessWidget {
                 ? p.ink.withValues(alpha: 0.6)
                 : color.withValues(alpha: 0.7),
           ),
-          borderRadius: BorderRadius.circular(2),
+          borderRadius: BorderRadius.zero,
         ),
         child: Text(
           label.toUpperCase(),
@@ -727,7 +679,7 @@ class NavDrawer extends StatelessWidget {
                   minLeadingWidth: 14,
                   title: Text(
                     navLabel(lang, section),
-                    style: displayStyle(size: 22, color: p.ink),
+                    style: displayStyle(size: 17, color: p.ink),
                   ),
                   onTap: () {
                     Navigator.of(context).pop();

@@ -131,11 +131,12 @@ class Strings {
 
   String get navDungeon => _fr ? 'Donjon' : 'Dungeon';
   String get dungeonLabel => _fr
-      ? 'Le donjon. Un jeu d\'action : déplace le chevalier avec WASD, vise '
-            'avec la souris, clique pour frapper, et vide chaque royaume pour '
-            'ouvrir le projet.'
-      : 'The dungeon. An action game: move the knight with WASD, aim with the '
-            'mouse, click to strike, and clear each realm to open its project.';
+      ? 'Le donjon. Déplace le chevalier avec WASD jusqu\'à un des quatre '
+            'portails. Chacun mène à un jeu différent, et chaque royaume '
+            'terminé ouvre son projet.'
+      : 'The dungeon. Move the knight with WASD to one of the four portals. '
+            'Each leads to a different game, and finishing a realm opens its '
+            'project.';
   String get dungeonControls => _fr
       ? 'WASD bouger · Souris viser · Clic frapper · Espace esquive · Clic droit/F talent · Q/R ultime · 1-3 classe · E agir'
       : 'WASD move · Mouse aim · Click strike · Space dash · Right-click/F skill · Q/R ult · 1-3 class · E use';
@@ -179,13 +180,14 @@ class Strings {
               "d'écrire du code. Il travaille encore de la même façon : mesurer "
               'deux fois, bâtir pour que ça dure, tester jusqu\'à ce que ça tienne.',
           'Quatre portails mènent à quatre royaumes, un par produit qu\'il a '
-              'conçu et livré. Vaincs tout ce qui vit dans un royaume et sa '
-              'sortie s\'ouvre sur le projet, puis sur le royaume suivant.',
-          'Ta lance suit la souris : clic pour frapper, Espace pour esquiver, '
+              'conçu et livré. Chacun est un jeu différent : une défense de '
+              'tours, un jeu de plateforme, une course et un donjon. Commence '
+              'par celui que tu veux ; le terminer ouvre son projet.',
+          'Ta lame suit la souris : clic pour frapper, Espace pour esquiver, '
               'K pour le bouclier, Q pour un éclat d\'aube quand la jauge est '
               'pleine.',
           'Il cherche un stage pour mars 2027. Le cristal au nord te '
-              'permettra de le joindre. Et écrase les taches d\'encre ici, '
+              'permettra de le joindre. Et écrase les coléoptères ici, '
               'pour t\'échauffer.',
         ]
       : const [
@@ -195,12 +197,13 @@ class Strings {
               'He still works the same way: measure twice, build it to last, '
               'test it until it holds.',
           'Four portals lead to four realms, one for each product he designed '
-              'and shipped. Defeat everything that lives in a realm and its '
-              'exit opens onto the project, then onto the next realm.',
-          'Your spear follows the mouse: click to strike, Space to dash, K '
+              'and shipped. Each is a different game: a tower defence, a '
+              'platformer, a race and a dungeon. Start with any of them; '
+              'finishing one opens its project.',
+          'Your blade follows the mouse: click to strike, Space to dash, K '
               'for the shield, Q for a dawn burst once the meter is full.',
           'He is looking for an internship in March 2027. The crystal to the '
-              'north will let you reach him. And squash the inkblots out here '
+              'north will let you reach him. And squash the beetles out here '
               'for practice.',
         ];
   String dungeonRealms(int n, int total) =>
@@ -240,10 +243,6 @@ class Strings {
   String get statTime => _fr ? 'Temps' : 'Time';
   String get statDefeated => _fr ? 'Vaincus' : 'Defeated';
   String get statHits => _fr ? 'Coups reçus' : 'Hits taken';
-  String dungeonSealed(World prev) => _fr
-      ? 'Scellé : vaincs ${worldName(prev)} d\'abord'
-      : 'Sealed: clear ${worldName(prev)} first';
-  String get dungeonUnlocked => _fr ? 'ROYAUME DÉBLOQUÉ' : 'REALM UNLOCKED';
   String get dungeonFell => _fr ? 'TU ES TOMBÉ' : 'YOU FELL';
   String get dungeonFellHint => _fr
       ? 'Retour à la dernière porte, la salle est remise à zéro.'
@@ -388,6 +387,47 @@ class Strings {
           ? "Un jeu de donjon où chaque combat est une question de lecture en hébreu."
           : 'A dungeon game where every fight is a Hebrew reading question.',
   };
+
+  /// What kind of game waits behind each portal.
+  String worldGenre(World w) => switch (w) {
+    World.synapse => _fr ? 'Défense de tours' : 'Tower defence',
+    World.centuries => _fr ? 'Jeu de plateforme' : 'Platformer',
+    World.canada => _fr ? 'Course' : 'Racing',
+    World.alef => _fr ? 'Exploration de donjon' : 'Dungeon crawler',
+  };
+
+  /// What a realm's score counts.
+  String scoreLabel(World w) => switch (w) {
+    World.synapse => _fr ? 'Conflits réglés' : 'Conflicts fixed',
+    World.centuries => _fr ? 'Pages trouvées' : 'Pages found',
+    World.canada => _fr ? 'Photos' : 'Photos',
+    World.alef => statDefeated,
+  };
+
+  // The race across Canada -------------------------------------------------
+
+  String get raceReady => _fr ? 'PRÊTS ?' : 'READY?';
+  String get raceGo => _fr ? 'PARTEZ !' : 'GO!';
+  String get raceControls => _fr
+      ? '← → ou A D diriger · ↑ ou W accélérer · ↓ freiner · Espace turbo au sirop'
+      : '← → or A D steer · ↑ or W full speed · ↓ brake · Space syrup boost';
+  String racePlace(int n, int of) {
+    if (_fr) return '${n == 1 ? '1re' : '${n}e'} place / $of';
+    final end = switch (n) {
+      1 => 'st',
+      2 => 'nd',
+      3 => 'rd',
+      _ => 'th',
+    };
+    return '$n$end of $of';
+  }
+
+  String get raceWarden => _fr
+      ? 'Elle sème de la glace. Dépasse-la avant la côte.'
+      : 'She trails ice behind her. Pass her before the coast.';
+  String get raceWardenBeaten =>
+      _fr ? 'GARDIENNE DÉPASSÉE !' : 'WARDEN PASSED!';
+  String get raceFinish => _fr ? "D'UN OCÉAN À L'AUTRE !" : 'COAST TO COAST!';
 
   // The relic each realm drops when it is cleared ----------------------------
 

@@ -32,9 +32,6 @@ void main() {
                 elapsed: 142.6,
                 kills: 31,
                 hits: 4,
-                unlockedNext: world.index + 1 < World.values.length
-                    ? World.values[world.index + 1]
-                    : null,
                 onViewProject: () => view++,
                 onReturnHub: () => leave++,
               ),

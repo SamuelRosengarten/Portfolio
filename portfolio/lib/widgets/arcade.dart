@@ -43,37 +43,37 @@ class ViewportHeight extends InheritedWidget {
 
 // Type ------------------------------------------------------------------------
 
-/// The engraved display face (Cinzel), for titles and names.
+/// The display face (Jersey 15), for titles and names: pixel letters that can
+/// still be told apart when they are small. It is narrow and low, so it is
+/// set larger than its nominal size, and it comes in one weight.
 TextStyle displayStyle({
   required double size,
   required Color color,
   double? height,
   double letterSpacing = 0.5,
-  FontWeight weight = FontWeight.w700,
   List<Shadow>? shadows,
-}) => GoogleFonts.cinzel(
-  fontSize: size,
+}) => GoogleFonts.jersey15(
+  fontSize: size * 1.3,
   color: color,
-  height: height ?? 1.15,
+  height: height ?? 1,
   letterSpacing: letterSpacing,
-  fontWeight: weight,
+  fontWeight: FontWeight.w400,
   shadows: shadows,
 );
 
-/// The HUD face: the display face, bold and spaced, for short labels,
-/// buttons and readouts.
+/// The HUD face: the same letters, for short labels, buttons and readouts.
 TextStyle hudStyle({
   required double size,
   required Color color,
   double? height,
   double letterSpacing = 1.2,
   List<Shadow>? shadows,
-}) => GoogleFonts.cinzel(
-  fontSize: size,
+}) => GoogleFonts.jersey15(
+  fontSize: size * 1.36,
   color: color,
-  height: height ?? 1.35,
-  letterSpacing: letterSpacing,
-  fontWeight: FontWeight.w700,
+  height: height ?? 1.1,
+  letterSpacing: letterSpacing * 0.5,
+  fontWeight: FontWeight.w400,
   shadows: shadows,
 );
 
@@ -92,8 +92,176 @@ TextStyle bodyStyle({
 
 // Panels and buttons ----------------------------------------------------------
 
-/// A forged panel: a dark gradient plate with bevelled corners, a gold trim,
-/// a second hairline just inside it and a small gem at each corner.
+/// A flat box drawn from square blocks: a dark outline, a band of trim lit
+/// along its top, and corners with a block bitten out of them.
+class PixelBox extends Decoration {
+  const PixelBox({
+    required this.fill,
+    required this.trim,
+    this.block = 2,
+    this.lift = 2,
+    this.pressed = false,
+    this.raised = false,
+  });
+
+  final Color fill;
+  final Color trim;
+
+  /// The size of one block, in logical pixels.
+  final double block;
+
+  /// How many blocks of shadow it throws.
+  final double lift;
+
+  /// For buttons: [raised] shades the fill's lower edge so it stands proud,
+  /// and [pressed] turns that over.
+  final bool raised;
+  final bool pressed;
+
+  @override
+  EdgeInsetsGeometry get padding => EdgeInsets.zero;
+
+  @override
+  BoxPainter createBoxPainter([VoidCallback? onChanged]) =>
+      _PixelBoxPainter(this);
+
+  @override
+  Path getClipPath(Rect rect, TextDirection textDirection) =>
+      Path()..addRect(rect);
+
+  @override
+  bool hitTest(Size size, Offset position, {TextDirection? textDirection}) =>
+      true;
+
+  PixelBox _lerp(PixelBox to, double t) => PixelBox(
+    fill: Color.lerp(fill, to.fill, t)!,
+    trim: Color.lerp(trim, to.trim, t)!,
+    block: to.block,
+    lift: to.lift,
+    raised: to.raised,
+    pressed: to.pressed,
+  );
+
+  @override
+  Decoration? lerpFrom(Decoration? a, double t) =>
+      a is PixelBox ? a._lerp(this, t) : super.lerpFrom(a, t);
+
+  @override
+  Decoration? lerpTo(Decoration? b, double t) =>
+      b is PixelBox ? _lerp(b, t) : super.lerpTo(b, t);
+
+  @override
+  bool operator ==(Object other) =>
+      other is PixelBox &&
+      other.fill == fill &&
+      other.trim == trim &&
+      other.block == block &&
+      other.lift == lift &&
+      other.raised == raised &&
+      other.pressed == pressed;
+
+  @override
+  int get hashCode => Object.hash(fill, trim, block, lift, raised, pressed);
+}
+
+class _PixelBoxPainter extends BoxPainter {
+  _PixelBoxPainter(this.box);
+
+  final PixelBox box;
+
+  static const _ink = Color(0xFF140C1C);
+
+  @override
+  void paint(Canvas canvas, Offset offset, ImageConfiguration configuration) {
+    final size = configuration.size;
+    if (size == null || size.isEmpty) return;
+    final b = box.block;
+    final r = Rect.fromLTRB(
+      offset.dx.roundToDouble(),
+      offset.dy.roundToDouble(),
+      (offset.dx + size.width).roundToDouble(),
+      (offset.dy + size.height).roundToDouble(),
+    );
+    final paint = Paint()..isAntiAlias = false;
+
+    // A box with [n] blocks missing from each corner.
+    void notched(Rect q, double n, Color c) {
+      paint.color = c;
+      canvas
+        ..drawRect(
+          Rect.fromLTRB(q.left + n, q.top, q.right - n, q.bottom),
+          paint,
+        )
+        ..drawRect(
+          Rect.fromLTRB(q.left, q.top + n, q.left + n, q.bottom - n),
+          paint,
+        )
+        ..drawRect(
+          Rect.fromLTRB(q.right - n, q.top + n, q.right, q.bottom - n),
+          paint,
+        );
+    }
+
+    if (box.lift > 0) {
+      notched(r.translate(0, b * box.lift), b, const Color(0x66080410));
+    }
+    notched(r, b, _ink);
+    notched(r.deflate(b), b, box.trim);
+    // The trim catches the light along the top and loses it along the foot.
+    final t = r.deflate(b);
+    paint.color = Color.lerp(box.trim, Colors.white, 0.45)!;
+    canvas.drawRect(
+      Rect.fromLTWH(t.left + b, t.top, t.width - b * 2, b),
+      paint,
+    );
+    paint.color = Color.lerp(box.trim, _ink, 0.45)!;
+    canvas.drawRect(
+      Rect.fromLTWH(t.left + b, t.bottom - b, t.width - b * 2, b),
+      paint,
+    );
+    final f = r.deflate(b * 2);
+    if (f.width <= 0 || f.height <= 0) return;
+    paint.color = box.fill;
+    canvas.drawRect(f, paint);
+    if (box.raised) {
+      paint.color = Color.lerp(
+        box.fill,
+        box.pressed ? _ink : Colors.white,
+        0.35,
+      )!;
+      canvas.drawRect(Rect.fromLTWH(f.left, f.top, f.width, b), paint);
+      paint.color = Color.lerp(
+        box.fill,
+        box.pressed ? Colors.white : _ink,
+        box.pressed ? 0.12 : 0.32,
+      )!;
+      canvas.drawRect(Rect.fromLTWH(f.left, f.bottom - b, f.width, b), paint);
+    }
+  }
+}
+
+/// A small dark [PixelBox] for readouts over a game.
+class PixelPanel extends StatelessWidget {
+  const PixelPanel({
+    super.key,
+    required this.child,
+    this.trim = const Color(0xFF8A6A4E),
+    this.padding = const EdgeInsets.all(12),
+  });
+
+  final Widget child;
+  final Color trim;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: padding,
+    decoration: PixelBox(fill: const Color(0xF0241A30), trim: trim),
+    child: child,
+  );
+}
+
+/// A panel: a flat plate in a pixel frame, with a stud in each corner.
 class GamePanel extends StatelessWidget {
   const GamePanel({
     super.key,
@@ -103,7 +271,6 @@ class GamePanel extends StatelessWidget {
     this.glow,
     this.padding = const EdgeInsets.all(22),
     this.shadow = 8,
-    this.edge = 4,
   });
 
   final Widget child;
@@ -112,127 +279,74 @@ class GamePanel extends StatelessWidget {
   /// The trim colour. Defaults to gold.
   final Color? edgeColor;
 
-  /// A coloured light around the panel, for the one that matters most.
+  /// A trim in this colour, for the panel that matters most.
   final Color? glow;
   final EdgeInsetsGeometry padding;
 
   /// How far the panel seems to float. Zero removes the drop shadow.
   final double shadow;
 
-  /// Kept for older call sites; the trim is always a hairline now.
-  final double edge;
-
-  static const double bevel = 10;
-
   @override
   Widget build(BuildContext context) {
     final p = paletteOf(context);
-    final fill = color ?? p.panel;
     final trim = edgeColor ?? glow ?? p.edge;
     return Container(
-      decoration: ShapeDecoration(
-        shape: BeveledRectangleBorder(
-          borderRadius: BorderRadius.circular(bevel),
-          side: BorderSide(color: trim.withValues(alpha: p.dark ? 0.55 : 0.7)),
-        ),
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            Color.lerp(
-              fill,
-              p.dark ? Colors.white : Colors.white,
-              p.dark ? 0.035 : 0.4,
-            )!,
-            Color.lerp(
-              fill,
-              p.dark ? Colors.black : const Color(0xFFE9DFC9),
-              p.dark ? 0.25 : 0.35,
-            )!,
-          ],
-        ),
-        shadows: [
-          if (shadow > 0)
-            BoxShadow(
-              color: p.shadow.withValues(alpha: p.dark ? 0.55 : 0.16),
-              blurRadius: shadow * 3,
-              offset: Offset(0, shadow * 1.2),
-            ),
-          if (glow != null)
-            BoxShadow(color: glow!.withValues(alpha: 0.22), blurRadius: 34),
-        ],
+      decoration: PixelBox(
+        fill: color ?? p.panel,
+        trim: Color.lerp(trim, p.panel, 0.12)!,
+        block: 3,
+        lift: shadow > 0 ? 2 : 0,
       ),
-      foregroundDecoration: _TrimDecoration(trim, p.dark),
+      foregroundDecoration: _Studs(trim),
       padding: padding,
       child: child,
     );
   }
 }
 
-class _TrimDecoration extends Decoration {
-  const _TrimDecoration(this.color, this.dark);
+class _Studs extends Decoration {
+  const _Studs(this.color);
 
   final Color color;
-  final bool dark;
 
   @override
-  BoxPainter createBoxPainter([VoidCallback? onChanged]) =>
-      _TrimPainter(color, dark);
+  BoxPainter createBoxPainter([VoidCallback? onChanged]) => _StudPainter(color);
 }
 
-class _TrimPainter extends BoxPainter {
-  _TrimPainter(this.color, this.dark);
+class _StudPainter extends BoxPainter {
+  _StudPainter(this.color);
 
   final Color color;
-  final bool dark;
 
   @override
   void paint(Canvas canvas, Offset offset, ImageConfiguration configuration) {
     final size = configuration.size;
     if (size == null) return;
-    final rect = (offset & size).deflate(5);
-    const b = GamePanel.bevel - 3;
-    final inner = Path()
-      ..moveTo(rect.left + b, rect.top)
-      ..lineTo(rect.right - b, rect.top)
-      ..lineTo(rect.right, rect.top + b)
-      ..lineTo(rect.right, rect.bottom - b)
-      ..lineTo(rect.right - b, rect.bottom)
-      ..lineTo(rect.left + b, rect.bottom)
-      ..lineTo(rect.left, rect.bottom - b)
-      ..lineTo(rect.left, rect.top + b)
-      ..close();
-    canvas.drawPath(
-      inner,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1
-        ..color = color.withValues(alpha: dark ? 0.16 : 0.22),
-    );
-    final gem = Paint()..color = color.withValues(alpha: dark ? 0.85 : 0.9);
-    final outer = offset & size;
-    for (final c in [
-      outer.topLeft + const Offset(3.5, 3.5),
-      outer.topRight + const Offset(-3.5, 3.5),
-      outer.bottomLeft + const Offset(3.5, -3.5),
-      outer.bottomRight + const Offset(-3.5, -3.5),
+    final r = (offset & size).deflate(9);
+    final paint = Paint()..isAntiAlias = false;
+    for (final (x, y) in [
+      (r.left, r.top),
+      (r.right - 6, r.top),
+      (r.left, r.bottom - 6),
+      (r.right - 6, r.bottom - 6),
     ]) {
-      canvas.drawPath(
-        Path()
-          ..moveTo(c.dx, c.dy - 2.6)
-          ..lineTo(c.dx + 2.6, c.dy)
-          ..lineTo(c.dx, c.dy + 2.6)
-          ..lineTo(c.dx - 2.6, c.dy)
-          ..close(),
-        gem,
-      );
+      final at = Offset(x.roundToDouble(), y.roundToDouble());
+      canvas
+        ..drawRect(
+          at & const Size(6, 6),
+          paint..color = Color.lerp(color, const Color(0xFF140C1C), 0.35)!,
+        )
+        ..drawRect(
+          at & const Size(3, 3),
+          paint..color = Color.lerp(color, Colors.white, 0.45)!,
+        );
     }
   }
 }
 
-/// The look shared by [GameButton] and [GameLinkButton]: a bevelled plate in
-/// the accent colour with a lit top edge. It glows when hovered or focused
-/// and sinks a little while pressed.
+/// The look shared by [GameButton] and [GameLinkButton]: a raised block in the
+/// accent colour. Its frame turns white when hovered or focused, and it sinks
+/// while pressed.
 class _ButtonFace extends StatelessWidget {
   const _ButtonFace({
     required this.label,
@@ -254,38 +368,22 @@ class _ButtonFace extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = paletteOf(context);
     final ink = p.onFill(color);
-    final top = Color.lerp(color, Colors.white, highlighted ? 0.32 : 0.18)!;
-    final bottom = Color.lerp(color, Colors.black, pressed ? 0.35 : 0.22)!;
-    return AnimatedScale(
-      scale: pressed ? 0.97 : 1,
-      duration: const Duration(milliseconds: 80),
+    return Transform.translate(
+      offset: Offset(0, pressed ? 2 : 0),
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 140),
+        duration: const Duration(milliseconds: 90),
         padding: EdgeInsets.symmetric(
           horizontal: compact ? 14 : 22,
           vertical: compact ? 9 : 14,
         ),
-        decoration: ShapeDecoration(
-          shape: BeveledRectangleBorder(
-            borderRadius: BorderRadius.circular(compact ? 6 : 8),
-            side: BorderSide(
-              color: Colors.white.withValues(alpha: highlighted ? 0.75 : 0.35),
-            ),
-          ),
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [top, bottom],
-          ),
-          shadows: [
-            BoxShadow(
-              color: p.shadow.withValues(alpha: p.dark ? 0.5 : 0.2),
-              blurRadius: 10,
-              offset: Offset(0, pressed ? 1 : 4),
-            ),
-            if (highlighted)
-              BoxShadow(color: color.withValues(alpha: 0.5), blurRadius: 22),
-          ],
+        decoration: PixelBox(
+          fill: Color.lerp(color, Colors.white, highlighted ? 0.2 : 0)!,
+          trim: highlighted
+              ? Colors.white
+              : Color.lerp(color, const Color(0xFF140C1C), 0.35)!,
+          raised: true,
+          pressed: pressed,
+          lift: pressed ? 0 : 1,
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -446,16 +544,8 @@ class ItemSlot extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            c.withValues(alpha: p.dark ? 0.14 : 0.1),
-            c.withValues(alpha: 0.04),
-          ],
-        ),
-        border: Border.all(color: c.withValues(alpha: 0.45)),
-        borderRadius: BorderRadius.circular(3),
+        color: c.withValues(alpha: p.dark ? 0.12 : 0.08),
+        border: Border.all(color: c.withValues(alpha: 0.55), width: 2),
       ),
       child: Text(
         label,
@@ -527,7 +617,7 @@ class SectionTitle extends StatelessWidget {
             color: p.ink,
             height: 1.12,
             shadows: p.dark
-                ? [Shadow(color: c.withValues(alpha: 0.35), blurRadius: 28)]
+                ? const [Shadow(color: Color(0xFF140C1C), offset: Offset(3, 3))]
                 : null,
           ),
         ),
