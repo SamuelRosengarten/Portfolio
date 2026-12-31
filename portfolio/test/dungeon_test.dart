@@ -10,6 +10,10 @@ import 'package:portfolio/main.dart';
 import 'package:portfolio/pages/contact_section.dart';
 import 'package:portfolio/pages/world_alef.dart';
 import 'package:portfolio/pages/world_synapse.dart';
+import 'package:portfolio/pixel/realm_game.dart';
+import 'package:portfolio/realms/canada_race.dart';
+import 'package:portfolio/realms/centuries_platformer.dart';
+import 'package:portfolio/realms/synapse_defence.dart';
 import 'package:portfolio/theme/palette.dart';
 
 void _place(DungeonEngine e, double x, double y) {
@@ -47,6 +51,18 @@ void main() {
     return tester.state<DungeonSectionState>(find.byType(DungeonSection));
   }
 
+  /// Walks up to [w]'s portal and steps through it.
+  Future<void> enter(
+    WidgetTester tester,
+    DungeonSectionState dungeon,
+    World w,
+  ) async {
+    final portal = dungeon.engine.map.portalOf(w);
+    _place(dungeon.engine, portal.at.x + 0.5, portal.at.y + 1.35);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyE);
+    await _frames(tester, 20);
+  }
+
   testWidgets('the game is the whole page and has the keyboard', (
     tester,
   ) async {
@@ -75,18 +91,13 @@ void main() {
   });
 
   testWidgets(
-    'entering a portal opens its realm, clearing it opens the exit, and stepping through shows results then the project',
+    'the Alef portal opens the dungeon crawl, clearing it opens the exit, and stepping through shows results then the project',
     (tester) async {
       desktop(tester);
       final dungeon = await start(tester);
-      final portal = dungeon.engine.map.portalOf(World.synapse);
-      _place(dungeon.engine, portal.at.x + 0.5, portal.at.y + 1.35);
-
-      await tester.sendKeyEvent(LogicalKeyboardKey.keyE);
-      for (var i = 0; i < 16; i++) {
-        await tester.pump(const Duration(milliseconds: 60));
-      }
-      expect(dungeon.engine.map.realm, World.synapse);
+      await enter(tester, dungeon, World.alef);
+      expect(dungeon.engine.map.realm, World.alef);
+      expect(find.byWidgetPredicate((w) => w is RealmGame), findsNothing);
 
       // Clear all three chambers of the realm.
       for (var i = 0; i < 3; i++) {
@@ -123,44 +134,73 @@ void main() {
       await _frames(tester, 2);
       await tester.sendKeyEvent(LogicalKeyboardKey.keyE);
       await _frames(tester, 4);
-
       expect(find.text('REALM CLEARED'), findsWidgets);
-      expect(find.text('REALM UNLOCKED: Shared Centuries'), findsOneWidget);
 
       await tester.tap(find.text('View the project'));
-      for (var i = 0; i < 16; i++) {
-        await tester.pump(const Duration(milliseconds: 60));
-      }
+      await _frames(tester, 20);
       // The project opens in a window over the game, not further down a page.
-      expect(find.byType(SynapseWorld), findsOneWidget);
+      expect(find.byType(AlefWorld), findsOneWidget);
 
-      // Closing it goes back to the hub with the next realm unlocked.
       await tester.tap(find.text('Back to the dungeon').first);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 800));
-      expect(find.byType(SynapseWorld), findsNothing);
+      expect(find.byType(AlefWorld), findsNothing);
       expect(dungeon.engine.map.isHub, isTrue);
-      expect(dungeon.engine.unlocked(World.centuries), isTrue);
       expect(FocusManager.instance.primaryFocus?.debugLabel, 'dungeon');
     },
   );
 
-  testWidgets('a sealed portal refuses entry and shows why', (tester) async {
-    desktop(tester);
-    final dungeon = await start(tester);
-    final portal = dungeon.engine.map.portalOf(World.centuries);
-    _place(dungeon.engine, portal.at.x + 0.5, portal.at.y + 1.35);
-    await _frames(tester, 2);
+  for (final (world, game) in [
+    (World.synapse, SynapseDefence),
+    (World.centuries, CenturiesPlatformer),
+    (World.canada, CanadaRally),
+  ]) {
+    testWidgets(
+      'the ${world.name} portal opens a game of its own; winning it shows the '
+      'results, then the project',
+      (tester) async {
+        desktop(tester);
+        final dungeon = await start(tester);
+        await enter(tester, dungeon, world);
+        expect(find.byType(game), findsOneWidget);
+        expect(dungeon.engine.map.isHub, isTrue);
+        expect(dungeon.engine.paused, isTrue);
+        expect(FocusManager.instance.primaryFocus?.debugLabel, 'realm game');
+        // The hall's own readouts are put away.
+        expect(find.byKey(const ValueKey('class-vanguard')), findsNothing);
 
-    expect(find.text('Sealed: clear Synapse OS first'), findsOneWidget);
-    await tester.sendKeyEvent(LogicalKeyboardKey.keyE);
-    await _frames(tester, 6);
-    expect(dungeon.engine.map.isHub, isTrue);
-  });
+        // Escape pauses it, and Escape again carries on.
+        RealmGame running() => tester.widget<RealmGame>(find.byType(game));
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await _frames(tester, 3);
+        expect(find.text('PAUSED'), findsOneWidget);
+        expect(running().paused, isTrue);
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await _frames(tester, 3);
+        expect(find.text('PAUSED'), findsNothing);
+        expect(running().paused, isFalse);
 
-  testWidgets('V opens the project at a portal, even a sealed one', (
-    tester,
-  ) async {
+        running().onDone(const RealmStats(elapsed: 95.4, score: 21, hits: 2));
+        await _frames(tester, 4);
+        expect(find.textContaining('REALM CLEARED'), findsWidgets);
+        expect(find.text('21'), findsOneWidget);
+        expect(dungeon.engine.cleared, {world});
+
+        await tester.tap(find.text('View the project'));
+        await _frames(tester, 20);
+        expect(find.byType(game), findsNothing);
+        await tester.tap(find.byTooltip('Close').last);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 800));
+        expect(dungeon.engine.map.isHub, isTrue);
+        expect(dungeon.engine.paused, isFalse);
+        expect(FocusManager.instance.primaryFocus?.debugLabel, 'dungeon');
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  testWidgets('V opens the project at a portal', (tester) async {
     desktop(tester);
     final dungeon = await start(tester);
     final portal = dungeon.engine.map.portalOf(World.alef);
@@ -209,7 +249,7 @@ void main() {
     ]) {
       final at = e.map.portalOf(w).at;
       await tester.tapAt(
-        box.topLeft + (Offset(at.x + 0.5, at.y + 0.05) - e.camera) * tile,
+        box.topLeft + (Offset(at.x + 0.5, at.y - 0.5) - e.camera) * tile,
       );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
@@ -257,18 +297,13 @@ void main() {
     expect(dungeon.engine.paused, isTrue);
   });
 
-  testWidgets('pause menu in a realm resumes and returns to the hub', (
+  testWidgets('pause menu in the crawl resumes and returns to the hub', (
     tester,
   ) async {
     desktop(tester);
     final dungeon = await start(tester);
-    final portal = dungeon.engine.map.portalOf(World.synapse);
-    _place(dungeon.engine, portal.at.x + 0.5, portal.at.y + 1.35);
-    await tester.sendKeyEvent(LogicalKeyboardKey.keyE);
-    for (var i = 0; i < 16; i++) {
-      await tester.pump(const Duration(milliseconds: 60));
-    }
-    expect(dungeon.engine.map.realm, World.synapse);
+    await enter(tester, dungeon, World.alef);
+    expect(dungeon.engine.map.realm, World.alef);
 
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pump();
@@ -283,10 +318,49 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pump();
     await tester.tap(find.text('Leave the realm'));
-    for (var i = 0; i < 16; i++) {
-      await tester.pump(const Duration(milliseconds: 60));
-    }
+    await _frames(tester, 20);
     expect(dungeon.engine.map.isHub, isTrue);
+  });
+
+  testWidgets('pausing a realm game, a header window over it, and leaving', (
+    tester,
+  ) async {
+    desktop(tester);
+    final dungeon = await start(tester);
+    await enter(tester, dungeon, World.canada);
+    final race = tester.state<CanadaRallyState>(find.byType(CanadaRally)).race;
+    await _frames(tester, 80);
+    expect(race.z, greaterThan(0));
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    expect(find.text('PAUSED'), findsOneWidget);
+    final z = race.z;
+    await _frames(tester, 6);
+    expect(race.z, z);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await _frames(tester, 4);
+    expect(find.text('PAUSED'), findsNothing);
+    expect(race.z, greaterThan(z));
+
+    // A project opened from the header freezes it, and hands the keys back.
+    await tester.tap(find.text('Projects').first);
+    await _frames(tester, 10);
+    final held = race.z;
+    await _frames(tester, 6);
+    expect(race.z, held);
+    await tester.tap(find.byTooltip('Close').last);
+    await _frames(tester, 12);
+    expect(race.z, greaterThan(held));
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'realm game');
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    await tester.tap(find.text('Leave the realm'));
+    await _frames(tester, 20);
+    expect(find.byType(CanadaRally), findsNothing);
+    expect(dungeon.engine.paused, isFalse);
+    expect(dungeon.engine.cleared, isEmpty);
   });
 
   for (final size in const [Size(1440, 900), Size(1024, 768)]) {

@@ -71,31 +71,14 @@ class _GameWindow extends StatelessWidget {
               namesRoute: true,
               label: label,
               child: Container(
-                foregroundDecoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: accent.withValues(alpha: 0.9),
-                    width: 2,
-                  ),
+                padding: const EdgeInsets.all(6),
+                decoration: PixelBox(
+                  fill: p.bg,
+                  trim: accent,
+                  block: 3,
+                  lift: 3,
                 ),
-                decoration: BoxDecoration(
-                  color: p.bg,
-                  borderRadius: BorderRadius.circular(14),
-                  boxShadow: [
-                    BoxShadow(
-                      color: accent.withValues(alpha: 0.35),
-                      blurRadius: 48,
-                      spreadRadius: 2,
-                    ),
-                    const BoxShadow(
-                      color: Color(0xCC000000),
-                      blurRadius: 30,
-                      offset: Offset(0, 14),
-                    ),
-                  ],
-                ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
+                child: ClipRect(
                   child: Material(
                     color: Colors.transparent,
                     child: Stack(
@@ -114,22 +97,20 @@ class _GameWindow extends StatelessWidget {
                           right: 10,
                           child: Tooltip(
                             message: s.dungeonCloseDialog,
-                            child: Material(
-                              color: p.panel.withValues(alpha: 0.92),
-                              shape: CircleBorder(
-                                side: BorderSide(color: accent, width: 1.5),
-                              ),
-                              child: InkWell(
-                                customBorder: const CircleBorder(),
-                                onTap: () => Navigator.of(context).pop(),
-                                child: Padding(
-                                  padding: const EdgeInsets.all(8),
-                                  child: Icon(
-                                    Icons.close_rounded,
-                                    size: 22,
-                                    color: p.ink,
-                                    semanticLabel: s.dungeonCloseDialog,
-                                  ),
+                            child: InkWell(
+                              onTap: () => Navigator.of(context).pop(),
+                              child: Container(
+                                padding: const EdgeInsets.all(9),
+                                decoration: PixelBox(
+                                  fill: p.panel,
+                                  trim: accent,
+                                  lift: 0,
+                                ),
+                                child: Icon(
+                                  Icons.close_sharp,
+                                  size: 22,
+                                  color: p.ink,
+                                  semanticLabel: s.dungeonCloseDialog,
                                 ),
                               ),
                             ),

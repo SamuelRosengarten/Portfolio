@@ -9,9 +9,8 @@ import '../widgets/arcade.dart';
 /// The dungeon HUD is always lit like night.
 const _hud = AppPalette(dark: true);
 
-/// Where each realm's relic icon lives. Rendered in Blender from Poly Haven
-/// models by `tools/render_relics.py`.
-String relicAsset(World w) => 'assets/dungeon/relics/${w.name}.webp';
+/// Where each realm's relic icon lives, drawn by `tools/pixel/relics.py`.
+String relicAsset(World w) => 'assets/pixel/relic_${w.name}.webp';
 
 /// What the visitor sees on stepping through a cleared realm's exit: the
 /// run's numbers, then the realm's relic dropping as a unique item whose
@@ -25,14 +24,12 @@ class RealmRewardCard extends StatefulWidget {
     required this.hits,
     required this.onViewProject,
     required this.onReturnHub,
-    this.unlockedNext,
   });
 
   final World world;
   final double elapsed;
   final int kills;
   final int hits;
-  final World? unlockedNext;
   final VoidCallback onViewProject;
   final VoidCallback onReturnHub;
 
@@ -102,7 +99,7 @@ class _RealmRewardCardState extends State<RealmRewardCard>
       children: [
         stat(s.statTime, _formatTime(widget.elapsed)),
         const SizedBox(width: 6),
-        stat(s.statDefeated, '${widget.kills}'),
+        stat(s.scoreLabel(w), '${widget.kills}'),
         const SizedBox(width: 6),
         stat(s.statHits, '${widget.hits}'),
       ],
@@ -181,10 +178,6 @@ class _RealmRewardCardState extends State<RealmRewardCard>
                           ),
                           const SizedBox(height: 18),
                           stats(),
-                          if (widget.unlockedNext != null) ...[
-                            const SizedBox(height: 12),
-                            _Unlocked(next: widget.unlockedNext!),
-                          ],
                           const SizedBox(height: 22),
                           view(),
                           const SizedBox(height: 8),
@@ -206,10 +199,6 @@ class _RealmRewardCardState extends State<RealmRewardCard>
                 stats(),
                 SizedBox(height: compact ? 10 : 14),
                 relic,
-                if (widget.unlockedNext != null) ...[
-                  const SizedBox(height: 12),
-                  _Unlocked(next: widget.unlockedNext!),
-                ],
                 SizedBox(height: compact ? 10 : 16),
                 if (compact)
                   Row(
@@ -372,7 +361,6 @@ class _RelicItem extends StatelessWidget {
                   style: displayStyle(
                     size: 14,
                     color: Colors.white.withValues(alpha: 0.82),
-                    weight: FontWeight.w600,
                   ),
                 ),
               ],
@@ -511,41 +499,6 @@ class _RelicArt extends StatelessWidget {
             ],
           );
         },
-      ),
-    );
-  }
-}
-
-class _Unlocked extends StatelessWidget {
-  const _Unlocked({required this.next});
-
-  final World next;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = _hud;
-    final s = stringsOf(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-      decoration: BoxDecoration(
-        color: p.mint.withValues(alpha: 0.1),
-        border: Border.all(color: p.mint.withValues(alpha: 0.5)),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.lock_open_rounded, size: 16, color: p.mint),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              '${s.dungeonUnlocked}: ${s.worldName(next)}',
-              style: bodyStyle(
-                size: 13.5,
-                color: p.mint,
-                weight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }

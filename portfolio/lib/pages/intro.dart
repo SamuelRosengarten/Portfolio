@@ -52,7 +52,6 @@ class IntroOverlay extends StatelessWidget {
           color: Colors.white,
           height: 1.04,
           letterSpacing: phone ? 1 : 4,
-          weight: FontWeight.w800,
         ),
       ),
     );
@@ -65,7 +64,7 @@ class IntroOverlay extends StatelessWidget {
           decoration: BoxDecoration(
             color: _p.mint.withValues(alpha: 0.12),
             border: Border.all(color: _p.mint.withValues(alpha: 0.6)),
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.zero,
           ),
           child: Text(
             s.openToInternships,

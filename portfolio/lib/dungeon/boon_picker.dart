@@ -1,24 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../i18n/strings.dart';
+import '../pixel/pixel_stage.dart' show AtlasPicture;
 import '../theme/palette.dart';
 import '../widgets/arcade.dart';
 import 'dungeon_engine.dart';
 
 /// The dungeon HUD is always lit like night.
 const _hud = AppPalette(dark: true);
-
-IconData boonIcon(Boon b) => switch (b) {
-  Boon.vitality => Icons.favorite,
-  Boon.swiftness => Icons.directions_run,
-  Boon.quickstep => Icons.fast_forward_rounded,
-  Boon.keenEdge => Icons.gps_fixed,
-  Boon.fury => Icons.flash_on,
-  Boon.bloodthirst => Icons.water_drop,
-  Boon.emberBrand => Icons.local_fire_department,
-  Boon.stormcall => Icons.thunderstorm,
-  Boon.wardstones => Icons.blur_circular,
-};
 
 Color boonColor(Boon b) => switch (b) {
   Boon.vitality => const Color(0xFFFF6B8B),
@@ -154,49 +143,23 @@ class _BoonCardState extends State<_BoonCard> {
           width: 214,
           padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
           transform: Matrix4.translationValues(0, _hover ? -6 : 0, 0),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                Color.lerp(const Color(0xFF17121D), c, 0.1)!,
-                const Color(0xFF0C0A10),
-              ],
-            ),
-            border: Border.all(
-              color: c.withValues(alpha: _hover ? 0.95 : 0.5),
-              width: _hover ? 1.5 : 1,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: c.withValues(alpha: _hover ? 0.4 : 0.16),
-                blurRadius: _hover ? 30 : 18,
-              ),
-            ],
+          decoration: PixelBox(
+            fill: Color.lerp(const Color(0xFF1E1628), c, _hover ? 0.18 : 0.06)!,
+            trim: _hover ? Colors.white : c,
+            block: 3,
           ),
           child: Column(
             children: [
               Container(
                 width: 64,
                 height: 64,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: RadialGradient(
-                    colors: [
-                      c.withValues(alpha: 0.45),
-                      c.withValues(alpha: 0.08),
-                    ],
-                  ),
-                  border: Border.all(color: c.withValues(alpha: 0.8)),
-                  boxShadow: [
-                    BoxShadow(color: c.withValues(alpha: 0.4), blurRadius: 20),
-                  ],
+                alignment: Alignment.center,
+                decoration: PixelBox(
+                  fill: const Color(0xFF2B2040),
+                  trim: c,
+                  lift: 0,
                 ),
-                child: Icon(
-                  boonIcon(widget.boon),
-                  color: Colors.white,
-                  size: 30,
-                ),
+                child: AtlasPicture('icons', widget.boon.name),
               ),
               const SizedBox(height: 12),
               Text(
