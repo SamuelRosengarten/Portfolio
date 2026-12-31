@@ -477,12 +477,12 @@ class _EraCard extends StatelessWidget {
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.zero,
           onTap: placed ? null : onTap,
           child: Ink(
             decoration: BoxDecoration(
               color: p.inset,
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.zero,
               border: Border.all(
                 color: placed ? p.coin : color.withValues(alpha: 0.5),
                 width: 1.5,

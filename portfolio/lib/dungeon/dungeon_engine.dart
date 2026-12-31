@@ -750,15 +750,9 @@ class DungeonEngine {
 
   bool get hubCoinsDone => coinsTotal > 0 && coinsFound >= coinsTotal;
 
-  /// Whether the portal to [w] has been unsealed: the first realm always is,
-  /// the others once the one before has been cleared.
-  bool unlocked(World w) =>
-      w.index == 0 || cleared.contains(World.values[w.index - 1]);
-
   // Callbacks ------------------------------------------------------------------
 
   void Function(Prop prop)? onUse;
-  void Function(Prop prop)? onLocked;
   void Function(int chamber)? onChamberStart;
   void Function(int chamber)? onChamberClear;
   void Function()? onRealmClear;
@@ -1648,11 +1642,6 @@ class DungeonEngine {
   void _use(Prop p) {
     if (_useCd > 0) return;
     _useCd = 0.6;
-    final w = p.world;
-    if (p.kind == PropKind.portal && map.isHub && w != null && !unlocked(w)) {
-      onLocked?.call(p);
-      return;
-    }
     onUse?.call(p);
   }
 
@@ -2020,12 +2009,7 @@ class DungeonEngine {
           }, index),
         ),
         EnemyKind.wisp => Enemy(s.kind, s.x, s.y, maxHp: tierHp(2, index)),
-        EnemyKind.sentinel => Enemy(
-          s.kind,
-          s.x,
-          s.y,
-          maxHp: tierHp(5, index),
-        ),
+        EnemyKind.sentinel => Enemy(s.kind, s.x, s.y, maxHp: tierHp(5, index)),
         EnemyKind.boss => Enemy(s.kind, s.x, s.y, maxHp: bossHp(index)),
       };
       e
@@ -2975,9 +2959,18 @@ class DungeonEngine {
         if (_solid(x.floor(), y.floor())) continue;
         if ((x - player.x).abs() + (y - player.y).abs() < 4) continue;
         final kind = wisp && i == 0 ? EnemyKind.wisp : EnemyKind.inkblot;
-        final e = Enemy(kind, x, y, maxHp: tierHp(kind == EnemyKind.wisp ? 2 : 3, map.realm?.index ?? 0))
-          ..chamber = boss.chamber
-          ..phase = _rnd.nextDouble() * 6;
+        final e =
+            Enemy(
+                kind,
+                x,
+                y,
+                maxHp: tierHp(
+                  kind == EnemyKind.wisp ? 2 : 3,
+                  map.realm?.index ?? 0,
+                ),
+              )
+              ..chamber = boss.chamber
+              ..phase = _rnd.nextDouble() * 6;
         enemies.add(e);
         _burst(x, y, ParticleKind.swirl, const Color(0xFFB7A6FF), 10);
         break;
@@ -3123,8 +3116,7 @@ class DungeonEngine {
         if (_rnd.nextDouble() < dt * 7) _ember(p.at.x + 0.5, p.at.y + 0.25, 1);
       } else if (p.kind == PropKind.portal &&
           (p != map.exit || exitActive) &&
-          seen(p.at.x + 0.5, p.at.y.toDouble()) &&
-          (!map.isHub || unlocked(p.world!))) {
+          seen(p.at.x + 0.5, p.at.y.toDouble())) {
         if (_rnd.nextDouble() < dt * 10) {
           final a = _rnd.nextDouble() * math.pi * 2;
           particles.add(
@@ -3183,20 +3175,28 @@ class DungeonEngine {
 
   /// Moves the camera toward the knight. [view] is the visible size in tiles.
   void follow(Size view, double dt) {
-    double axis(double p, double span, int total) {
-      if (span >= total) return (total - span) / 2;
-      return (p - span / 2).clamp(0.0, total - span);
+    // The hall has a wide margin of rock; keep most of it off the screen.
+    double axis(double p, double span, int total, double margin) {
+      final room = total - margin * 2;
+      if (span >= room) return (total - span) / 2;
+      return (p - span / 2).clamp(margin, total - margin - span);
     }
 
     final p = player;
     final goal = Offset(
-      axis(p.x + math.cos(p.aim) * 0.35, view.width, map.width),
+      axis(
+        p.x + math.cos(p.aim) * 0.35,
+        view.width,
+        map.width,
+        map.isHub ? 4 : 0,
+      ),
       // The hall is watched from a little further up, so the portals on its
       // back wall are in view from the start.
       axis(
-        p.y - (map.isHub ? 1.9 : 0.6) + math.sin(p.aim) * 0.25,
+        p.y - (map.isHub ? 2.7 : 0.6) + math.sin(p.aim) * 0.25,
         view.height,
         map.height,
+        map.isHub ? 1.4 : 0,
       ),
     );
     if (!motion || !_cameraPlaced || _camSnap) {

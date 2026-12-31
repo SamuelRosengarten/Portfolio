@@ -1,5 +1,5 @@
-/// The lit world: the light baked for each level, and the shader that draws
-/// the floor, the walls and what lies beyond them (shaders/world.frag).
+/// The light baked once for each level of the dungeon: what its torches,
+/// braziers and portals throw, with their shadows.
 library;
 
 import 'dart:math' as math;
@@ -7,11 +7,9 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 
-import '../theme/palette.dart';
 import 'dungeon_map.dart';
 
-/// How far up the screen a wall's face reaches, in tiles. The shader has the
-/// same number.
+/// How far up the screen a wall's face reaches, in tiles.
 const double wallFace = 1.5;
 
 /// A light, in tiles and linear colour.
@@ -104,6 +102,88 @@ class LevelLight {
     return (_light[i], _light[i + 1], _light[i + 2]);
   }
 
+  /// One bounce of light off the walls, traced on a grid a quarter as fine
+  /// and spread smoothly between its points.
+  static void _bounce(
+    Float32List sum,
+    int w,
+    int h,
+    double Function(double x, double y) wall,
+  ) {
+    const step = 4;
+    const rays = 20;
+    final gw = w ~/ step + 1;
+    final gh = h ~/ step + 1;
+    final grid = Float32List(gw * gh * 3);
+    final seen = Uint8List(gw * gh);
+    for (var gy = 0; gy < gh; gy++) {
+      for (var gx = 0; gx < gw; gx++) {
+        final x0 = (gx * step + 0.5) / res;
+        final y0 = (gy * step + 0.5) / res;
+        if (wall(x0, y0) <= 0) continue;
+        final at = gy * gw + gx;
+        seen[at] = 1;
+        for (var i = 0; i < rays; i++) {
+          final a = (i + 0.5) * 2 * math.pi / rays;
+          final dx = math.cos(a);
+          final dy = math.sin(a);
+          var t = 0.1;
+          var x = x0;
+          var y = y0;
+          while (t < 7) {
+            final d = wall(x0 + dx * t, y0 + dy * t);
+            if (d < 0.06) break;
+            x = x0 + dx * t;
+            y = y0 + dy * t;
+            t += math.max(0.12, d);
+          }
+          if (t >= 7) continue;
+          final j =
+              ((y * res).floor().clamp(0, h - 1) * w +
+                  (x * res).floor().clamp(0, w - 1)) *
+              3;
+          for (var c = 0; c < 3; c++) {
+            // Never more than a wall can hold, so a lamp right against one
+            // does not flood the room.
+            grid[at * 3 + c] += math.min(2.0, sum[j + c]) * 0.42 / rays;
+          }
+        }
+      }
+    }
+    for (var j = 0; j < h; j++) {
+      for (var i = 0; i < w; i++) {
+        final fx = i / step;
+        final fy = j / step;
+        final x = fx.floor();
+        final y = fy.floor();
+        var k = 0.0;
+        var r = 0.0;
+        var g = 0.0;
+        var b = 0.0;
+        for (var oy = 0; oy < 2; oy++) {
+          for (var ox = 0; ox < 2; ox++) {
+            final int at =
+                math.min<int>(y + oy, gh - 1) * gw +
+                math.min<int>(x + ox, gw - 1);
+            if (seen[at] == 0) continue;
+            final m =
+                (ox == 0 ? 1 - (fx - x) : fx - x) *
+                (oy == 0 ? 1 - (fy - y) : fy - y);
+            k += m;
+            r += grid[at * 3] * m;
+            g += grid[at * 3 + 1] * m;
+            b += grid[at * 3 + 2] * m;
+          }
+        }
+        if (k <= 0) continue;
+        final o = (j * w + i) * 3;
+        sum[o] += r / k;
+        sum[o + 1] += g / k;
+        sum[o + 2] += b / k;
+      }
+    }
+  }
+
   /// The row of the wall's foot, if [x], [y] lies on a wall face, else -1.
   static double _faceBase(LevelMap m, double x, double y) {
     final cx = x.floor();
@@ -118,7 +198,14 @@ class LevelLight {
   }
 
   /// Bakes [map]. The pictures arrive a moment later, and [ready] turns true.
-  factory LevelLight.bake(LevelMap map, List<GlowLight> lights) {
+  ///
+  /// With [bounce], rays are then traced from every part of the floor to the
+  /// walls round it, bringing back some of the light that falls there.
+  factory LevelLight.bake(
+    LevelMap map,
+    List<GlowLight> lights, {
+    bool bounce = false,
+  }) {
     final w = map.width * res;
     final h = map.height * res;
     final out = LevelLight._(map, w, h);
@@ -259,6 +346,8 @@ class LevelLight {
       }
     }
 
+    if (bounce) _bounce(sum, w, h, wall);
+
     int byte(double v) => (v.clamp(0.0, 1.0) * 255).round();
     final fieldPx = Uint8List(w * h * 4);
     final lightPx = Uint8List(w * h * 4);
@@ -309,26 +398,6 @@ class LevelLight {
   }
 }
 
-/// The mood of a place: how much light there is without any lamp, and how
-/// strong the hero's own light is.
-class Mood {
-  const Mood(this.r, this.g, this.b, {this.hero = 0.5, this.lamp = 1.5});
-
-  final double r;
-  final double g;
-  final double b;
-  final double hero;
-  final double lamp;
-
-  static Mood of(World? realm) => switch (realm) {
-    null => const Mood(0.105, 0.098, 0.150, hero: 0.42, lamp: 1.5),
-    World.synapse => const Mood(0.095, 0.080, 0.190, hero: 0.55, lamp: 1.3),
-    World.centuries => const Mood(0.075, 0.115, 0.190, hero: 0.55, lamp: 1.5),
-    World.canada => const Mood(0.110, 0.150, 0.205, hero: 0.50, lamp: 1.3),
-    World.alef => const Mood(0.145, 0.085, 0.060, hero: 0.55, lamp: 1.3),
-  };
-}
-
 /// Rings when something the painter was waiting for has arrived: a shader or
 /// a level's baked light. With motion reduced nothing else would ask for the
 /// frame that shows it.
@@ -338,188 +407,4 @@ class ShadeNews extends ChangeNotifier {
   static final ShadeNews instance = ShadeNews._();
 
   void ring() => notifyListeners();
-}
-
-/// The world shader and the pictures bound to it.
-class WorldShade {
-  WorldShade._();
-
-  static const int maxDynamic = 12;
-  static const int rings = 3;
-
-  static ui.FragmentShader? _shader;
-  static bool _tried = false;
-  static final List<ui.Image?> _bound = List.filled(9, null);
-
-  /// For tests and the lab: draw the plain way.
-  static bool enabled = true;
-
-  /// Full detail, or fewer passes for a machine that cannot keep up.
-  static bool fine = true;
-
-  static bool get loaded => _shader != null;
-
-  /// Whether the lit world has been drawn at least once, so the page can
-  /// lift its curtain.
-  static bool shown = false;
-
-  /// Whether the last frame was lit. The view clears it when it changes
-  /// level, and holds its flash until it is true again.
-  static bool lit = false;
-
-  static double _slowFor = 0;
-
-  /// Told how long each frame took. A machine that stays well under forty
-  /// frames a second for two seconds drops to the plainer shading for good:
-  /// flipping back and forth would be worse than either.
-  static void pace(double dt) {
-    if (!fine || !shown) return;
-    _slowFor = dt > 1 / 38 ? _slowFor + dt : math.max(0, _slowFor - dt * 2);
-    if (_slowFor > 2) fine = false;
-  }
-
-  static late ui.UniformVec2Slot _map;
-  static late ui.UniformFloatSlot _tile;
-  static late ui.UniformFloatSlot _time;
-  static late ui.UniformFloatSlot _realm;
-  static late ui.UniformFloatSlot _quality;
-  static late ui.UniformFloatSlot _floorSpan;
-  static late ui.UniformFloatSlot _wallSpan;
-  static late ui.UniformVec3Slot _accent;
-  static late ui.UniformVec3Slot _ambient;
-  static late ui.UniformVec4Slot _carpet;
-  static late ui.UniformVec4Slot _lamp;
-  static late ui.UniformVec4Slot _hero;
-  static late ui.UniformArray<ui.UniformVec4Slot> _ring;
-  static late ui.UniformFloatSlot _dynCount;
-  static late ui.UniformArray<ui.UniformVec4Slot> _dyn;
-  static late ui.UniformArray<ui.UniformVec4Slot> _dynColor;
-
-  /// Starts loading the shader, once.
-  static void load() {
-    if (_tried) return;
-    _tried = true;
-    ui.FragmentProgram.fromAsset('shaders/world.frag').then((p) {
-      final sh = p.fragmentShader();
-      _map = sh.getUniformVec2('uMap');
-      _tile = sh.getUniformFloat('uTile');
-      _time = sh.getUniformFloat('uTime');
-      _realm = sh.getUniformFloat('uRealm');
-      _quality = sh.getUniformFloat('uQuality');
-      _floorSpan = sh.getUniformFloat('uFloorSpan');
-      _wallSpan = sh.getUniformFloat('uWallSpan');
-      _accent = sh.getUniformVec3('uAccent');
-      _ambient = sh.getUniformVec3('uAmbient');
-      _carpet = sh.getUniformVec4('uCarpet');
-      _lamp = sh.getUniformVec4('uLamp');
-      _hero = sh.getUniformVec4('uHero');
-      _ring = sh.getUniformVec4Array('uRing');
-      _dynCount = sh.getUniformFloat('uDynCount');
-      _dyn = sh.getUniformVec4Array('uDyn');
-      _dynColor = sh.getUniformVec4Array('uDynColor');
-      _shader = sh;
-      ShadeNews.instance.ring();
-    }, onError: (Object _) {});
-  }
-
-  /// Draws the part of the level inside [view] (world pixels, the space the
-  /// canvas is in). Answers false when anything it needs is still loading.
-  static bool paint(
-    ui.Canvas canvas, {
-    required ui.Rect view,
-    required LevelMap map,
-    required LevelLight baked,
-    required Map<String, ui.Image> stone,
-    required ui.Image? noise,
-    required double tile,
-    required double time,
-    required ui.Color accent,
-    required Mood mood,
-    required bool dark,
-    required ui.Offset hero,
-    required GlowLight lamp,
-    required List<GlowLight> dynamic,
-    required List<(double, double, double, double)> inlays,
-  }) {
-    load();
-    final sh = _shader;
-    final biome = map.realm?.name ?? 'hub';
-    final floor = stone['${biome}_floor'];
-    final floorH = stone['${biome}_floor_h'];
-    final wall = stone['${biome}_wall'];
-    final wallH = stone['${biome}_wall_h'];
-    if (!enabled ||
-        sh == null ||
-        !baked.ready ||
-        noise == null ||
-        floor == null ||
-        floorH == null ||
-        wall == null ||
-        wallH == null) {
-      return false;
-    }
-    for (final (i, img) in [
-      baked.grid!,
-      baked.field!,
-      baked.light!,
-      baked.direction!,
-      floor,
-      floorH,
-      wall,
-      wallH,
-      noise,
-    ].indexed) {
-      if (identical(_bound[i], img)) continue;
-      sh.setImageSampler(
-        i,
-        img,
-        filterQuality: i == 0 ? ui.FilterQuality.none : ui.FilterQuality.low,
-      );
-      _bound[i] = img;
-    }
-
-    _map.set(map.width.toDouble(), map.height.toDouble());
-    _tile.set(tile);
-    _time.set(time % 3600);
-    _realm.set(map.realm == null ? 0 : map.realm!.index + 1);
-    _quality.set(fine ? 1 : 0);
-    // The relief maps are half the size of the textures they came from, at
-    // 128 pixels to a tile.
-    _floorSpan.set(floorH.width / 128);
-    _wallSpan.set(wallH.width / 128);
-    _accent.set(accent.r * accent.r, accent.g * accent.g, accent.b * accent.b);
-    final day = dark ? 1.0 : 2.1;
-    _ambient.set(mood.r * day, mood.g * day, mood.b * day);
-    final c = map.carpet;
-    if (c == null) {
-      _carpet.set(0, 0, 0, 0);
-    } else {
-      _carpet.set(
-        c.left - 0.25,
-        c.top.toDouble(),
-        c.right + 1.25,
-        c.bottom + 1.0,
-      );
-    }
-    _lamp.set(lamp.x, lamp.y, lamp.radius, mood.lamp);
-    _hero.set(hero.dx, hero.dy, 6.5, mood.hero * (dark ? 1 : 1.5));
-    for (var i = 0; i < rings; i++) {
-      if (i < inlays.length) {
-        final (x, y, r, g) = inlays[i];
-        _ring[i].set(x, y, r, g);
-      } else {
-        _ring[i].set(0, 0, 0, 0);
-      }
-    }
-    final n = math.min(dynamic.length, maxDynamic);
-    _dynCount.set(n.toDouble());
-    for (var i = 0; i < n; i++) {
-      final l = dynamic[i];
-      _dyn[i].set(l.x, l.y, 1 / math.max(0.01, l.radius * l.radius), l.height);
-      _dynColor[i].set(l.r, l.g, l.b, 1);
-    }
-    canvas.drawRect(view, ui.Paint()..shader = sh);
-    shown = true;
-    return true;
-  }
 }

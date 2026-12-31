@@ -8,6 +8,7 @@ import '../dungeon/dungeon_view.dart';
 import '../game/game_state.dart';
 import '../i18n/app_language.dart';
 import '../i18n/strings.dart';
+import '../pixel/pixel_stage.dart' show AtlasPicture;
 import '../theme/palette.dart';
 import '../widgets/arcade.dart';
 import '../widgets/site_header.dart';
@@ -305,32 +306,7 @@ class _AchievementToastState extends State<_AchievementToast> {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Container(
-                            width: 44,
-                            height: 44,
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              gradient: RadialGradient(
-                                colors: [
-                                  Color.lerp(p.coin, Colors.white, 0.45)!,
-                                  p.coin,
-                                  Color.lerp(p.coin, Colors.black, 0.3)!,
-                                ],
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: p.coin.withValues(alpha: 0.6),
-                                  blurRadius: 16,
-                                ),
-                              ],
-                            ),
-                            child: Icon(
-                              Icons.emoji_events,
-                              size: 22,
-                              color: p.onAccent,
-                            ),
-                          ),
+                          const AtlasPicture('dungeon', 'coin', scale: 3),
                           const SizedBox(width: 12),
                           Flexible(
                             child: Column(

@@ -29,6 +29,17 @@ void main() {
     below.dispose();
   });
 
+  test('bounced light fills in shade, and still stays in its room', () {
+    final map = Levels.hub;
+    final lamp = [GlowLight.of(10, 15.5, 6, const Color(0xFFFFFFFF), 3)];
+    final plain = LevelLight.bake(map, lamp);
+    final full = LevelLight.bake(map, lamp, bounce: true);
+    expect(_sum(full.at(6.5, 12)), greaterThan(_sum(plain.at(6.5, 12))));
+    expect(_sum(full.at(10.5, 20.5)), 0);
+    plain.dispose();
+    full.dispose();
+  });
+
   test('a pillar throws a shadow', () {
     final map = Levels.realm(World.synapse);
     // A pillar stands at (21, 9); the light is level with it, to the west.

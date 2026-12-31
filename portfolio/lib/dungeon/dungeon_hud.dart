@@ -7,35 +7,27 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart' hide Hero;
 
 import '../i18n/strings.dart';
+import '../pixel/pixel_stage.dart' show AtlasPicture;
 import '../theme/palette.dart';
 import '../widgets/arcade.dart';
 import 'boon_picker.dart';
 import 'dungeon_engine.dart';
 import 'dungeon_map.dart';
-import 'dungeon_painter.dart' show MinimapPainter;
+import 'minimap.dart';
 
 /// The dungeon is always lit like night, so its HUD always uses the Night
 /// colours, whatever the page theme.
 const _hud = AppPalette(dark: true);
 
-/// Dark glass with a hairline of colour, the ground every readout sits on.
-BoxDecoration _glass(Color edge, {double alpha = 0.45, double radius = 8}) =>
-    BoxDecoration(
-      gradient: const LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [Color(0xE61A1622), Color(0xE60A080F)],
-      ),
-      borderRadius: BorderRadius.circular(radius),
-      border: Border.all(color: edge.withValues(alpha: alpha)),
-      boxShadow: const [
-        BoxShadow(
-          color: Color(0x80000000),
-          blurRadius: 14,
-          offset: Offset(0, 4),
-        ),
-      ],
-    );
+/// The dark plate in a coloured pixel frame that every readout sits on.
+Decoration _glass(Color edge, {double alpha = 0.45}) => PixelBox(
+  fill: const Color(0xF01E1628),
+  trim: Color.lerp(const Color(0xFF241A30), edge, 0.35 + alpha * 0.8)!,
+);
+
+/// Letters on key caps: the reading face, as a pixel V looks like a U.
+TextStyle _key(Color color) =>
+    bodyStyle(size: 12, color: color, weight: FontWeight.w700);
 
 class HudChip extends StatelessWidget {
   const HudChip({
@@ -55,7 +47,7 @@ class HudChip extends StatelessWidget {
       horizontal: big ? 18 : 12,
       vertical: big ? 10 : 6,
     ),
-    decoration: _glass(color, radius: 20),
+    decoration: _glass(color),
     child: Text(
       text,
       textAlign: TextAlign.center,
@@ -126,15 +118,10 @@ class HeroStatus extends StatelessWidget {
             runSpacing: 3,
             children: [
               for (var i = 0; i < hero.maxHp; i++)
-                Icon(
-                  Icons.favorite,
-                  size: 19,
-                  color: i < hero.hp
-                      ? const Color(0xFFFF4D74)
-                      : const Color(0xFF3A3042),
-                  shadows: i < hero.hp
-                      ? const [Shadow(color: Color(0xB3FF2D5E), blurRadius: 10)]
-                      : null,
+                AtlasPicture(
+                  'dungeon',
+                  i < hero.hp ? 'heart' : 'heart_empty',
+                  scale: 1.5,
                 ),
             ],
           ),
@@ -170,7 +157,6 @@ class HeroStatus extends StatelessWidget {
                       padding: const EdgeInsets.fromLTRB(5, 3, 6, 3),
                       decoration: BoxDecoration(
                         color: boonColor(b).withValues(alpha: 0.16),
-                        borderRadius: BorderRadius.circular(5),
                         border: Border.all(
                           color: boonColor(b).withValues(alpha: 0.6),
                         ),
@@ -178,7 +164,7 @@ class HeroStatus extends StatelessWidget {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(boonIcon(b), size: 13, color: boonColor(b)),
+                          AtlasPicture('icons', b.name, scale: 1),
                           if (n > 1) ...[
                             const SizedBox(width: 3),
                             Text(
@@ -257,10 +243,8 @@ class _Meter extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     width: width,
     height: height,
-    decoration: BoxDecoration(
-      color: const Color(0xFF241F2E),
-      borderRadius: BorderRadius.circular(height / 2),
-    ),
+    color: const Color(0xFF140C1C),
+    padding: const EdgeInsets.all(1),
     child: Align(
       alignment: Alignment.centerLeft,
       child: FractionallySizedBox(
@@ -268,14 +252,9 @@ class _Meter extends StatelessWidget {
         heightFactor: 1,
         child: DecoratedBox(
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(height / 2),
-            gradient: LinearGradient(
-              colors: [
-                Color.lerp(color, Colors.black, 0.35)!,
-                color,
-                Color.lerp(color, Colors.white, 0.5)!,
-              ],
-              stops: const [0, 0.8, 1],
+            color: color,
+            border: Border(
+              top: BorderSide(color: Color.lerp(color, Colors.white, 0.45)!),
             ),
           ),
         ),
@@ -332,7 +311,7 @@ class PauseButton extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.pause_rounded, size: 17, color: p.ink),
+                const AtlasPicture('icons', 'pause', scale: 1),
                 const SizedBox(width: 6),
                 Text('ESC', style: hudStyle(size: 10.5, color: p.dim)),
               ],
@@ -350,10 +329,10 @@ Color classAccent(HeroClass c) => switch (c) {
   HeroClass.shadow => const Color(0xFFDE8BFF),
 };
 
-IconData _classIcon(HeroClass c) => switch (c) {
-  HeroClass.vanguard => Icons.shield_rounded,
-  HeroClass.arcanist => Icons.auto_fix_high_rounded,
-  HeroClass.shadow => Icons.dark_mode_rounded,
+String _classIcon(HeroClass c) => switch (c) {
+  HeroClass.vanguard => 'shield',
+  HeroClass.arcanist => 'bolt',
+  HeroClass.shadow => 'daggers',
 };
 
 class ClassSelector extends StatelessWidget {
@@ -400,10 +379,13 @@ class ClassSelector extends StatelessWidget {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(
-                            _classIcon(c),
-                            size: 17,
-                            color: selected == c ? classAccent(c) : p.dim,
+                          Opacity(
+                            opacity: selected == c ? 1 : 0.5,
+                            child: AtlasPicture(
+                              'icons',
+                              _classIcon(c),
+                              scale: 1.5,
+                            ),
                           ),
                           const SizedBox(width: 5),
                           Text(
@@ -427,7 +409,7 @@ class ClassSelector extends StatelessWidget {
   }
 }
 
-/// The four abilities as round medallions, each refilling like a clock while
+/// The four abilities as inventory slots, each filling from the bottom while
 /// it recharges.
 class AbilityBar extends StatelessWidget {
   const AbilityBar({super.key, required this.engine, this.showControls = true});
@@ -447,24 +429,9 @@ class AbilityBar extends StatelessWidget {
     final bash = 1 - (h.bashCd / engine.activeBashCooldown).clamp(0.0, 1.0);
     final ult = (h.charge / 100).clamp(0.0, 1.0);
     final icons = switch (cls) {
-      HeroClass.vanguard => (
-        Icons.colorize_rounded,
-        Icons.double_arrow_rounded,
-        Icons.shield_rounded,
-        Icons.wb_sunny_rounded,
-      ),
-      HeroClass.arcanist => (
-        Icons.auto_fix_high_rounded,
-        Icons.blur_on_rounded,
-        Icons.waves_rounded,
-        Icons.star_rounded,
-      ),
-      HeroClass.shadow => (
-        Icons.content_cut_rounded,
-        Icons.dark_mode_rounded,
-        Icons.filter_tilt_shift_rounded,
-        Icons.cyclone_rounded,
-      ),
+      HeroClass.vanguard => ('blade', 'dash', 'shield', 'sun'),
+      HeroClass.arcanist => ('bolt', 'blink', 'wave', 'star'),
+      HeroClass.shadow => ('daggers', 'moon', 'knives', 'cyclone'),
     };
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -481,7 +448,7 @@ class AbilityBar extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _Medallion(
+              _Slot(
                 icon: icons.$1,
                 keyLabel: 'LMB',
                 name: s.primaryAbility(cls),
@@ -489,14 +456,14 @@ class AbilityBar extends StatelessWidget {
                 fill: 1,
                 pips: combo,
               ),
-              _Medallion(
+              _Slot(
                 icon: icons.$2,
                 keyLabel: 'SPACE',
                 name: s.dashAbility(cls),
                 color: const Color(0xFFBFE3FF),
                 fill: dash,
               ),
-              _Medallion(
+              _Slot(
                 icon: icons.$3,
                 keyLabel: 'RMB/F',
                 name: s.secondaryAbility(cls),
@@ -505,7 +472,7 @@ class AbilityBar extends StatelessWidget {
                     : accent,
                 fill: bash,
               ),
-              _Medallion(
+              _Slot(
                 icon: icons.$4,
                 keyLabel: 'Q',
                 name: s.ultAbility(cls),
@@ -521,8 +488,8 @@ class AbilityBar extends StatelessWidget {
   }
 }
 
-class _Medallion extends StatelessWidget {
-  const _Medallion({
+class _Slot extends StatelessWidget {
+  const _Slot({
     required this.icon,
     required this.keyLabel,
     required this.name,
@@ -532,7 +499,8 @@ class _Medallion extends StatelessWidget {
     this.big = false,
   });
 
-  final IconData icon;
+  /// Its picture in the icon atlas.
+  final String icon;
   final String keyLabel;
   final String name;
   final Color color;
@@ -547,33 +515,50 @@ class _Medallion extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ready = fill >= 1;
-    final d = big ? 60.0 : 52.0;
     return SizedBox(
       width: 98,
       child: Column(
         children: [
-          SizedBox(
-            height: 62,
-            child: Center(
-              child: SizedBox(
-                width: d,
-                height: d,
-                child: CustomPaint(
-                  painter: _MedallionPainter(
-                    color: color,
-                    fill: fill,
-                    pips: pips,
+          Container(
+            width: 56,
+            height: 56,
+            alignment: Alignment.center,
+            decoration: PixelBox(
+              fill: const Color(0xFF2B2040),
+              trim: ready
+                  ? color
+                  : Color.lerp(color, const Color(0xFF372A47), 0.7)!,
+              block: big && ready ? 3 : 2,
+            ),
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                AtlasPicture('icons', icon),
+                if (!ready)
+                  // What is still to come, draining away.
+                  Positioned(
+                    left: 6,
+                    right: 6,
+                    top: 6,
+                    height: 44 * (1 - fill),
+                    child: const ColoredBox(color: Color(0xB3140C1C)),
                   ),
-                  child: Icon(
-                    icon,
-                    size: d * 0.42,
-                    color: ready ? Colors.white : color.withValues(alpha: 0.45),
-                    shadows: ready
-                        ? [Shadow(color: color, blurRadius: 12)]
-                        : null,
+                if (pips != null)
+                  Positioned(
+                    bottom: 5,
+                    child: Row(
+                      children: [
+                        for (var i = 0; i < 3; i++)
+                          Container(
+                            width: 8,
+                            height: 4,
+                            margin: const EdgeInsets.symmetric(horizontal: 1),
+                            color: i < pips! ? color : const Color(0xFF4F4163),
+                          ),
+                      ],
+                    ),
                   ),
-                ),
-              ),
+              ],
             ),
           ),
           const SizedBox(height: 3),
@@ -605,97 +590,6 @@ class _Medallion extends StatelessWidget {
   }
 }
 
-class _MedallionPainter extends CustomPainter {
-  _MedallionPainter({required this.color, required this.fill, this.pips});
-
-  final Color color;
-  final double fill;
-  final int? pips;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final c = size.center(Offset.zero);
-    final r = size.shortestSide / 2;
-    final ready = fill >= 1;
-    final disc = Rect.fromCircle(center: c, radius: r);
-    if (ready) {
-      canvas.drawCircle(
-        c,
-        r * 1.3,
-        Paint()
-          ..shader = RadialGradient(
-            colors: [color.withValues(alpha: 0.38), color.withValues(alpha: 0)],
-            stops: const [0.62, 1],
-          ).createShader(Rect.fromCircle(center: c, radius: r * 1.3)),
-      );
-    }
-    canvas.drawCircle(
-      c,
-      r,
-      Paint()
-        ..shader = RadialGradient(
-          center: const Alignment(-0.3, -0.5),
-          colors: [
-            Color.lerp(color, const Color(0xFF14101C), ready ? 0.55 : 0.82)!,
-            const Color(0xFF0C0912),
-          ],
-        ).createShader(disc),
-    );
-    if (!ready) {
-      // The part still to come, swept away like the hand of a clock.
-      canvas.drawArc(
-        disc.deflate(2),
-        -math.pi / 2 + math.pi * 2 * fill,
-        math.pi * 2 * (1 - fill),
-        true,
-        Paint()..color = const Color(0xA6000000),
-      );
-    }
-    final ring = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.4
-      ..color = const Color(0xFF3B3346);
-    canvas.drawCircle(c, r - 1.2, ring);
-    final steps = pips;
-    if (steps != null) {
-      for (var i = 0; i < 3; i++) {
-        final a = -math.pi / 2 + i * math.pi * 2 / 3 + 0.12;
-        canvas.drawArc(
-          disc.deflate(1.2),
-          a,
-          math.pi * 2 / 3 - 0.24,
-          false,
-          ring..color = i < steps ? color : color.withValues(alpha: 0.3),
-        );
-      }
-    } else {
-      canvas.drawArc(
-        disc.deflate(1.2),
-        -math.pi / 2,
-        math.pi * 2 * fill,
-        false,
-        ring..color = ready ? color : color.withValues(alpha: 0.75),
-      );
-    }
-    // A gleam on the glass.
-    canvas.drawArc(
-      disc.deflate(r * 0.22),
-      -math.pi * 0.85,
-      math.pi * 0.5,
-      false,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeCap = StrokeCap.round
-        ..strokeWidth = 2
-        ..color = Colors.white.withValues(alpha: ready ? 0.28 : 0.1),
-    );
-  }
-
-  @override
-  bool shouldRepaint(_MedallionPainter old) =>
-      old.fill != fill || old.color != color || old.pips != pips;
-}
-
 /// The boss's name and health. The bar turns to fire at half health, and the
 /// blow just landed lingers behind it for a moment.
 class BossBar extends StatelessWidget {
@@ -715,12 +609,20 @@ class BossBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = enraged ? const Color(0xFFFF5A3C) : color;
-    Widget fill(double f, List<Color> colors) => FractionallySizedBox(
+    Widget fill(double f, Color color) => FractionallySizedBox(
       alignment: Alignment.centerLeft,
       widthFactor: f.clamp(0.0, 1.0),
       heightFactor: 1,
       child: DecoratedBox(
-        decoration: BoxDecoration(gradient: LinearGradient(colors: colors)),
+        decoration: BoxDecoration(
+          color: color,
+          border: Border(
+            top: BorderSide(
+              color: Color.lerp(color, Colors.white, 0.4)!,
+              width: 3,
+            ),
+          ),
+        ),
       ),
     );
     return Column(
@@ -734,25 +636,17 @@ class BossBar extends StatelessWidget {
               size: 16,
               color: Colors.white,
               letterSpacing: 3,
-              shadows: [
-                Shadow(color: c, blurRadius: 16),
-                const Shadow(color: Colors.black, blurRadius: 5),
+              shadows: const [
+                Shadow(color: Color(0xFF140C1C), offset: Offset(2, 2)),
               ],
             ),
           ),
         ),
         const SizedBox(height: 6),
         Container(
-          height: 14,
-          padding: const EdgeInsets.all(2),
-          decoration: BoxDecoration(
-            color: const Color(0xF00C0912),
-            borderRadius: BorderRadius.circular(3),
-            border: Border.all(color: c.withValues(alpha: 0.8), width: 1.4),
-            boxShadow: [
-              BoxShadow(color: c.withValues(alpha: 0.4), blurRadius: 18),
-            ],
-          ),
+          height: 20,
+          padding: const EdgeInsets.all(5),
+          decoration: PixelBox(fill: const Color(0xFF140C1C), trim: c),
           child: ClipRect(
             child: Stack(
               fit: StackFit.expand,
@@ -763,14 +657,9 @@ class BossBar extends StatelessWidget {
                       ? Duration.zero
                       : const Duration(milliseconds: 700),
                   curve: Curves.easeInCubic,
-                  builder: (_, v, _) =>
-                      fill(v, const [Color(0xFFFFF0D0), Color(0xFFFFF0D0)]),
+                  builder: (_, v, _) => fill(v, const Color(0xFFFFF0D0)),
                 ),
-                fill(fraction, [
-                  Color.lerp(c, Colors.black, 0.45)!,
-                  c,
-                  Color.lerp(c, Colors.white, 0.35)!,
-                ]),
+                fill(fraction, c),
               ],
             ),
           ),
@@ -853,7 +742,7 @@ class PauseOverlay extends StatelessWidget {
 }
 
 /// What the thing beside the hero is and what E does with it. A portal also
-/// offers its project, which works even while the realm is sealed.
+/// offers its project, for whoever would rather not play.
 class PromptCard extends StatelessWidget {
   const PromptCard({
     super.key,
@@ -863,7 +752,6 @@ class PromptCard extends StatelessWidget {
     required this.color,
     required this.onTap,
     this.blurb,
-    this.locked = false,
     this.alternative,
     this.onAlternative,
   });
@@ -874,7 +762,6 @@ class PromptCard extends StatelessWidget {
   final String verb;
   final Color color;
   final VoidCallback onTap;
-  final bool locked;
 
   /// A second action, on V.
   final String? alternative;
@@ -894,7 +781,6 @@ class PromptCard extends StatelessWidget {
                 alignment: Alignment.center,
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(4),
                   border: Border.all(color: c),
                   color: c.withValues(alpha: 0.15),
                 ),
@@ -914,14 +800,7 @@ class PromptCard extends StatelessWidget {
       cursor: SystemMouseCursors.click,
       child: Container(
         padding: const EdgeInsets.fromLTRB(16, 13, 16, 13),
-        decoration: BoxDecoration(
-          color: const Color(0xF20E0C14),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: color.withValues(alpha: 0.8)),
-          boxShadow: [
-            BoxShadow(color: color.withValues(alpha: 0.35), blurRadius: 24),
-          ],
-        ),
+        decoration: _glass(color, alpha: 0.8),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
@@ -944,18 +823,11 @@ class PromptCard extends StatelessWidget {
               ),
             ],
             const SizedBox(height: 10),
-            action(
-              locked
-                  ? Icon(Icons.lock_outline, size: 12, color: color)
-                  : Text('E', style: hudStyle(size: 11, color: color)),
-              verb,
-              color,
-              onTap,
-            ),
+            action(Text('E', style: _key(color)), verb, color, onTap),
             if (alternative != null) ...[
               const SizedBox(height: 7),
               action(
-                Text('V', style: hudStyle(size: 11, color: p.coin)),
+                Text('V', style: _key(p.coin)),
                 alternative!,
                 p.coin,
                 onAlternative,

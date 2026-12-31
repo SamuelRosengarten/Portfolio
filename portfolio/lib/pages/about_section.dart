@@ -272,15 +272,6 @@ class _Quest extends StatelessWidget {
             decoration: BoxDecoration(
               color: done ? color : Colors.transparent,
               border: Border.all(color: color, width: 2),
-              shape: BoxShape.circle,
-              boxShadow: done && p.dark
-                  ? [
-                      BoxShadow(
-                        color: color.withValues(alpha: 0.5),
-                        blurRadius: 10,
-                      ),
-                    ]
-                  : null,
             ),
             child: done
                 ? Icon(Icons.check, size: 14, color: p.onFill(color))

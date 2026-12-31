@@ -18,13 +18,13 @@
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="Samuel Rosengarten's portfolio — Software engineer and former welder. A playable dungeon-crawler portfolio: walk a knight through four shipped projects, Synapse OS, Shared Centuries, Across Canada and Alef Delve.">
+  <meta name="description" content="Samuel Rosengarten's portfolio — Software engineer and former welder. A playable pixel-art portfolio: four shipped projects, each behind its own game. A tower defence, a platformer, a race and a dungeon crawl.">
 
   <!-- Open Graph / social link previews -->
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Samuel Rosengarten">
   <meta property="og:title" content="Samuel Rosengarten — Portfolio">
-  <meta property="og:description" content="Software engineer and former welder. A playable dungeon-crawler portfolio: walk a knight through four shipped projects, Synapse OS, Shared Centuries, Across Canada and Alef Delve.">
+  <meta property="og:description" content="Software engineer and former welder. A playable pixel-art portfolio: four shipped projects, each behind its own game. A tower defence, a platformer, a race and a dungeon crawl.">
   <meta property="og:url" content="https://samuelrosengarten.github.io/Portfolio/">
   <meta property="og:image" content="https://samuelrosengarten.github.io/Portfolio/social-banner.png">
   <meta property="og:image:width" content="1200">
@@ -32,7 +32,7 @@
 
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Samuel Rosengarten — Portfolio">
-  <meta name="twitter:description" content="Software engineer and former welder. A playable dungeon-crawler portfolio: walk a knight through four shipped projects, Synapse OS, Shared Centuries, Across Canada and Alef Delve.">
+  <meta name="twitter:description" content="Software engineer and former welder. A playable pixel-art portfolio: four shipped projects, each behind its own game. A tower defence, a platformer, a race and a dungeon crawl.">
   <meta name="twitter:image" content="https://samuelrosengarten.github.io/Portfolio/social-banner.png">
 
   <!-- Structured data: lets search engines show a richer result (name,
@@ -45,7 +45,7 @@
     "url": "https://samuelrosengarten.github.io/Portfolio/",
     "image": "https://samuelrosengarten.github.io/Portfolio/social-banner.png",
     "jobTitle": "Software Engineer",
-    "description": "Software engineer and former welder. A playable dungeon-crawler portfolio: walk a knight through four shipped projects, Synapse OS, Shared Centuries, Across Canada and Alef Delve.",
+    "description": "Software engineer and former welder. A playable pixel-art portfolio: four shipped projects, each behind its own game. A tower defence, a platformer, a race and a dungeon crawl.",
     "email": "mailto:samrosengarten1@gmail.com",
     "address": {
       "@type": "PostalAddress",
@@ -132,7 +132,7 @@
       Flutter web has nothing to paint until its engine (CanvasKit/Wasm) has
       downloaded and booted, which can take a beat on a slow connection —
       without this, that gap is just a blank page. #app-loading fills the
-      same night-sky colour the site opens in by default (ThemeController defaults
+      same dark colour the site opens in by default (ThemeController defaults
       to dark mode) so there's no flash, and script below removes it the
       moment Flutter dispatches "flutter-first-frame".
     */
@@ -147,58 +147,53 @@
     }
     #app-loading {
       flex-direction: column;
-      gap: 22px;
-      background: radial-gradient(ellipse at 50% 85%, #3a1a10 0%, #140d14 45%, #0C0A10 100%);
-      color: #F2C14E;
-      font-family: "Cinzel", Georgia, "Times New Roman", serif;
+      gap: 20px;
+      background: #140C1C;
+      color: #F7CF5B;
+      font-family: "Courier New", monospace;
+      font-weight: 700;
     }
-    #app-loading .gem {
-      width: 26px;
-      height: 26px;
-      border: 2px solid #F2C14E;
-      transform: rotate(45deg);
-      box-shadow: 0 0 22px rgba(242, 193, 78, 0.45);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      animation: app-loading-spin 2.4s ease-in-out infinite;
-    }
-    #app-loading .gem::after {
-      content: "";
-      width: 10px;
-      height: 10px;
-      background: #F2C14E;
+    /* The knight from the game, running on the spot while it loads. */
+    #app-loading .knight {
+      width: 36px;
+      height: 30px;
+      transform: scale(4);
+      margin: 46px;
+      image-rendering: pixelated;
+      background: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAASAAAAAeCAYAAACMhMPpAAAGdElEQVR42u2dX2hTZxjGn8QMaoeS4nDFdGBjFraZrV2psjCICEV0ZKOKrMVduGXSZVV0IMjIheRiFC3ohVPpyqgMZkHtrLDA3BiWlLl2GrrUtl6kWVqmEZW4BidtcRtnF91JT07+LO3p+b730O+9StJc/Po+z/t853w5OTHBwGWz2iXl82Q6YRI8ooR/jFMWozbIZrVLF1zVcNauAgDEon+iaRQSLy5qPGLAhH+MoJdJW4MmuBhJZgGQ4ZFLycWKjRoPNb2Ef4R/NAUQRcH2V1TCY1uJptEJ1Hn3oLbehc31Trhr7QCAgWgCnR2XMRTq1p2JIo8YMOEfI+hlLvWN/ckZAMDrX9/Ch2kXPnc045fmo3jp6jcYvjuEjlAP6rx7cg7b9KxCYsnV4t/FlIkSDzW9hH+EfzQFEKUGJdMJ05mp+wX/PhBNAABuRGJMjEyNRwyY8I9R9LKU3CBAotSgZDphslnt0ntlV7Cp/Huse9YJjANljp3w1gCz8V40bAHulcdws6wch3vskp6HrpR4qOkl/CP8o3kTWj43PLG7HJs2r8S6TU4Acw0C5hoEAPduxnDzxgwO90wzOVeVExoArrQfxQvWZ3An/RcAZB7/Mf03s70FajzU9BL+Ef5Z9MfwAHB+thFj0y4gLDcoyq1B6vo2+Baef/XFnNcdO06AR1HgoaaX8I/wj6YAoizYWHQyw+PYcQLx7w6DZ1HjEQMm/ENNL7PWBvE2jboejIwXfb6ceajpJfwj/GM2coOS6YRpKNSNaGQ0q0kPRsZxvf0dPBgZz2racuMRAyb8Q10vy0IbhFC3BMxvlMkN4dmgFv8udHZcxj93Unhz43PzTGMpfDV8j/l+AhUeanoJ/wj/LMkRUIt/F6KRUVwfS2WgxqKT6DwfQUv3LaaXi++vqAQA/Dp4Gyt2HsCgsxkf/WDGoLOZuXmo8VDTS/hH+EdTAFFtkLo+OPAuzp2+CCrFi0cMmCjqepmN3hyPbSV6H67FtvZTWUMupaLLmsdIAc3bPx+//1mOPr2hyWXNw6oWFUC9D9dmHncFA2QMvaHxIM6dvoiuYAD97WuWNQ/lQKTmHykVRX/7GnQFAzh3+iI2NB4EAObfTaPEwyoQzYsBAoBt7acyg9UVDJBL1tuvfIGOUA9sVrukt2jq3vDmoR6IFP0j6wMA8S99mb0PHr3hzcMyEM1LKRwvM88e82L2mBe2/k8wfik3BOJ9bqYrGTUeqoFIxT/qYYv3uTEV6SSxkFLh0SsQLYsdsEKNcmyFxHojsezTEADgt5/j2H4eAAbg9+5GvM/9H9MA081N3jz5AhoAbACuXtoIx9bcQGSpGzX/AMjRp6K+BX7vbm6b4jx5Sglox9ZOANv4BJA8YPB5uA66XL6Te7NukiSfXrSF38ahfdsB1DEViyePkQKagn+aRify6jMV6eQy7Lx5WAeiRcvA8xisQums/Bax58jcnoIvyO+QlRKP7+ReHF/vhqfelbX/wysQKfnngqsaniMT3P0iFzUevQPRomXAPEe6yTQqy+DBNnQFA5nNzeG7Q6ipqlvyQ/tCYeifWYVqANHIKGrrXfAF2wBAd55SNsR9wTYyAU3FPxdc1Ti+3q3Wh/tiquaxWe0Sy9vDsghEi5ZGsRysooeHqoFXhhAA1FTVcWPLV6x5eAaiEfxzfL0btfUuDIVy9QGBX/BQ8GR9eMGKqVggamWxGGmw8hnZP7MK1S+7oLyupLVh7urN1oZKnA0GMkZnFoYqHpmFCo/cH16BSMk/cvgoFy2lPlucqwEA4ZidSW9K5WHFpOTJF4ha+7PoAHpj9hrw0zWmgy7fKvLM1LwYr614BMQms9439vt0lmB6XWei5JGFUPKEY48zt9qUmfTkUQ/Y2aePivZHZmEZiJT809pQmcWhXjQAIP7wKRMeeVFQ8pz98T6S6YSpKxiQWPCo/ROunPlfnbTyWBYjHABsebo66z16Dla+H0ezWe1SoX8+HHuc93U9Vlc5YIoJkUwnTOFY7rU2S82j1slmLSupP3rrRtU/yoWqiF90Pd1RL1Cl8ujBlLPAqzTK55dkelYTi2mpfjVReV5/aN921FTVMbmnbyGD5Xvv8N2hzCGkHhvSpbKw4FkIk81ql1jqZgT/sNBnIVqx5inGxMMvC4JOPUlLqSdpiffVvvnYKDFR4qGiGyX/CL8Yc87JCSfKWLoJ/ywfv/wLVjniDXEZHQIAAAAASUVORK5CYII=") 0 0 / 288px 30px;
+      animation: app-loading-run 0.6s steps(8) infinite;
     }
     #app-loading .label {
-      font-size: 13px;
-      letter-spacing: 0.35em;
+      font-size: 15px;
+      letter-spacing: 0.2em;
       text-transform: uppercase;
     }
     #app-loading .bar {
-      width: 220px;
-      height: 3px;
-      background: rgba(242, 193, 78, 0.15);
+      width: 224px;
+      height: 16px;
+      padding: 4px;
+      box-sizing: border-box;
+      border: 4px solid #8A6A4E;
+      background: #241A30;
       overflow: hidden;
     }
     #app-loading .bar::after {
       content: "";
       display: block;
-      width: 40%;
+      width: 48px;
       height: 100%;
-      background: linear-gradient(90deg, transparent, #F2C14E, transparent);
-      animation: app-loading-sweep 1.2s ease-in-out infinite;
+      background: #F7CF5B;
+      animation: app-loading-sweep 1.4s steps(12) infinite;
     }
-    @keyframes app-loading-spin {
-      0% { transform: rotate(45deg); }
-      50% { transform: rotate(225deg); }
-      100% { transform: rotate(405deg); }
+    @keyframes app-loading-run {
+      to { background-position: -288px 0; }
     }
     @keyframes app-loading-sweep {
-      from { transform: translateX(-100%); }
-      to { transform: translateX(250%); }
+      from { transform: translateX(-56px); }
+      to { transform: translateX(216px); }
     }
     @media (prefers-reduced-motion: reduce) {
-      #app-loading .gem, #app-loading .bar::after { animation: none; }
+      #app-loading .knight, #app-loading .bar::after { animation: none; }
     }
   </style>
 </head>
@@ -212,7 +207,7 @@
   </div>
 
   <div id="app-loading" role="status" aria-label="Loading">
-    <div class="gem"></div>
+    <div class="knight"></div>
     <div class="label">Entering the dungeon</div>
     <div class="bar"></div>
   </div>

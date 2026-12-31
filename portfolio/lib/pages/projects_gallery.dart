@@ -255,7 +255,7 @@ class _ProjectCardState extends State<_ProjectCard> {
           duration: motion ? const Duration(milliseconds: 200) : Duration.zero,
           decoration: BoxDecoration(
             color: p.panel,
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.zero,
             border: Border.all(
               color: c.withValues(alpha: _hover ? 0.95 : 0.4),
               width: 1.5,
@@ -268,7 +268,7 @@ class _ProjectCardState extends State<_ProjectCard> {
             ],
           ),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(8.5),
+            borderRadius: BorderRadius.zero,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -346,7 +346,7 @@ class WorldCover extends StatelessWidget {
                         angle: turn,
                         child: Container(
                           decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(14),
+                            borderRadius: BorderRadius.zero,
                             border: Border.all(
                               color: const Color(0xFF453C66),
                               width: 3,
@@ -360,7 +360,7 @@ class WorldCover extends StatelessWidget {
                             ],
                           ),
                           child: ClipRRect(
-                            borderRadius: BorderRadius.circular(11),
+                            borderRadius: BorderRadius.zero,
                             child: Image.asset(
                               'assets/worlds/synapse_today.webp',
                             ),
